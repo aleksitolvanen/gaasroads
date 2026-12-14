@@ -9,6 +9,8 @@ const NOZZLES := [Vector3(-0.24, -0.02, 0.6), Vector3(0.24, -0.02, 0.6)]
 var _cone_holders: Array[Node3D] = []
 var _cone_mats: Array[StandardMaterial3D] = []
 var _cone_base_alphas: Array[float] = []
+# This tick's random plume wobble, for effects that pulse with the plume
+var flicker := 0.0
 
 func _init(nozzles: Array = NOZZLES):
 	for nozzle in nozzles:
@@ -22,7 +24,7 @@ func _init(nozzles: Array = NOZZLES):
 
 # Called from ship._physics_process with throttle fraction 0..1
 func update(speed_t: float):
-	var flicker := randf_range(-0.07, 0.07)
+	flicker = randf_range(-0.07, 0.07)
 	var length := lerpf(0.45, 2.6, speed_t) * (1.0 + flicker)
 	var vis := speed_t > 0.03
 	for h in _cone_holders:
