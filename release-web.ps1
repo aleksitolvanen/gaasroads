@@ -21,6 +21,10 @@ if (-not $SkipExport) {
 }
 if (-not (Test-Path "Builds/GaasRoads.html")) { throw "No web build in Builds/" }
 
+# Never publish a pack that carries anything but the game's own files
+& $Godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
+if ($LASTEXITCODE -ne 0) { throw "Pack check failed ($LASTEXITCODE)" }
+
 # Stage: index.html + the runtime files, nothing else (no editor sidecars)
 $stage = "Builds/web-release"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }

@@ -38,6 +38,10 @@ which requires a cross-origin-isolated page:
 - Release: `.\release-web.ps1` — exports the `Web` preset headless and pushes
   it to itch.io with [butler](https://itch.io/docs/butler/) (one-time
   `butler login` first; Godot binary via `$env:GODOT` or the script default)
+- The pack holds only the game's own files: the preset leaves out `tests/` and
+  `Builds/` and takes level text from `Levels/` alone. `release-web.ps1` stops
+  before publishing if `tests/check_pack.gd` finds anything else in the pack;
+  a new game folder or root file has to be added to its list
 - Manual fallback: export the `Web` preset into `Builds/`, package with
   `package-web.ps1`, upload the zip by hand
 - Test locally with `python serve_web.py` (plain file serving won't boot the

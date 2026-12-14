@@ -168,6 +168,15 @@ survival is deliberately not required: engine contact resolution differs
 from the analytic port by millimetres per touch, which accumulates into
 open-loop desync deep into a level — expected, and not what this guards.
 
+### 9. Web pack contents — `tests/check_pack.gd`
+
+Lists an exported `.pck` and fails on any path outside the game's folders.
+`release-web.ps1` runs it before publishing; after a manual export:
+
+    godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
+
+Pass: `PACK OK`, exit code 0.
+
 ## When game mechanics change
 
 The ship physics is intentionally mirrored in several places. Change one,
