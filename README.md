@@ -27,7 +27,8 @@ https://tolvanen.dev/gaasroads/
 ## Controls
 
 - Arrow keys or WASD: steer left/right, speed up/down
-- Space: jump
+- Space: jump. A tap up to 150 ms before landing or any time during the
+  landing bounce jumps; holding Space jumps again on every landing
 - C: share track — V (in menu): paste a shared track, L: load a track file
 - Escape or Q: back to menu
 

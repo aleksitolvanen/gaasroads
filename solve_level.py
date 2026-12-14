@@ -10,7 +10,9 @@ frame-perfect tricks may be rejected - by design.
 
 Simulates CLASSICAL mode by default (the game's default): lateral speed
 scales with throttle (25%-60% of 15 u/s), steering locks at takeoff for the
-whole jump, and the coyote window is y < floor+0.4 with -2.5 < vy < 0. Pass
+whole jump, and the coyote window is y < floor+0.4 with -2.5 < vy < 0. In
+both modes the whole landing bounce, down to 0.05 below the landing height,
+also allows a jump. Pass
 --normal for the free-steering dev mode.
 
 Usage:
@@ -37,6 +39,7 @@ HALF_L = 0.5         # ship half length
 HALF_H = 0.15        # ship half height
 SNAP = 0.12
 WALL_EPS = 0.05
+TOUCH = 1e-6         # how far into a face a fall must run to make contact
 TUNNEL_OPEN = 0.55   # max |x - tunnel center| to fit through the arch
 TUNNEL_CEIL = 1.1
 
@@ -108,6 +111,9 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             return y < lfy + 0.4 and -2.5 < vy < 0.0
         return y < lfy + 0.55 and vy > -2.5
 
+    def in_bounce(y, lfy, bn):
+        return bn and y > lfy - 0.05
+
     def cols_at(x):
         c0 = int(math.floor((x - HALF_W + 1.0) / 2.0))
         c1 = int(math.floor((x + HALF_W + 1.0) / 2.0))
@@ -119,7 +125,7 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
         return max(0, r0), min(rows - 1, r1)
 
     def bucket(s):
-        u, x, y, vy, spd, cj, lfy, ja, lv = s
+        u, x, y, vy, spd, cj, lfy, ja, lv, bn = s
         ub = int(u * 2)
         xb = int(x * 2)
         sb = int(spd)
@@ -133,11 +139,11 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
         if grounded:
             return (1, ub, xb, sb)
         latb = int((lv + 16.0) * 2) if ja else -1
-        return (0, ub, xb, int((y + 11.0) * 2.5), int((vy + 31.0) / 1.5), sb, cj, int(lfy * 2), latb)
+        return (0, ub, xb, int((y + 11.0) * 2.5), int((vy + 31.0) / 1.5), sb, cj, int(lfy * 2), latb, bn)
 
     def tick(s, thr, lat, jmp):
         # returns (state, dead, done)
-        u, x, y, vy, spd, cj, lfy, ja, lv = s
+        u, x, y, vy, spd, cj, lfy, ja, lv, bn = s
         spd = min(MAX_SPEED, max(0.0, spd + thr * ACCEL * DT))
         # lateral velocity resolves before floor/jump logic, like the game:
         # classical scales steering with throttle and rides the locked value
@@ -153,9 +159,11 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
         # support under current position; the full SNAP window mirrors the
         # game's floor snap, which only acts while GROUNDED (vy == 0 here).
         # Airborne motion is ballistic until real contact - the crossing
-        # branch below stops the fall exactly at the face - or bounces fire
-        # a tick early and hop landings snap down from the apex
-        snap_w = SNAP if vy == 0.0 else 0.001
+        # branch below stops the fall a hair inside the face - or bounces fire
+        # a tick early and hop landings snap down from the apex. A move that
+        # ends exactly on the face is not contact in the engine either: Solar's
+        # and others' jump arcs end there, and the game lands a tick later
+        snap_w = SNAP if vy == 0.0 else -TOUCH
         r0, r1 = rows_at(u)
         c0, c1 = cols_at(x)
         top = -1.0
@@ -173,8 +181,10 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             # lands here on the next tick, mirroring move_and_slide)
             if vy < -1.0:
                 vy = -vy * BOUNCE
+                bn = True
             else:
                 vy = 0.0
+                bn = False
             cj = True
             ja = False
         else:
@@ -182,14 +192,16 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             # ship.gd expires the banked jump with the coyote window; strict
             # mode (default) mirrors that. --exploits models the pre-fix
             # physics that banked one free air-jump forever.
-            if strict and cj and not in_coyote(y, vy, lfy):
+            if strict and cj and not (in_coyote(y, vy, lfy) or in_bounce(y, lfy, bn)):
                 cj = False
 
         in_tunnel = any(tun[r][c] for r in range(r0, r1 + 1) for c in range(c0, c1 + 1))
-        # vy guard: the real jump is edge-triggered, so it can't re-fire while
-        # still ascending from the previous press
-        if jmp and not in_tunnel and vy <= 0.5 and (cj or onf or in_coyote(y, vy, lfy)):
+        # vy guard: no re-fire while still ascending from the previous jump;
+        # the rise of a landing bounce is open, as in ship.gd
+        bouncing = in_bounce(y, lfy, bn)
+        if jmp and not in_tunnel and (vy <= 0.5 or bouncing) and (cj or onf or bouncing or in_coyote(y, vy, lfy)):
             vy = jump_v
+            bn = False
             cj = False
             onf = False
             if classical:
@@ -268,19 +280,19 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             for r in range(nr0, nr1 + 1):
                 for c in range(nc0, nc1 + 1):
                     t = tops[r][c]
-                    if t > 0.0 and ny - HALF_H <= t <= bottom + WALL_EPS and t > land:
+                    if t > 0.0 and ny - HALF_H <= t - TOUCH and t <= bottom + WALL_EPS and t > land:
                         land = t
             if land >= 0.0:
-                ny = land + HALF_H
+                ny = land + HALF_H - 2 * TOUCH
 
         # Below every possible floor top (min 0.5) minus snap: can never land
         if vy < 0.0 and ny - HALF_H < 0.5 - SNAP:
             return None, True, False
         if nu >= goal_u:
-            return (nu, nx, ny, vy, spd, cj, lfy, ja, lv), False, True
-        return (nu, nx, ny, vy, spd, cj, lfy, ja, lv), False, False
+            return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn), False, True
+        return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn), False, False
 
-    start = (0.0, 9.0, 1.0, 0.0, 12.0, True, 1.0, False, 0.0)
+    start = (0.0, 9.0, 1.0, 0.0, 12.0, True, 1.0, False, 0.0, False)
     sb = bucket(start)
     visited = {sb}
     expanded = set()
@@ -311,7 +323,8 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
         expanded.add(key)
         states += 1
         # jump input is a no-op unless it can actually fire
-        can_fire = s[3] <= 0.5 and (s[5] or in_coyote(s[2], s[3], s[6]))
+        bouncing = in_bounce(s[2], s[6], s[9])
+        can_fire = (s[3] <= 0.5 or bouncing) and (s[5] or bouncing or in_coyote(s[2], s[3], s[6]))
         for idx, (thr, lat, jmp) in enumerate(INPUTS):
             if jmp and not can_fire:
                 continue

@@ -85,7 +85,10 @@ working input tape and is trustworthy; `LIKELY NOT COMPLETABLE` /
 
 Simulates **classical mode by default** (the game's default): steering
 scales with throttle (25-60% of 15 u/s), locks at takeoff for the whole
-jump, and the coyote window is `y < floor+0.4, -2.5 < vy < 0`. Use
+jump, and the coyote window is `y < floor+0.4, -2.5 < vy < 0`. In both modes
+a jump is also allowed through the whole landing bounce, down to 0.05 below the
+landing height (the game's tap buffer and held Space only choose when to press,
+so the solver, which presses on any tick, needs neither). Use
 `--normal` for the free-steering dev mode. Classical abilities are a
 strict subset of normal, so classical-`COMPLETABLE` implies normal too.
 
@@ -107,8 +110,8 @@ Flags:
 | `--dump-trace F` | write the winning tape's per-entry trajectory (reference for the tape-replay harness) |
 
 Expected: all 22 authored levels report `COMPLETABLE`, most within a few
-seconds. The slow ones take about 20 s (`bloom_2`) to 35 s (`dark_4`); the
-other two hand-made levels, `wreck_2` and `wormhole_2`, take about 2 s each.
+seconds. The slowest is `bloom_2` at about 30 s; the other two hand-made levels,
+`wreck_2` and `wormhole_2`, take a few seconds each.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
 jumps) can hide behind millions of states — before trusting a "no" on a
@@ -177,7 +180,7 @@ movement-tech snapshot (run with `--normal`):
 | lateral_ok | COMPLETABLE | COMPLETABLE | committed drift covers it |
 | lateral_far | LIKELY NOT | COMPLETABLE | needed lip-bounce double-arc air steering |
 | zigzag | COMPLETABLE | COMPLETABLE | corner-to-corner tiles are drivable slowly |
-| tunnel_ok | COMPLETABLE | COMPLETABLE | positive control: forced flat tunnel |
+| tunnel_ok | COMPLETABLE | COMPLETABLE | positive control: forced flat tunnel; classical needs `--stall 3000000` |
 | tunnel_climb | LIKELY NOT | LIKELY NOT | height step inside a tunnel; no jumping under the roof |
 | speed_tight | COMPLETABLE | COMPLETABLE | bounce-touch chaining (classical since the full-impact bounce model) |
 | speed_ok | COMPLETABLE | COMPLETABLE | run-up sized for the jump |
@@ -189,7 +192,7 @@ table is a movement-tech regression snapshot, not a pass/fail suite.
 ### 8. Tape replay — `tests/test_tape_replay.gd`
 
 The executable guard on the solver's physics port: feeds a solver-produced
-input tape to the real ship and requires the engine trajectory to match the
+input tape to the real ship (a `J` entry holds Space) and requires the engine trajectory to match the
 solver's own predicted trace for the opening 50 entries (runway, first
 bounces, first jumps) within a few centimetres. Any rule-level drift between
 `solve_level.py` and `ship.gd` — a constant, the coyote window, the bounce
@@ -207,7 +210,20 @@ resolution differs from the analytic port by millimetres per touch, which
 accumulates into open-loop desync deep into a level — expected, and not
 what this guards.
 
-### 9. Web pack contents — `tests/check_pack.gd`
+### 9. Jump after landing — `tests/test_jump_window.gd`
+
+Flies the real ship over a flat floor with real key events, in every world: a
+tap from 150 ms before touchdown through the whole bounce jumps, an earlier one
+does not, and a Space held from anywhere in the air jumps on touchdown. Also: a
+Space held since before the run does not jump, a bounce that drops into a gap
+gives no jump, and holding Space in normal mode jumps no higher than a tap.
+
+    godot --headless --fixed-fps 60 --path . -s tests/test_jump_window.gd
+
+Pass: `JUMP WINDOW OK`, exit code 0. About half a minute with `--fixed-fps`,
+which runs the physics faster than real time.
+
+### 10. Web pack contents — `tests/check_pack.gd`
 
 Lists an exported `.pck` and fails on any path outside the game's folders.
 `release-web.ps1` and `publish_web.py` run it before publishing; after a
@@ -226,7 +242,8 @@ loop around it is.)
 
 | What changed | Update |
 |---|---|
-| Ship movement (`Scripts/ship.gd`: accel, max/lateral speed, bounce, coyote rule, jump handling, banked-jump expiry) | accel / max speed / lateral speed live as `LevelGenerator.SHIP_*` consts and `tests/gen_constraints.gd` asserts `ship.gd` matches; `solve_level.py` header constants + `tick()` logic; the sim loop in `tests/test_autopilot.gd` |
+| Ship movement (`Scripts/ship.gd`: accel, max/lateral speed, bounce, coyote rule, bounce jump window, jump handling, banked-jump expiry) | accel / max speed / lateral speed live as `LevelGenerator.SHIP_*` consts and `tests/gen_constraints.gd` asserts `ship.gd` matches; `solve_level.py` header constants + `tick()` logic; the sim loop in `tests/test_autopilot.gd` (the autopilot never jumps from a bounce, so the sim has no bounce window) |
+| Which Space presses jump (`ship.gd`: tap buffer, held Space) | `tests/test_jump_window.gd`; the tape replay feeder, which holds Space for `J` |
 | Classical-mode rules (`ship.gd`: throttle-scaled steering, takeoff lock, classical coyote window) | `in_coyote()` + the classical branches in `solve_level.py::tick()`; the sim in `tests/test_autopilot.gd`; the rail-hop spacing cap in `LevelGenerator._pat_rails()` |
 | Per-group gravity/jump | `LevelGenerator.GROUP_GRAVITY` / `GROUP_JUMP_VELOCITY` (single source for game + generator), and the same two arrays in `solve_level.py` |
 | Ship collision box (`Scenes/Ship.tscn`) | `HALF_W/HALF_L/HALF_H` in `solve_level.py` |

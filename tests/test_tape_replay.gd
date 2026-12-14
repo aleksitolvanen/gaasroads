@@ -121,8 +121,7 @@ func _verdict(n: int):
 	quit(0)
 
 # Applies one tape line per k physics ticks, before the ship's own tick.
-# Direction/throttle are level-based and land same-frame; the jump channel
-# needs edge semantics and frame-offset handling - see the comments inside.
+# Every channel is a held key and lands same-frame.
 class TapeFeeder extends Node:
 	var ship: CharacterBody3D
 	var tape: Array[String] = []
@@ -131,7 +130,6 @@ class TapeFeeder extends Node:
 	var trace: PackedStringArray = []
 	var _sub := 0
 	var _held := {}
-	var _jump_armed := false
 
 	func _ready():
 		process_physics_priority = -1
@@ -148,32 +146,9 @@ class TapeFeeder extends Node:
 		_press("ui_down", line[0] == "S")
 		_press("ui_left", line.length() > 1 and line[1] == "A")
 		_press("ui_right", line.length() > 1 and line[1] == "D")
-		# A press at physics frame T reads as just-pressed at T+1, and any
-		# re-press before the read destroys the pending edge - so the jump
-		# channel feeds the NEXT tick's tape line with a single edge per
-		# fire window. The gate mirrors the solver's per-tick jump attempt
-		# (no firing while ascending, never on a bounce-response frame);
-		# re-arming on gate closure lets a long J run fire again the way
-		# the solver's model can (e.g. after a mid-run landing).
-		var next_line := "..."
-		var nidx := idx if _sub + 1 < k else idx + 1
-		if nidx < tape.size():
-			next_line = tape[nidx]
-		var want_jump: bool = next_line.length() > 2 and next_line[2] == "J"
-		# Predict next-tick vy (one gravity step) so the gate matches what
-		# the solver evaluates on the tick the press actually lands
-		var vy: float = ship._vertical_velocity
-		var vy_next: float = vy if ship.is_on_floor() else vy - ship.gravity / 60.0
-		var gate_open: bool = vy_next <= 0.5 and not (ship.is_on_floor() and vy < -1.0)
-		if want_jump and gate_open and not _jump_armed:
-			Input.action_release("ui_accept")
-			Input.action_press("ui_accept")
-			_jump_armed = true
-		elif not want_jump:
-			Input.action_release("ui_accept")
-			_jump_armed = false
-		elif not gate_open:
-			_jump_armed = false
+		# The ship reads a held Space on the same tick and fires it whenever its
+		# own rule allows, so J is simply held for as long as the tape says
+		_press("ui_accept", line.length() > 2 and line[2] == "J")
 		if idx < tape.size():
 			_sub += 1
 			if _sub >= k:

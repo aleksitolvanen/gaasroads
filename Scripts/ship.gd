@@ -21,6 +21,13 @@ var _last_floor_y := 0.0
 var _jump_airborne := false
 var _locked_lateral := 0.0
 var _can_jump := true
+var _press_age := JUMP_BUFFER_TICKS + 1  # ticks since a press that has not jumped yet
+var _stale_hold := false  # Space held since before the run started does not jump
+var _bouncing := false  # rising or falling after a landing bounce
+var _jumped := false  # no floor contact since the last jump
+# The jump as it was before the whole bounce counted: the autopilot was tuned
+# to it and crashes on wormhole_1 if it also jumps from bounces
+var _autopilot_can_jump := true
 var _start_position: Vector3
 var _state := State.NORMAL
 var _warp_trail: MeshInstance3D
@@ -48,6 +55,9 @@ const BANK_FULL_STEER := 0.6
 const PITCH_PER_SPEED := 0.028  # rad per unit/s of vertical speed
 const PITCH_DOWN := -0.22       # rad, falling
 const PITCH_UP := 0.26          # rad, climbing
+
+# How early before landing a tap of Space still jumps: 150 ms
+const JUMP_BUFFER_TICKS := 9
 
 const LAND_SOUND_VARIANTS := 5
 static var _land_sounds: Array[AudioStreamWAV] = []
@@ -127,11 +137,16 @@ func _build_ship_mesh():
 
 func _physics_process(delta):
 	if _state != State.NORMAL or frozen:
+		_stale_hold = Input.is_action_pressed("ui_accept")
 		return
 
 	var input_dir := 0.0
 	var input_jump := false
+	# Space held, or tapped a moment ago, and still waiting for a chance to jump
+	var jump_waiting := false
+	_stale_hold = _stale_hold and Input.is_action_pressed("ui_accept")
 	if GameState.autopilot:
+		_press_age = JUMP_BUFFER_TICKS + 1
 		var ap := _compute_autopilot()
 		input_dir = ap.dir
 		input_jump = ap.jump
@@ -149,6 +164,9 @@ func _physics_process(delta):
 		elif Input.is_action_pressed("ui_right") or Input.is_physical_key_pressed(KEY_D):
 			input_dir = 1.0
 		input_jump = Input.is_action_just_pressed("ui_accept")
+		_press_age = 0 if input_jump else mini(_press_age + 1, JUMP_BUFFER_TICKS + 1)
+		var held := Input.is_action_pressed("ui_accept") and not _stale_hold
+		jump_waiting = held or _press_age <= JUMP_BUFFER_TICKS
 	current_speed = clamp(current_speed, min_speed, max_speed)
 
 	# Engine glow and exhaust scale with speed
@@ -196,6 +214,7 @@ func _physics_process(delta):
 			_vertical_velocity = impact * bounce_factor
 			_jump_airborne = false
 			_can_jump = true
+			_bouncing = true
 			# Bongo-like landing thud — only for significant impacts
 			if impact > 2.0 and GameState.sfx_enabled:
 				PerfMonitor.mark("land_sfx")
@@ -208,24 +227,38 @@ func _physics_process(delta):
 			_vertical_velocity = 0
 			_jump_airborne = false
 			_can_jump = true
+			_bouncing = false
+		_jumped = false
+		_autopilot_can_jump = true
 	else:
 		_vertical_velocity -= gravity * delta
-	var near_floor: bool
+	var coyote: bool
 	if GameState.classical_mode:
 		# vy floor expires the window shortly into a fall - without it, y
 		# stays below last_floor forever and jump-hammering flies over gaps
-		near_floor = is_on_floor() or (global_position.y < _last_floor_y + 0.4 and _vertical_velocity < 0 and _vertical_velocity > -2.5)
+		coyote = is_on_floor() or (global_position.y < _last_floor_y + 0.4 and _vertical_velocity < 0 and _vertical_velocity > -2.5)
 	else:
-		near_floor = is_on_floor() or (global_position.y < _last_floor_y + 0.55 and _vertical_velocity > -2.5)
+		coyote = is_on_floor() or (global_position.y < _last_floor_y + 0.55 and _vertical_velocity > -2.5)
+	# As in SkyRoads, the whole landing bounce counts as floor. It ends just
+	# below the landing height, so bouncing off an edge into a gap gives no jump
+	var near_floor := coyote or (_bouncing and global_position.y > _last_floor_y - 0.05)
 	# The banked jump expires with the coyote window - matches the physics
 	# solve_level.py proves (strict mode); without this, driving off a ledge
 	# banks one air-jump usable at any depth mid-fall
 	if not is_on_floor() and not near_floor:
 		_can_jump = false
+	if not coyote:
+		_autopilot_can_jump = false
 	var can_jump_now := _can_jump or near_floor
-	if input_jump and can_jump_now:
+	# Normal mode's coyote window covers the first ticks of a jump: without the
+	# rising check a held Space would fire again there and jump higher
+	if (input_jump or (jump_waiting and not (_jumped and _vertical_velocity > 0.0))) and can_jump_now:
 		_vertical_velocity = jump_velocity
 		_can_jump = false
+		_bouncing = false
+		_jumped = true
+		_autopilot_can_jump = false
+		_press_age = JUMP_BUFFER_TICKS + 1
 		if GameState.classical_mode:
 			_jump_airborne = true
 			_locked_lateral = lateral_input
@@ -391,6 +424,10 @@ func reset_ship():
 	_jump_airborne = false
 	_locked_lateral = 0.0
 	_can_jump = true
+	_press_age = JUMP_BUFFER_TICKS + 1
+	_bouncing = false
+	_jumped = false
+	_autopilot_can_jump = true
 	current_speed = 12.0
 	if _warp_trail:
 		_warp_trail.queue_free()
@@ -407,5 +444,5 @@ func _compute_autopilot() -> Dictionary:
 	var game = get_parent()
 	return Autopilot.compute(game._grid, game._tunnels, game._cols,
 		global_position, current_speed, max_speed, lateral_speed,
-		is_on_floor(), _can_jump, _vertical_velocity,
+		is_on_floor(), _autopilot_can_jump, _vertical_velocity,
 		2.0 * jump_velocity / gravity, game._row_base)
