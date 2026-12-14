@@ -1,6 +1,7 @@
 # Shader warmup smoke test. The browser build compiles a shader at its first
 # draw, so anything a level shows that GET READY did not draw freezes the game
-# mid-round. For every theme and for endless: loads a level, lets it play, sets
+# mid-round. For every theme and for endless: loads a level (the Worm theme
+# comes as a generated track, as the custom settings build it), lets it play, sets
 # off the late effects (lasers, portal flash, finish warp) and checks that each
 # material on screen was warmed, for instanced drawing where it is instanced.
 #
@@ -8,10 +9,13 @@
 # Pass: "WARMUP SMOKE OK".
 extends SceneTree
 
-const LEVELS := ["nebula_1", "solar_5", "dark_5", "grid_1", "wreck_1", "bloom_1", "wormhole_1"]
+const LEVELS := ["nebula_1", "solar_5", "dark_5", "grid_1", "wreck_1", "bloom_1"]
+# Generated Worm-theme track (twin bores), then one endless run
+const WORM_PARAMS := {"length": 200, "min_height": 1, "max_height": 4, "tunnel_weight": 25, "narrow_weight": 10,
+	"gap_weight": 5, "tunnel_lane_weight": 20, "sharpness": 0.10, "theme": 7, "seed": 4321}
 const PLAY_MSEC := 2500
 
-var _case := 0  # LEVELS, then one endless run
+var _case := 0  # LEVELS, then the Worm track, then one endless run
 var _loading := false
 var _warmed := {}
 var _deadline := 0
@@ -49,13 +53,15 @@ func _process(_delta) -> bool:
 	_case += 1
 	_loading = false
 	unload_current_scene()
-	if _case > LEVELS.size():
+	if _case > LEVELS.size() + 1:
 		print("WARMUP SMOKE OK")
 		return true
 	return false
 
 func _name() -> String:
-	return LEVELS[_case] if _case < LEVELS.size() else "endless"
+	if _case < LEVELS.size():
+		return LEVELS[_case]
+	return "worm" if _case == LEVELS.size() else "endless"
 
 func _start():
 	_loading = true
@@ -68,6 +74,9 @@ func _start():
 	if _case < LEVELS.size():
 		gs.selected_group = _case + 1
 		gs.selected_level = "res://Levels/%s.txt" % LEVELS[_case]
+	elif _case == LEVELS.size():
+		gs.selected_group = 7
+		gs.generated_content = load("res://Scripts/level_generator.gd").generate(WORM_PARAMS)
 	else:
 		var params := {"length": 300, "min_height": 1, "max_height": 5, "tunnel_weight": 15, "narrow_weight": 20,
 			"gap_weight": 12, "tunnel_lane_weight": 10, "sharpness": 0.10, "theme": 3, "seed": 1234}

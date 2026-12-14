@@ -26,7 +26,7 @@ var _stale_hold := false  # Space held since before the run started does not jum
 var _bouncing := false  # rising or falling after a landing bounce
 var _jumped := false  # no floor contact since the last jump
 # The jump as it was before the whole bounce counted: the autopilot was tuned
-# to it and crashes on wormhole_1 if it also jumps from bounces
+# to it, since a jump from a bounce made it crash on the twin-bore tracks
 var _autopilot_can_jump := true
 var _start_position: Vector3
 var _state := State.NORMAL
