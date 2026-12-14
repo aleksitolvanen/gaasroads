@@ -65,6 +65,9 @@ static func ribbon_material() -> StandardMaterial3D:
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	return mat
 
+func ribbon_material_in_use() -> StandardMaterial3D:
+	return _ribbon_mat
+
 # nozzles and tips are positions in the hull's space
 func _init(nozzles: Array, halo_color: Color, tips: Array, ribbon_color: Color):
 	var mat := halo_material()

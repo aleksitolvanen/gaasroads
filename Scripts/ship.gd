@@ -24,6 +24,7 @@ var _can_jump := true
 var _start_position: Vector3
 var _state := State.NORMAL
 var _warp_trail: MeshInstance3D
+var _warp_trail_mesh: BoxMesh
 var _land_player: AudioStreamPlayer3D
 var _ship_parts: Array[MeshInstance3D] = []
 var _debris: Array[Node3D] = []
@@ -55,6 +56,7 @@ func _ready():
 	_start_position = global_position
 	_visual = Node3D.new()
 	add_child(_visual)
+	_build_warp_trail_mesh()
 	_build_ship_mesh()
 	_land_player = _create_sfx_player()
 	add_child(_land_player)
@@ -278,25 +280,34 @@ func _bank(steer: float, delta: float):
 	_visual.rotation.y = -_steer_smooth * BANK_YAW
 	_visual.rotation.x = lerpf(_visual.rotation.x, pitch, 1.0 - exp(-12.0 * delta))
 
-func start_warp():
-	if _state != State.NORMAL:
-		return
-	_state = State.WARPING
-	PerfMonitor.mark("warp")
-
-	# Bright engine trail
+# Bright engine trail, made at load so the shader warmup can draw it
+func _build_warp_trail_mesh():
 	var trail_mat := StandardMaterial3D.new()
 	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	trail_mat.albedo_color = Color(0.4, 0.7, 1.0)
 	trail_mat.emission_enabled = true
 	trail_mat.emission = Color(0.3, 0.6, 1.0)
 	trail_mat.emission_energy_multiplier = 4.0
+	_warp_trail_mesh = BoxMesh.new()
+	_warp_trail_mesh.size = Vector3(0.3, 0.12, 0.5)
+	_warp_trail_mesh.material = trail_mat
+
+# Materials the ship first draws mid-round: the finish trail, and the wingtip
+# ribbons, which only get a surface above 45% throttle
+func late_materials() -> Array:
+	var late: Array = [_warp_trail_mesh.material]
+	if _lights:
+		late.append(_lights.ribbon_material_in_use())
+	return late
+
+func start_warp():
+	if _state != State.NORMAL:
+		return
+	_state = State.WARPING
+	PerfMonitor.mark("warp")
 
 	_warp_trail = MeshInstance3D.new()
-	var trail_mesh := BoxMesh.new()
-	trail_mesh.size = Vector3(0.3, 0.12, 0.5)
-	trail_mesh.material = trail_mat
-	_warp_trail.mesh = trail_mesh
+	_warp_trail.mesh = _warp_trail_mesh
 	_warp_trail.position = Vector3(0, 0, 1.3)
 	add_child(_warp_trail)
 
