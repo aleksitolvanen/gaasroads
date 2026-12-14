@@ -45,7 +45,12 @@ func _initialize():
 	fails += _check(a.decode_share_code("SAAG:300:4:10:15:10:8:0.10:2:777").is_empty(), "wrong prefix rejected")
 	var hostile: Dictionary = a.decode_share_code("GAAS:2000000000:99:999:999:999:999:9.9:9:1")
 	fails += _check(not hostile.is_empty() and hostile["length"] <= 2000, "hostile length clamped")
-	fails += _check(hostile["max_height"] <= 8 and hostile["theme"] <= 3 and hostile["sharpness"] <= 0.5, "hostile fields clamped")
+	fails += _check(hostile["max_height"] <= 8, "hostile max height clamped")
+	fails += _check(hostile["sharpness"] <= 0.5, "hostile sharpness clamped")
+	# The top theme comes from the group physics table, so adding a category
+	# moves this expectation with it; theme 9 must land on the last real group.
+	var top_theme: int = LevelGenerator.GROUP_GRAVITY.size() - 1
+	fails += _check(hostile["theme"] == top_theme, "hostile theme clamped to the last theme (%d)" % top_theme)
 
 	# Round trip: encode(decode(code)) reproduces the code
 	var code := "GAAS:300:4:10:15:10:8:0.10:2:777"
