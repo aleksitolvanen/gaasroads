@@ -1,6 +1,6 @@
-# Ship smoke test: flies wormhole_1 on autopilot through a twin-bore jump, a
-# crash and the restart, then presses E once. Each check states a point
-# agreed for the ship's redesign:
+# Ship smoke test: flies a generated Worm-theme track on autopilot through a
+# twin-bore jump, a crash and the restart, then presses E once. Each check
+# states a point agreed for the ship's redesign:
 #   - a fresh start shows the new hull: one mesh instance, at most four
 #     surfaces, under 1,000 triangles
 #   - banking turns only the drawn hull (roll up to 15 degrees, yaw up to 6,
@@ -14,6 +14,9 @@
 # Pass: "SHIP SMOKE OK", exit code 0.
 extends SceneTree
 
+# A Worm-theme track with twin bores, as the custom settings generate it
+const WORM_PARAMS := {"length": 200, "min_height": 1, "max_height": 4, "tunnel_weight": 25, "narrow_weight": 10,
+	"gap_weight": 5, "tunnel_lane_weight": 20, "sharpness": 0.10, "theme": 7, "seed": 4}
 const MAX_ROLL := deg_to_rad(15.0)
 const MAX_YAW := deg_to_rad(6.0)
 const MIN_PITCH := -0.22
@@ -90,7 +93,8 @@ func _physics_process(_delta) -> bool:
 			# Crash debris and exhaust flicker draw from the global RNG
 			seed(20260)
 			var gs = root.get_node("GameState")
-			gs.selected_level = "res://Levels/wormhole_1.txt"
+			gs.is_endless = false
+			gs.generated_content = LevelGenerator.generate(WORM_PARAMS)
 			gs.selected_group = 7
 			gs.autopilot = true
 			change_scene_to_file("res://Scenes/Game.tscn")

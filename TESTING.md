@@ -52,7 +52,8 @@ the shader warmup draws every material each theme shows.
 
 Each prints `... SMOKE OK` on success.
 
-`smoke_ship.gd` flies `wormhole_1` on autopilot through a twin-bore jump, a
+`smoke_ship.gd` flies a generated Worm-theme track (seed 4, the custom
+settings' Worm theme) on autopilot through a twin-bore jump, a
 forced crash and the restart, then presses E. It holds the default hull to
 its build budget (one mesh instance, at most four surfaces, under 1,000
 triangles), requires banking to turn only the drawn hull — never the body or
@@ -109,9 +110,9 @@ Flags:
 | `--tape F` | write the winning input tape (`W/S` + `A/D` + `J` per line) |
 | `--dump-trace F` | write the winning tape's per-entry trajectory (reference for the tape-replay harness) |
 
-Expected: all 22 authored levels report `COMPLETABLE`, most within a few
-seconds. The slowest is `bloom_2` at about 30 s; the other two hand-made levels,
-`wreck_2` and `wormhole_2`, take a few seconds each.
+Expected: all 20 authored levels report `COMPLETABLE`, most within a few
+seconds. The slowest is `bloom_2` at about 30 s; the other hand-made level,
+`wreck_2`, takes a few seconds.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
 jumps) can hide behind millions of states — before trusting a "no" on a
@@ -141,7 +142,7 @@ Authored sets are regenerated reproducibly with fixed seeds:
 then re-verify with the solver (step 5) — every regenerated level must be
 `COMPLETABLE`. Originals live in `raw/levels_original/`.
 
-`regen_levels.gd` writes only the nebula, solar and dark sets. Three levels
+`regen_levels.gd` writes only the nebula, solar and dark sets. Two levels
 are drawn by hand and have no seed, so nothing regenerates them — edit the
 text files directly and never overwrite them with generator output:
 
@@ -149,14 +150,8 @@ text files directly and never overwrite them with generator output:
 |---|---|---|
 | `Levels/wreck_2.txt` | The Graveyard 2, Dead Reckoning | speed control: a walled bend that punishes full throttle, a choice between a slow trench and a climb, then three gaps between short wrecks that are comfortable at around two thirds speed |
 | `Levels/bloom_2.txt` | The Bloom 2, Thistledown | long low-gravity glides whose length is set with the throttle in the air, including two pads that each stand higher than the last and a long drop from the top |
-| `Levels/wormhole_2.txt` | Wormhole 2, Looking Glass | eight pairs of twin doors that swap sides, the last three in a row so that the swaps do not cancel; a light-blue tower marks the side where the plain road goes on, and the other side is a harder lane (a hole to jump, two blocks to weave past, a kinked lane, a raised bar), never a dead end |
 
-After editing one, rerun the solver on it and the tape replay (step 8). For
-`wormhole_2.txt` the solver's `COMPLETABLE` only says that some route
-finishes; it does not show that each door swaps sides or that the lane
-behind a wrong door can be survived. Also drive each door of each pair in
-the game and check that the ship comes out on the other side and that both
-lanes after it can be finished.
+After editing one, rerun the solver on it and the tape replay (step 8).
 
 ### 7. Adversarial probes — `tests/make_adversarial.py`
 
@@ -249,7 +244,7 @@ loop around it is.)
 | Ship collision box (`Scenes/Ship.tscn`) | `HALF_W/HALF_L/HALF_H` in `solve_level.py` |
 | Tile size / tunnel arch geometry (`Scripts/game.gd`) | `TUNNEL_OPEN` / `TUNNEL_CEIL` and tile math in `solve_level.py`; `TILE_SIZE`-derived constants in `tests/test_autopilot.gd` and `Scripts/autopilot.gd` |
 | Runway prelude (24 rows, cols 2-7, height 1 — `game.gd::_start_track`) | the runway copies in `tests/test_autopilot.gd` and `solve_level.py::load_level` (incl. its `- 24` row offset when reporting) |
-| Wormhole twin-bore teleport rule (`game.gd::_portal_swap`) | `solve_level.py::find_portal_swaps` + the crossing-row swap in `tick()`; the twin pattern in `LevelGenerator._pat_tunnel` |
+| Wormhole twin-bore teleport rule (`game.gd::_portal_swap`; no authored level uses it, only generated Worm-theme tracks) | `solve_level.py::find_portal_swaps` + the crossing-row swap in `tick()`; the twin pattern in `LevelGenerator._pat_tunnel` |
 | Generator segment shapes | invariants in `tests/gen_constraints.gd` |
 
 Then, in order:

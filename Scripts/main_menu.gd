@@ -44,13 +44,6 @@ const GROUPS := [
 		"tracks": ["Pollenfall", "Thistledown"],
 	},
 	{
-		"name": "WORMHOLE",
-		"sub": "every tunnel is a door to somewhere else",
-		"color": Color(0.6, 0.5, 1.0),
-		"prefix": "wormhole", "theme": 7, "save_id": 9, "kind": "tracks",
-		"tracks": ["Singularity", "Looking Glass"],
-	},
-	{
 		"name": "PROCEDURAL",
 		"sub": "generated tracks and endless mode",
 		"color": Color(0.85, 0.75, 0.35),
