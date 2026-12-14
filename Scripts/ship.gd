@@ -29,13 +29,32 @@ var _ship_parts: Array[MeshInstance3D] = []
 var _debris: Array[Node3D] = []
 var _engine_mat: StandardMaterial3D
 var _exhaust: ShipExhaust
+var _lights: ShipLights
 var _hull_style := -1
+# Hull, exhaust and lights hang off this pivot. Banking turns only the
+# pivot: the body and its collision box stay level, so how the ship looks
+# never changes how it flies.
+var _visual: Node3D
+var _banks := false
+var _steer_smooth := 0.0
+var _crash_pieces: Array = []
+
+const BANK_ROLL := deg_to_rad(15.0)
+const BANK_YAW := deg_to_rad(6.0)
+# Steering as a fraction of lateral_speed that gives the full bank: the most
+# classical mode reaches (0.25 + 0.35 at full throttle)
+const BANK_FULL_STEER := 0.6
+const PITCH_PER_SPEED := 0.028  # rad per unit/s of vertical speed
+const PITCH_DOWN := -0.22       # rad, falling
+const PITCH_UP := 0.26          # rad, climbing
 
 const LAND_SOUND_VARIANTS := 5
 static var _land_sounds: Array[AudioStreamWAV] = []
 
 func _ready():
 	_start_position = global_position
+	_visual = Node3D.new()
+	add_child(_visual)
 	_build_ship_mesh()
 	_land_player = _create_sfx_player()
 	add_child(_land_player)
@@ -77,7 +96,7 @@ func _part(mesh: Mesh, pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE
 	m.position = pos
 	m.rotation_degrees = rot_deg
 	m.scale = scl
-	add_child(m)
+	_visual.add_child(m)
 	_ship_parts.append(m)
 	return m
 
@@ -87,12 +106,22 @@ func _build_ship_mesh():
 			pt.queue_free()
 	_ship_parts.clear()
 	_hull_style = GameState.ship_style
-	var spec := ShipDesigns.build(_hull_style, _part)
+	var spec := ShipDesigns.build(_hull_style, _part, GameState.selected_group)
 	_engine_mat = spec.engine_mat
+	_crash_pieces = spec.get("pieces", [])
+	_banks = spec.get("banks", false)
+	_steer_smooth = 0.0
+	_visual.rotation = Vector3.ZERO
 	if _exhaust:
 		_exhaust.queue_free()
 	_exhaust = ShipExhaust.new(spec.nozzles)
-	add_child(_exhaust)
+	_visual.add_child(_exhaust)
+	if _lights:
+		_lights.queue_free()
+		_lights = null
+	if spec.has("halo"):
+		_lights = ShipLights.new(spec.nozzles, spec.halo, spec.ribbon_tips, spec.ribbon)
+		_visual.add_child(_lights)
 
 func _physics_process(delta):
 	if _state != State.NORMAL or frozen:
@@ -138,6 +167,8 @@ func _physics_process(delta):
 		if _hull_style != GameState.ship_style:
 			_build_ship_mesh()
 		_exhaust.update(speed_t)
+		if _lights:
+			_lights.update(speed_t, _exhaust.flicker)
 
 	var vel := Vector3(0, 0, -current_speed)
 
@@ -202,6 +233,8 @@ func _physics_process(delta):
 	velocity = vel
 	var pre_slide_vel := vel
 	move_and_slide()
+	if _banks:
+		_bank(vel.x / lateral_speed, delta)
 
 	# Wall collision — only head-on (forward into wall) destroys ship
 	for i in get_slide_collision_count():
@@ -234,6 +267,17 @@ func _physics_process(delta):
 			print("[AP CRASH] fell | pos=(%.1f, %.1f, %.1f) row=%d col=%.1f speed=%.0f" % [global_position.x, global_position.y, global_position.z, row, global_position.x / 2.0, current_speed])
 		start_explosion()
 
+# Leans the hull into the steer with a touch of yaw, and pitches it with
+# climb and fall. Runs in the physics tick so physics interpolation smooths
+# it like the ship's own motion.
+func _bank(steer: float, delta: float):
+	var lean := clampf(steer / BANK_FULL_STEER, -1.0, 1.0)
+	_steer_smooth = lerpf(_steer_smooth, lean, 1.0 - exp(-9.0 * delta))
+	var pitch := clampf(_vertical_velocity * PITCH_PER_SPEED, PITCH_DOWN, PITCH_UP)
+	_visual.rotation.z = -_steer_smooth * BANK_ROLL
+	_visual.rotation.y = -_steer_smooth * BANK_YAW
+	_visual.rotation.x = lerpf(_visual.rotation.x, pitch, 1.0 - exp(-12.0 * delta))
+
 func start_warp():
 	if _state != State.NORMAL:
 		return
@@ -260,6 +304,8 @@ func start_warp():
 	# Phase 1: Engine powers up - trail grows bright
 	tween.tween_property(_warp_trail, "scale:z", 20.0, 0.8)
 	tween.parallel().tween_property(_warp_trail, "position:z", 6.0, 0.8)
+	# Banking stopped with the physics tick: level the hull onto the trail
+	tween.parallel().tween_property(_visual, "rotation", Vector3.ZERO, 0.3)
 
 	# Phase 2: Ship shoots up into space and disappears off the top of the screen
 	tween.tween_property(self, "position:y", position.y + 500, 1.5).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
@@ -277,13 +323,23 @@ func start_explosion():
 	velocity = Vector3.ZERO
 	if _exhaust:
 		_exhaust.shut_down()
+	if _lights:
+		_lights.shut_down()
+
+	# A one-mesh hull flies apart as its pre-cut pieces
+	if not _crash_pieces.is_empty():
+		for part in _ship_parts:
+			part.queue_free()
+		_ship_parts.clear()
+		for piece in _crash_pieces:
+			_part(piece.mesh, piece.at)
 
 	# Reparent ship parts to scene and fling them
 	var scene_root := get_parent()
 	for part in _ship_parts:
 		var world_pos := part.global_position
 		var world_rot := part.global_rotation
-		remove_child(part)
+		_visual.remove_child(part)
 		scene_root.add_child(part)
 		part.global_position = world_pos
 		part.global_rotation = world_rot

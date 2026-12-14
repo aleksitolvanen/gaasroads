@@ -1,18 +1,39 @@
 class_name ShipDesigns
 
-# Swappable procedural ship hulls, for A/B testing in game: E cycles styles,
-# the status overlay names the active one. Every design builds from primitive
-# meshes via add_part(mesh, pos, rot_deg, scl) -> MeshInstance3D and returns
-# {"engine_mat": StandardMaterial3D, "nozzles": Array[Vector3]} - the engine
-# material is throttle-tinted by ship.gd, the nozzle positions anchor the
-# exhaust cones. Nose points -Z, rear +Z; keep the visual roughly inside the
+# Swappable procedural ship hulls: E cycles styles, the status overlay names
+# the active one. Style 0, the default, is the Kestrel: one mesh lofted with
+# HullKit, which banks, glows and trails ribbons. The other styles build from
+# primitive meshes and fly rigid.
+#
+# Every design adds its meshes via add_part(mesh, pos, rot_deg, scl) ->
+# MeshInstance3D and returns {"engine_mat": StandardMaterial3D, "nozzles":
+# Array[Vector3]} - the engine material is throttle-tinted by ship.gd, the
+# nozzle positions anchor the exhaust cones. A design may also return:
+#   "banks": bool            ship.gd leans the hull into turns and jumps
+#   "pieces": Array          HullKit.pieces() - what a one-mesh hull breaks into
+#   "halo": Color            nozzle glow billboards (ShipLights)
+#   "ribbon_tips": Array[Vector3], "ribbon": Color    wingtip light ribbons
+# Nose points -Z, rear +Z; keep the visual roughly inside the
 # collision box (0.7 wide, 0.3 tall, 1.0 long, centered at the origin).
 
-enum { STYLE_CLASSIC, STYLE_RAPTOR, STYLE_MANTA, STYLE_HAMMER, STYLE_COMET, STYLE_OUTRIDER, STYLE_SHARD, STYLE_WRAITH, STYLE_SWIFT, STYLE_COUNT }
-const STYLE_NAMES := ["Classic", "Raptor", "Manta", "Hammer", "Comet", "Outrider", "Shard", "Wraith", "Swift"]
+enum { STYLE_KESTREL, STYLE_CLASSIC, STYLE_RAPTOR, STYLE_MANTA, STYLE_HAMMER, STYLE_COMET, STYLE_OUTRIDER, STYLE_SHARD, STYLE_WRAITH, STYLE_SWIFT, STYLE_COUNT }
+const STYLE_NAMES := ["Kestrel", "Classic", "Raptor", "Manta", "Hammer", "Comet", "Outrider", "Shard", "Wraith", "Swift"]
 
-static func build(style: int, p: Callable) -> Dictionary:
+const PAINT_SHADER := preload("res://Scripts/ship_paint.gdshader")
+
+# The Kestrel's meshes never change, so they are lofted once per session:
+# every restart after a crash rebuilds the ship
+static var _kestrel := {}
+# Share of the Kestrel's paint that glows by itself, per theme group; the
+# shader's default serves the rest. Nebula Run's low orange sun turns the
+# ivory tan at the default.
+const KESTREL_SELF_LIT := {1: 0.7}
+
+# theme is the track's group; a design may tune its paint to that group's light
+static func build(style: int, p: Callable, theme := 0) -> Dictionary:
 	match style:
+		STYLE_CLASSIC:
+			return _build_classic(p)
 		STYLE_RAPTOR:
 			return _build_raptor(p)
 		STYLE_MANTA:
@@ -30,7 +51,7 @@ static func build(style: int, p: Callable) -> Dictionary:
 		STYLE_SWIFT:
 			return _build_swift(p)
 		_:
-			return _build_classic(p)
+			return _build_kestrel(p, theme)
 
 static func _mat(albedo: Color, metallic: float, roughness: float, emission := Color(0, 0, 0), energy := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -52,6 +73,171 @@ static func _engine_mat() -> StandardMaterial3D:
 	m.emission = Color(0, 0, 0)
 	m.emission_energy_multiplier = 0.0
 	return m
+
+# Arrow interceptor: wedge hull, cranked delta wing with winglets, twin
+# canted tails. About 1.35 wide, 1.45 long, 0.45 tall.
+static func _build_kestrel(p: Callable, theme: int) -> Dictionary:
+	var nozzles := [Vector3(-0.105, 0.035, 0.63), Vector3(0.105, 0.035, 0.63)]
+	var cyan := Color(0.45, 0.95, 1.0)
+	if _kestrel.is_empty():
+		_kestrel = _loft_kestrel(nozzles, cyan)
+	_kestrel.paint.set_shader_parameter("self_lit", KESTREL_SELF_LIT.get(theme))
+	p.call(_kestrel.mesh, Vector3.ZERO)
+	return {
+		"engine_mat": _kestrel.engine_mat, "nozzles": nozzles,
+		"banks": true, "pieces": _kestrel.pieces,
+		"halo": Color(0.35, 0.7, 1.0),
+		"ribbon_tips": [Vector3(-0.672, 0.13, 0.55), Vector3(0.672, 0.13, 0.55)],
+		"ribbon": cyan,
+	}
+
+static func _loft_kestrel(nozzles: Array, cyan: Color) -> Dictionary:
+	var k := HullKit.new()
+	var ivory := Color(0.95, 0.94, 0.90)
+	var orange := Color(1.0, 0.47, 0.05)
+	var graphite := Color(0.15, 0.16, 0.20)
+	var steel := Color(0.42, 0.44, 0.50)
+	# Crash pieces; a left-hand part is its right-hand id + 1
+	const NOSE := 0
+	const REAR := 1
+	const CANOPY := 2
+	const WING := 3
+	const FIN := 5
+	const NOZZLE := 7
+
+	# Fuselage sections, nose to tail:
+	# z, chine half-width, chine y, deck y, deck half-width, keel depth, keel half-width
+	var sections := [
+		[-0.82, 0.008, -0.040, -0.032, 0.004, 0.048, 0.004],
+		[-0.62, 0.058, -0.038, 0.000, 0.020, 0.066, 0.028],
+		[-0.38, 0.112, -0.035, 0.042, 0.042, 0.086, 0.054],
+		[-0.12, 0.158, -0.030, 0.086, 0.058, 0.100, 0.078],
+		[0.16, 0.192, -0.026, 0.124, 0.072, 0.102, 0.098],
+		[0.44, 0.204, -0.020, 0.152, 0.084, 0.092, 0.108],
+		[0.56, 0.186, -0.014, 0.142, 0.080, 0.072, 0.100],
+	]
+	var hull: Array = []
+	for s in sections:
+		hull.append(HullKit.hull_ring(s[0], s[1], s[2], s[3], s[4], s[5], s[6]))
+	# Graphite nose tip and belly, orange stripe down the deck, ivory flanks
+	var hull_paint := func(i: int, j: int) -> Color:
+		if i == 0:
+			return graphite
+		if j == 0:
+			return orange
+		if j == 3 or j == 4 or j == 5:
+			return graphite
+		return ivory
+	const BREAK := 4  # the fuselage snaps at this section in a crash
+	k.skin(HullKit.PAINT, hull, hull_paint, [0, 1, 1, 2, 3, 4, 5, 5], false,
+		[NOSE, NOSE, NOSE, NOSE, REAR, REAR])
+	k.piece(NOSE)
+	k.cap(HullKit.PAINT, hull[BREAK], Vector3(0, 0, 1), graphite, true)
+	k.piece(REAR)
+	k.cap(HullKit.PAINT, hull[BREAK], Vector3(0, 0, -1), graphite, true)
+	k.cap(HullKit.PAINT, hull[hull.size() - 1], Vector3(0, 0, 1), graphite)
+
+	# Half-dome canopy sunk a little into the deck: z, half-width, height
+	k.piece(CANOPY)
+	var dome: Array = []
+	for row in [[-0.52, 0.004, 0.004], [-0.42, 0.040, 0.036], [-0.26, 0.058, 0.058],
+			[-0.10, 0.056, 0.052], [0.04, 0.036, 0.028], [0.12, 0.004, 0.004]]:
+		var z: float = row[0]
+		var hw: float = row[1]
+		var h: float = row[2]
+		var y0 := _deck_height(sections, z) - 0.006
+		dome.append(PackedVector3Array([
+			Vector3(-hw, y0, z), Vector3(-hw * 0.72, y0 + h * 0.74, z),
+			Vector3(0, y0 + h, z),
+			Vector3(hw * 0.72, y0 + h * 0.74, z), Vector3(hw, y0, z),
+			Vector3(0, y0 - 0.01, z),
+		]))
+	k.skin(HullKit.GLASS, dome, Color.WHITE, HullKit.ROUND)
+
+	# Cranked delta wing, root to tip: leading-edge point, chord, thickness
+	var wing: Array = []
+	for w in [
+		[Vector3(0.10, -0.008, -0.30), 0.76, 0.056],
+		[Vector3(0.36, -0.002, 0.03), 0.47, 0.036],
+		[Vector3(0.50, 0.002, 0.17), 0.355, 0.026],
+		[Vector3(0.64, 0.006, 0.31), 0.24, 0.014],
+	]:
+		wing.append(HullKit.foil_ring(w[0], w[1], w[2]))
+	# Steel leading edge, ivory top with an orange tip band, graphite underside
+	var wing_paint := func(i: int, j: int) -> Color:
+		if j >= 3:
+			return graphite
+		if j == 0:
+			return steel
+		if i == 2:
+			return orange
+		return ivory if j == 1 else steel
+	var winglet := [
+		HullKit.foil_ring(Vector3(0.635, 0.004, 0.33), 0.215, 0.014, Vector3.RIGHT),
+		HullKit.foil_ring(Vector3(0.672, 0.125, 0.45), 0.10, 0.008, Vector3.RIGHT),
+	]
+
+	# Twin tails canted outward
+	var lean := Vector3(0.9, -0.43, 0).normalized()
+	var fin_base := Vector3(0.125, 0.105, 0.12)
+	var fin_top := Vector3(0.245, 0.345, 0.43)
+	var fin := [
+		HullKit.foil_ring(fin_base, 0.42, 0.034, lean),
+		HullKit.foil_ring(fin_base.lerp(fin_top, 0.62), lerpf(0.42, 0.15, 0.62), 0.02, lean),
+		HullKit.foil_ring(fin_top, 0.15, 0.012, lean),
+	]
+	var fin_paint := func(i: int, _j: int) -> Color:
+		return orange if i == 1 else ivory
+
+	for left in 2:
+		var sx := -1.0 if left == 1 else 1.0
+		var across := Vector3(sx, 0, 0)
+		var side := func(rings: Array) -> Array:
+			return HullKit.mirror(rings) if left == 1 else rings
+
+		k.piece(WING + left)
+		var w: Array = side.call(wing)
+		k.skin(HullKit.PAINT, w, wing_paint)
+		k.cap(HullKit.PAINT, w[w.size() - 1], across, orange)
+		k.cap(HullKit.PAINT, w[0], -across, graphite, true)
+		var wl: Array = side.call(winglet)
+		k.skin(HullKit.PAINT, wl, orange)
+		k.cap(HullKit.PAINT, wl[1], Vector3.UP, orange)
+		# Light bars on the trailing edge and the winglet tip
+		k.bar(HullKit.GLOW, Vector3(sx * 0.13, 0.004, 0.474), Vector3(sx * 0.36, 0.008, 0.506), 0.016, 0.014, cyan, Vector3(0, 0, 1))
+		k.bar(HullKit.GLOW, Vector3(sx * 0.672, 0.13, 0.46), Vector3(sx * 0.672, 0.13, 0.548), 0.012, 0.012, cyan)
+
+		k.piece(FIN + left)
+		var f: Array = side.call(fin)
+		k.skin(HullKit.PAINT, f, fin_paint)
+		k.cap(HullKit.PAINT, f[2], Vector3.UP, orange)
+		k.cap(HullKit.PAINT, f[0], Vector3.DOWN, ivory, true)
+		k.bar(HullKit.GLOW, Vector3(sx * 0.245, 0.35, 0.44), Vector3(sx * 0.245, 0.35, 0.575), 0.012, 0.012, cyan)
+
+		k.piece(NOZZLE + left)
+		k.nozzle(Vector3(sx * absf(nozzles[0].x), nozzles[0].y, nozzles[0].z), 0.086, 0.13, steel)
+
+	var paint := ShaderMaterial.new()
+	paint.shader = PAINT_SHADER
+	var glass := _mat(Color(0.02, 0.035, 0.06), 0.1, 0.06, Color(0.1, 0.4, 0.6), 0.3)
+	glass.rim_enabled = true
+	glass.rim = 1.0
+	glass.rim_tint = 0.0
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.vertex_color_use_as_albedo = true
+	glow.vertex_color_is_srgb = true
+	var engine := _engine_mat()
+	var materials := [paint, glass, glow, engine]
+	return {"mesh": k.mesh(materials), "pieces": k.pieces(materials), "paint": paint, "engine_mat": engine}
+
+# Deck height of the fuselage at z, between its sections
+static func _deck_height(sections: Array, z: float) -> float:
+	for i in sections.size() - 1:
+		if z <= sections[i + 1][0]:
+			var t: float = clampf((z - sections[i][0]) / (sections[i + 1][0] - sections[i][0]), 0.0, 1.0)
+			return lerpf(sections[i][3], sections[i + 1][3], t)
+	return sections[sections.size() - 1][3]
 
 static func _build_classic(p: Callable) -> Dictionary:
 	var body_mat := _mat(Color(0.72, 0.12, 0.12), 0.35, 0.45)

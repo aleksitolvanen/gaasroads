@@ -7,7 +7,7 @@ extends Node
 # which stalls the frame on WebGL. build_rig() returns sub-pixel geometry that
 # draws every variant once, shown behind the GET READY gate.
 
-var _materials: Array[StandardMaterial3D] = []
+var _materials: Array[Material] = []
 var _particle_mat: StandardMaterial3D
 
 func _ready():
@@ -62,6 +62,13 @@ func _ready():
 	textured.albedo_texture = GameState.background_texture
 	textured.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_materials.append(textured)
+
+	var ship_paint := ShaderMaterial.new()  # default ship's body
+	ship_paint.shader = ShipDesigns.PAINT_SHADER
+	_materials.append(ship_paint)
+	_materials.append(ShipLights.halo_material())  # nozzle glow
+	# the wingtip ribbons first draw mid-round, above 45% throttle
+	_materials.append(ShipLights.ribbon_material())
 
 func build_rig() -> Node3D:
 	var rig := Node3D.new()
