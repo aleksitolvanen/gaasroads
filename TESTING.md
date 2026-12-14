@@ -144,9 +144,9 @@ text files directly and never overwrite them with generator output:
 
 | File | Track | What it asks of the player |
 |---|---|---|
-| `Levels/wreck_2.txt` | The Graveyard 2, Dead Reckoning | speed control: a walled bend that punishes full throttle, then a choice between a slow trench and a climb |
-| `Levels/bloom_2.txt` | The Bloom 2, Thistledown | long low-gravity glides whose length is set with the throttle in the air |
-| `Levels/wormhole_2.txt` | Wormhole 2, Looking Glass | five pairs of twin doors that swap sides; a light-blue tower marks the side where the plain road goes on, and the other side is a harder lane (a hole to jump, two blocks to weave past, a kinked lane), never a dead end |
+| `Levels/wreck_2.txt` | The Graveyard 2, Dead Reckoning | speed control: a walled bend that punishes full throttle, a choice between a slow trench and a climb, then three gaps between short wrecks that are comfortable at around two thirds speed |
+| `Levels/bloom_2.txt` | The Bloom 2, Thistledown | long low-gravity glides whose length is set with the throttle in the air, including two pads that each stand higher than the last and a long drop from the top |
+| `Levels/wormhole_2.txt` | Wormhole 2, Looking Glass | eight pairs of twin doors that swap sides, the last three in a row so that the swaps do not cancel; a light-blue tower marks the side where the plain road goes on, and the other side is a harder lane (a hole to jump, two blocks to weave past, a kinked lane, a raised bar), never a dead end |
 
 After editing one, rerun the solver on it and the tape replay (step 8). For
 `wormhole_2.txt` the solver's `COMPLETABLE` only says that some route
