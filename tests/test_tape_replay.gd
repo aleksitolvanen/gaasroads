@@ -15,7 +15,7 @@
 # Optional fourth arg: ticks each tape line is held (the solver's --k, default 3).
 extends SceneTree
 
-const THEMES := {"cosmic": 0, "nebula": 1, "solar": 2, "dark": 3}
+const THEMES := {"cosmic": 0, "nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5, "bloom": 6, "wormhole": 7}
 # The opening stretch that must match (runway, first bounces, first jumps),
 # and how far the engine may deviate per axis before it counts as drift
 const CHECK_ENTRIES := 50
