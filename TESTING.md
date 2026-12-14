@@ -90,7 +90,7 @@ Flags:
 
 | Flag | Meaning |
 |---|---|
-| `--theme N` | 0 Cosmic, 1 Nebula, 2 Solar, 3 Dark (default: from filename prefix) |
+| `--theme N` | 0 Cosmic, 1 Nebula, 2 Solar, 3 Dark, 4 Grid, 5 Graveyard, 6 Bloom, 7 Wormhole (default: from filename prefix) |
 | `--budget S` | wall-clock seconds per level (default 60) |
 | `--k N` | ticks each input is held; 3 = 20 Hz decisions (lower = superhuman precision) |
 | `--stall N` | expansions without frontier progress before giving up (default 400k) |
@@ -99,7 +99,9 @@ Flags:
 | `--tape F` | write the winning input tape (`W/S` + `A/D` + `J` per line) |
 | `--dump-trace F` | write the winning tape's per-entry trajectory (reference for the tape-replay harness) |
 
-Expected: all 19 authored levels report `COMPLETABLE` within seconds.
+Expected: all 22 authored levels report `COMPLETABLE`, most within a few
+seconds. The slow ones take about 20 s (`bloom_2`) to 35 s (`dark_4`); the
+other two hand-made levels, `wreck_2` and `wormhole_2`, take about 2 s each.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
 jumps) can hide behind millions of states — before trusting a "no" on a
@@ -128,6 +130,23 @@ Authored sets are regenerated reproducibly with fixed seeds:
 
 then re-verify with the solver (step 5) — every regenerated level must be
 `COMPLETABLE`. Originals live in `raw/levels_original/`.
+
+`regen_levels.gd` writes only the nebula, solar and dark sets. Three levels
+are drawn by hand and have no seed, so nothing regenerates them — edit the
+text files directly and never overwrite them with generator output:
+
+| File | Track | What it asks of the player |
+|---|---|---|
+| `Levels/wreck_2.txt` | The Graveyard 2, Dead Reckoning | speed control: a walled bend that punishes full throttle, then a choice between a slow trench and a climb |
+| `Levels/bloom_2.txt` | The Bloom 2, Thistledown | long low-gravity glides whose length is set with the throttle in the air |
+| `Levels/wormhole_2.txt` | Wormhole 2, Looking Glass | five pairs of twin doors that swap sides; a light-blue tower marks the side where the plain road goes on, and the other side is a harder lane (a hole to jump, two blocks to weave past, a kinked lane), never a dead end |
+
+After editing one, rerun the solver on it and the tape replay (step 8). For
+`wormhole_2.txt` the solver's `COMPLETABLE` only says that some route
+finishes; it does not show that each door swaps sides or that the lane
+behind a wrong door can be survived. Also drive each door of each pair in
+the game and check that the ship comes out on the other side and that both
+lanes after it can be finished.
 
 ### 7. Adversarial probes — `tests/make_adversarial.py`
 
@@ -172,11 +191,14 @@ rule — desyncs the trace within a few entries and fails loudly.
     python solve_level.py Levels/nebula_1.txt --tape tests/tapes/nebula_1.tape --dump-trace tests/tapes/nebula_1.ref
     godot --headless --path . -s tests/test_tape_replay.gd -- Levels/nebula_1.txt tests/tapes/nebula_1.tape tests/tapes/nebula_1.ref
 
-Pass: `TAPE REPLAY OK`, exit code 0. Run at least one level per group after
-any physics change (non-default `--k` goes as a fourth argument). Full-tape
-survival is deliberately not required: engine contact resolution differs
-from the analytic port by millimetres per touch, which accumulates into
-open-loop desync deep into a level — expected, and not what this guards.
+Pass: `TAPE REPLAY OK`, exit code 0. The level's group, and so its gravity
+and jump, comes from the filename prefix (all eight are known: cosmic,
+nebula, solar, dark, grid, wreck, bloom, wormhole). Run at least one level
+per group after any physics change (non-default `--k` goes as a fourth
+argument). Full-tape survival is deliberately not required: engine contact
+resolution differs from the analytic port by millimetres per touch, which
+accumulates into open-loop desync deep into a level — expected, and not
+what this guards.
 
 ### 9. Web pack contents — `tests/check_pack.gd`
 
