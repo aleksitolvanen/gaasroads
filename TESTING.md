@@ -210,7 +210,8 @@ what this guards.
 ### 9. Web pack contents — `tests/check_pack.gd`
 
 Lists an exported `.pck` and fails on any path outside the game's folders.
-`release-web.ps1` runs it before publishing; after a manual export:
+`release-web.ps1` and `publish_web.py` run it before publishing; after a
+manual export:
 
     godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
 
