@@ -2,6 +2,9 @@
 .godot/
 /android/
 *.import
+# Versioned so every machine packs the same pictures into the web build
+!/cockpit.png.import
+!/background.png.import
 
 # Builds
 Builds/
