@@ -8,7 +8,8 @@ Built with Godot 4.6 (GDScript, GL Compatibility renderer).
 
 ## Play
 
-Web version: https://needlefi.itch.io/gaasroads
+Web version: https://needlefi.itch.io/gaasroads, also at
+https://tolvanen.dev/gaasroads/
 
 ## Features
 
@@ -41,8 +42,14 @@ latency without threads.
 - Release: `.\release-web.ps1` — exports the `Web` preset headless and pushes
   it to itch.io with [butler](https://itch.io/docs/butler/) (one-time
   `butler login` first; Godot binary via `$env:GODOT` or the script default)
+- tolvanen.dev: `python publish_web.py <tolvanen-dev checkout> --push` —
+  exports the same preset, writes the `gaasroads/` folder of that checkout and
+  pushes its `master`, which publishes it. The site's host refuses files over
+  25 MiB, so the engine file is cut into parts and a small loader in the page
+  joins them. Without `--push` the folder is only written. Godot comes from
+  `--godot`, `$GODOT` or PATH
 - The pack holds only the game's own files: the preset leaves out `tests/` and
-  `Builds/` and takes level text from `Levels/` alone. `release-web.ps1` stops
+  `Builds/` and takes level text from `Levels/` alone. Both publish scripts stop
   before publishing if `tests/check_pack.gd` finds anything else in the pack;
   a new game folder or root file has to be added to its list
 - Manual fallback: export the `Web` preset into `Builds/`, package with
