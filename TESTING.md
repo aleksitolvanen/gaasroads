@@ -265,7 +265,9 @@ The solver's `tick()` is ~100 lines and is the ground-truth mirror of
 
 ## Music and web build
 
-- `python bake_music.py` — regenerates `Music/*.ogg` after editing the
-  patterns in it (requires ffmpeg).
+- `python bake_music.py` — regenerates the four chiptune loops in `Music/`
+  after editing the patterns in it (requires ffmpeg).
+- `python bake_grid_music.py` — regenerates `Music/grid.ogg`, The Grid's loop
+  (requires numpy and ffmpeg). The same versions of both give the same file.
 - `python serve_web.py` — serves `Builds/` for a local check of the web export
   (no isolation headers needed; see README).

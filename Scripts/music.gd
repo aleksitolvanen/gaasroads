@@ -1,11 +1,13 @@
 extends Node
 
-# Tracks are baked by bake_music.py (offline port of the original synth).
+# grid.ogg is baked by bake_grid_music.py, the chiptune loops by bake_music.py
+# (offline port of the original synth).
 const TRACKS: Array[AudioStream] = [
 	preload("res://Music/cosmic.ogg"),
 	preload("res://Music/nebula.ogg"),
 	preload("res://Music/solar.ogg"),
 	preload("res://Music/dark.ogg"),
+	preload("res://Music/grid.ogg"),
 ]
 
 var enabled := false
@@ -39,8 +41,8 @@ func play_for_group(group: int):
 	if enabled:
 		_start_playback()
 
-# Themes beyond the four baked tracks reuse the closest-fitting one
-const GROUP_TRACK := [0, 1, 2, 3, 0, 3, 1, 0]
+# Themes without a track of their own reuse the closest-fitting one
+const GROUP_TRACK := [0, 1, 2, 3, 4, 3, 1, 0]
 
 func _start_playback():
 	var idx: int = GROUP_TRACK[clampi(current_group, 0, GROUP_TRACK.size() - 1)]

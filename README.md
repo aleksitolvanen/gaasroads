@@ -57,7 +57,9 @@ latency without threads.
   `package-web.ps1`, upload the zip by hand
 - Test locally with `python serve_web.py` (any static server works)
 
-Music tracks in `Music/` are baked with `python bake_music.py` (needs ffmpeg).
+Music tracks in `Music/` are baked offline: The Grid's electronic loop with
+`python bake_grid_music.py` (needs numpy and ffmpeg), the chiptune loops with
+`python bake_music.py` (needs ffmpeg).
 
 ## Testing
 
