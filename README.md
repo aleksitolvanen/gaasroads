@@ -12,7 +12,7 @@ Web version: https://needlefi.itch.io/gaasroads
 
 ## Features
 
-- 19 authored tracks across 7 themed groups (Nebula Run, Solar Burn, Dark
+- 22 authored tracks across 7 themed groups (Nebula Run, Solar Burn, Dark
   Matter, The Grid, The Graveyard, The Bloom, Wormhole)
 - Procedural presets, custom track settings and endless mode
 - Track sharing: compact paste codes for generated tracks, raw text for the rest
