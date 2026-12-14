@@ -215,5 +215,5 @@ The solver's `tick()` is ~100 lines and is the ground-truth mirror of
 
 - `python bake_music.py` — regenerates `Music/*.ogg` after editing the
   patterns in it (requires ffmpeg).
-- `python serve_web.py` — serves `Builds/` with the cross-origin isolation
-  headers the threaded web export needs (see README).
+- `python serve_web.py` — serves `Builds/` for a local check of the web export
+  (no isolation headers needed; see README).

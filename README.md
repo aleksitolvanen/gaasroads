@@ -32,8 +32,11 @@ Web version: https://needlefi.itch.io/gaasroads
 
 ## Web build
 
-The Web export preset uses thread support (audio mixes off the main thread),
-which requires a cross-origin-isolated page:
+The Web export preset is single-threaded (`variant/thread_support=false`), so
+the page needs no cross-origin isolation headers. A threaded build needs them,
+and itch.io's header is not supported by Safari, so the threaded build could
+not start there. Music and effects play as Web Audio samples, which stay low
+latency without threads.
 
 - Release: `.\release-web.ps1` — exports the `Web` preset headless and pushes
   it to itch.io with [butler](https://itch.io/docs/butler/) (one-time
@@ -44,9 +47,7 @@ which requires a cross-origin-isolated page:
   a new game folder or root file has to be added to its list
 - Manual fallback: export the `Web` preset into `Builds/`, package with
   `package-web.ps1`, upload the zip by hand
-- Test locally with `python serve_web.py` (plain file serving won't boot the
-  threaded build - the script adds the required COOP/COEP headers)
-- On itch.io, enable **SharedArrayBuffer support** in the project's embed options
+- Test locally with `python serve_web.py` (any static server works)
 
 Music tracks in `Music/` are baked with `python bake_music.py` (needs ffmpeg).
 
