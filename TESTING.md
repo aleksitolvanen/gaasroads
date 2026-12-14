@@ -40,14 +40,24 @@ export defaults, so constant drift fails this test instead of hiding.
 ### 3. Gameplay smokes — `tests/smoke_*.gd`
 
 End-to-end scene tests: build pipeline, GET READY gating, music playback,
-endless chunking/cleanup/death-reset.
+endless chunking/cleanup/death-reset, and the ship's hull and effects.
 
     godot --headless --path . -s tests/smoke_music.gd
     godot --headless --path . -s tests/smoke_dark.gd
     godot --headless --path . -s tests/smoke_endless.gd
     godot --headless --path . -s tests/smoke_menu.gd
+    godot --headless --path . -s tests/smoke_ship.gd
 
 Each prints `... SMOKE OK` on success.
+
+`smoke_ship.gd` flies `wormhole_1` on autopilot through a twin-bore jump, a
+forced crash and the restart, then presses E. It holds the default hull to
+its build budget (one mesh instance, at most four surfaces, under 1,000
+triangles), requires banking to turn only the drawn hull — never the body or
+its collision box — within its roll, yaw and pitch limits, and fails if a
+wingtip ribbon ever spans more than its 0.11 s of flight (a streak across a
+jump, crash or restart), if a crash leaves the hull in one piece, or if an
+older hull banks or carries lights.
 
 ### 4. Save/session state — `tests/test_save_state.gd`
 
