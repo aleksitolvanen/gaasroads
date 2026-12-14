@@ -1,94 +1,142 @@
 extends Node
 
-# Holds one material per shader feature-combo used by the game, alive for the
-# whole session. BaseMaterial3D shares compiled shaders per feature-combo, so
-# keeping these referenced means the GL programs compiled for them survive
-# scene changes - without this, every round recompiles them at first draw,
-# which stalls the frame on WebGL. build_rig() returns sub-pixel geometry that
-# draws every variant once, shown behind the GET READY gate.
+# Draws everything a level can show while GET READY is up. The GL Compatibility
+# renderer cannot precompile shaders: it builds each program at its first draw,
+# which freezes a browser for a tenth of a second or more.
+#
+# One material can need several programs. Instanced drawing (MultiMesh,
+# particles) takes a different one from a plain mesh, and so does being within
+# reach of an OmniLight3D, which scenery and the ship only meet part way down a
+# track. Shadow and additive light passes follow from the level's own lights,
+# so the rig draws inside the level rather than in a viewport of its own.
 
-var _materials: Array[Material] = []
-var _particle_mat: StandardMaterial3D
+# Render layers only the rig uses. The level's omni lights are kept off both,
+# so the rig alone decides which of its copies an omni light reaches.
+const LAYER_PLAIN := 1 << 18
+const LAYER_OMNI := 1 << 19
 
-func _ready():
-	var shaded := StandardMaterial3D.new()  # engine glow, canopy
-	shaded.emission_enabled = true
-	shaded.emission = Color(0.1, 0.1, 0.2)
-	_materials.append(shaded)
+# theme -> materials. BaseMaterial3D frees a shader with the last material that
+# uses it, so holding one set per theme keeps its programs across scene changes.
+var _kept := {}
 
-	# tiles and tunnel walls: emissive + world-triplanar albedo texture
-	var tiled := StandardMaterial3D.new()
-	var timg := Image.create(4, 4, false, Image.FORMAT_RGB8)
-	timg.fill(Color.WHITE)
-	tiled.albedo_texture = ImageTexture.create_from_image(timg)
-	tiled.uv1_triplanar = true
-	tiled.uv1_world_triplanar = true
-	tiled.emission_enabled = true
-	tiled.emission = Color(0.1, 0.1, 0.2)
-	_materials.append(tiled)
+# extra: [material, instanced] pairs for what the level draws later and is not
+# in the tree yet. skip: a subtree whose materials are all listed in extra.
+func create_rig(theme: int, level: Node3D, skip: Node, extra: Array) -> Rig:
+	var rig := Rig.new()
+	rig.theme = theme
+	rig.first_visit = not _kept.has(theme)
 
-	var plain := StandardMaterial3D.new()  # ship body, wings, nose
-	_materials.append(plain)
+	var seen := {}
+	var uses: Array = []
+	for use in extra + _drawn_materials(level, skip):
+		var key := [use[0].get_instance_id(), use[1]]
+		if not seen.has(key):
+			seen[key] = true
+			uses.append(use)
 
-	var glow := StandardMaterial3D.new()  # lasers, trails, rings, suns, hulls
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.emission_enabled = true
-	glow.emission = Color(0.2, 0.2, 0.4)
-	_materials.append(glow)
+	var omnis := level.find_children("*", "OmniLight3D", true, false)
+	for omni: OmniLight3D in omnis:
+		omni.light_cull_mask &= ~(LAYER_PLAIN | LAYER_OMNI)
+	# A camera that sees only the rig's layers drops lights on other layers too
+	for light: Light3D in level.find_children("*", "Light3D", true, false):
+		light.layers |= LAYER_PLAIN | LAYER_OMNI
+	for use in uses:
+		rig.queue.append([use[0], use[1], LAYER_PLAIN])
+		if not omnis.is_empty():
+			rig.queue.append([use[0], use[1], LAYER_OMNI])
+	return rig
 
-	var glow_alpha := StandardMaterial3D.new()  # haze, coronas, auras, wisps
-	glow_alpha.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow_alpha.emission_enabled = true
-	glow_alpha.emission = Color(0.2, 0.2, 0.4)
-	glow_alpha.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_materials.append(glow_alpha)
+func keep(theme: int, materials: Array):
+	_kept[theme] = materials
 
-	var glow_billboard := StandardMaterial3D.new()  # exhaust particles, ring dust
-	glow_billboard.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow_billboard.emission_enabled = true
-	glow_billboard.emission = Color(0.2, 0.2, 0.4)
-	glow_billboard.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow_billboard.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_particle_mat = glow_billboard
-	_materials.append(glow_billboard)
+func _drawn_materials(level: Node3D, skip: Node) -> Array:
+	var found: Array = []
+	for node in level.find_children("*", "GeometryInstance3D", true, false):
+		if skip.is_ancestor_of(node):
+			continue
+		var mesh: Mesh = null
+		var instanced := false
+		if node is MeshInstance3D:
+			mesh = node.mesh
+		elif node is MultiMeshInstance3D:
+			mesh = node.multimesh.mesh
+			instanced = true
+		elif node is CPUParticles3D:
+			mesh = node.mesh
+			instanced = true
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var mat: Material = node.material_override
+			if mat == null and node is MeshInstance3D:
+				mat = node.get_active_material(i)
+			if mat == null:
+				mat = mesh.surface_get_material(i)
+			if mat != null:
+				found.append([mat, instanced])
+	return found
 
-	var star := StandardMaterial3D.new()  # star field quads
-	star.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	star.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_materials.append(star)
+# Child of the camera. Each entry is one sub-pixel quad in front of it, drawn
+# for one frame.
+class Rig extends Node3D:
+	var theme := 0
+	var first_visit := true
+	var queue: Array = []  # [material, instanced, render layer]
+	var _next := 0
+	var _shown: Array[Node] = []
 
-	var textured := StandardMaterial3D.new()  # background image quad
-	textured.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	textured.albedo_texture = GameState.background_texture
-	textured.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_materials.append(textured)
+	func _init():
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
-	var ship_paint := ShaderMaterial.new()  # default ship's body
-	ship_paint.shader = ShipDesigns.PAINT_SHADER
-	_materials.append(ship_paint)
-	_materials.append(ShipLights.halo_material())  # nozzle glow
-	# the wingtip ribbons first draw mid-round, above 45% throttle
-	_materials.append(ShipLights.ribbon_material())
+	func _ready():
+		var light := OmniLight3D.new()
+		light.layers = LAYER_OMNI
+		light.light_cull_mask = LAYER_OMNI
+		light.light_energy = 0.001
+		light.omni_range = 0.5
+		light.position = Vector3(0, 0, -1.8)
+		add_child(light)
 
-func build_rig() -> Node3D:
-	var rig := Node3D.new()
-	for i in _materials.size():
-		var m := MeshInstance3D.new()
+	func progress() -> float:
+		return float(_next) / maxi(1, queue.size())
+
+	# Call once per frame. True once every entry has been on screen. A browser
+	# runs a compile some frames after the draw that asks for it, so frame times
+	# cannot pace this: a first visit gets one entry a frame, which keeps GET
+	# READY moving. Later visits find their programs built and take one frame.
+	func step() -> bool:
+		for node in _shown:
+			node.queue_free()
+		_shown.clear()
+		if _next >= queue.size():
+			return true
+		for _i in (1 if first_visit else queue.size()):
+			_show(queue[_next])
+			_next += 1
+		return false
+
+	func materials() -> Array:
+		return queue.map(func(entry): return entry[0])
+
+	func _show(entry: Array):
 		var quad := QuadMesh.new()
 		quad.size = Vector2(0.001, 0.001)
-		quad.material = _materials[i]
-		m.mesh = quad
-		m.position = Vector3(0.01 * (i - 3), 0, -2)
-		rig.add_child(m)
-
-	# CPUParticles render through the instancing shader variant - draw that too
-	var parts := CPUParticles3D.new()
-	parts.amount = 4
-	parts.lifetime = 0.5
-	var pmesh := QuadMesh.new()
-	pmesh.size = Vector2(0.001, 0.001)
-	pmesh.material = _particle_mat
-	parts.mesh = pmesh
-	parts.position = Vector3(0, 0, -2)
-	rig.add_child(parts)
-	return rig
+		var node: GeometryInstance3D
+		if entry[1]:
+			var multi := MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.mesh = quad
+			multi.instance_count = 1
+			multi.set_instance_transform(0, Transform3D.IDENTITY)
+			var instances := MultiMeshInstance3D.new()
+			instances.multimesh = multi
+			node = instances
+		else:
+			var single := MeshInstance3D.new()
+			single.mesh = quad
+			node = single
+		node.material_override = entry[0]
+		node.layers = entry[2]
+		node.position = Vector3(0, 0, -2)
+		add_child(node)
+		_shown.append(node)

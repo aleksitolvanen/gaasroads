@@ -13,8 +13,11 @@ var _spikes: Array = []
 var _frames := 0
 var _accum := 0.0
 var _fps := 0.0
+var _last_usec := 0
 
 func _ready():
+	# Keeps timing while the tree is paused, so a dialog is not read as a spike
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var layer := CanvasLayer.new()
 	layer.layer = 101
 	add_child(layer)
@@ -36,10 +39,15 @@ func mark(tag: String):
 	if _marks.size() > 20:
 		_marks.pop_front()
 
-func _process(delta: float):
-	var ms := delta * 1000.0
+# Frames are timed with the clock: the engine caps the delta it passes in at a
+# fraction of a second, which hid the length of every longer freeze
+func _process(_delta: float):
+	var usec := Time.get_ticks_usec()
+	var elapsed := (usec - _last_usec) / 1000000.0 if _last_usec > 0 else 0.0
+	_last_usec = usec
+	var ms := elapsed * 1000.0
 	_frames += 1
-	_accum += delta
+	_accum += elapsed
 	if _accum >= 0.5:
 		_fps = _frames / _accum
 		_frames = 0
@@ -49,7 +57,7 @@ func _process(delta: float):
 		var now := Time.get_ticks_msec()
 		var recent := ""
 		for m in _marks:
-			if now - m[0] < MARK_WINDOW_MSEC:
+			if now - m[0] < ms + MARK_WINDOW_MSEC:
 				recent += m[1] + " "
 		if recent == "":
 			recent = "(no game events - likely browser GC / shader compile / heap growth)"

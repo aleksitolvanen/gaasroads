@@ -40,13 +40,15 @@ export defaults, so constant drift fails this test instead of hiding.
 ### 3. Gameplay smokes — `tests/smoke_*.gd`
 
 End-to-end scene tests: build pipeline, GET READY gating, music playback,
-endless chunking/cleanup/death-reset, and the ship's hull and effects.
+endless chunking/cleanup/death-reset, the ship's hull and effects, and that
+the shader warmup draws every material each theme shows.
 
     godot --headless --path . -s tests/smoke_music.gd
     godot --headless --path . -s tests/smoke_dark.gd
     godot --headless --path . -s tests/smoke_endless.gd
     godot --headless --path . -s tests/smoke_menu.gd
     godot --headless --path . -s tests/smoke_ship.gd
+    godot --headless --path . -s tests/smoke_warmup.gd
 
 Each prints `... SMOKE OK` on success.
 
@@ -68,6 +70,11 @@ codes), against a throwaway save file.
     godot --headless --path . -s tests/test_save_state.gd
 
 Pass: `SAVE STATE OK`, exit code 0.
+
+`tests/test_perf_monitor.gd` stalls one frame and checks that the F3 monitor
+reports its real length (`PERF MONITOR OK`).
+
+    godot --headless --path . -s tests/test_perf_monitor.gd
 
 ### 5. Reachability solver — `solve_level.py`
 

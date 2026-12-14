@@ -1,0 +1,106 @@
+# Shader warmup smoke test. The browser build compiles a shader at its first
+# draw, so anything a level shows that GET READY did not draw freezes the game
+# mid-round. For every theme and for endless: loads a level, lets it play, sets
+# off the late effects (lasers, portal flash, finish warp) and checks that each
+# material on screen was warmed, for instanced drawing where it is instanced.
+#
+# Run:  godot --headless --audio-driver Dummy --path . -s tests/smoke_warmup.gd
+# Pass: "WARMUP SMOKE OK".
+extends SceneTree
+
+const LEVELS := ["nebula_1", "solar_5", "dark_5", "grid_1", "wreck_1", "bloom_1", "wormhole_1"]
+const PLAY_MSEC := 2500
+
+var _case := 0  # LEVELS, then one endless run
+var _loading := false
+var _warmed := {}
+var _deadline := 0
+var _t_ready := 0
+
+func _process(_delta) -> bool:
+	if not _loading:
+		_start()
+		return false
+	if Time.get_ticks_msec() > _deadline:
+		printerr("FAIL: timeout in %s" % _name())
+		quit(1)
+		return true
+	var game = current_scene
+	if game == null or game.name != "Game":
+		return false
+	if _warmed.is_empty() and game._warmup:
+		for entry in game._warmup.queue:
+			_warmed[[entry[0], entry[1]]] = true
+	if not game._level_ready:
+		return false
+	if _t_ready == 0:
+		_t_ready = Time.get_ticks_msec()
+	if Time.get_ticks_msec() < _t_ready + PLAY_MSEC:
+		return false
+
+	game._create_warp_streaks()
+	game._ship.start_warp()
+	var missed := _unwarmed(game)
+	if _warmed.is_empty() or not missed.is_empty():
+		printerr("FAIL: %s draws materials the warmup did not: %s" % [_name(), ", ".join(missed)])
+		quit(1)
+		return true
+	print("%s: %d warmed uses cover the level" % [_name(), _warmed.size()])
+	_case += 1
+	_loading = false
+	unload_current_scene()
+	if _case > LEVELS.size():
+		print("WARMUP SMOKE OK")
+		return true
+	return false
+
+func _name() -> String:
+	return LEVELS[_case] if _case < LEVELS.size() else "endless"
+
+func _start():
+	_loading = true
+	_warmed = {}
+	_t_ready = 0
+	_deadline = Time.get_ticks_msec() + 30000
+	var gs = root.get_node("GameState")
+	gs.autopilot = true
+	gs.run_records = false
+	if _case < LEVELS.size():
+		gs.selected_group = _case + 1
+		gs.selected_level = "res://Levels/%s.txt" % LEVELS[_case]
+	else:
+		var params := {"length": 300, "min_height": 1, "max_height": 5, "tunnel_weight": 15, "narrow_weight": 20,
+			"gap_weight": 12, "tunnel_lane_weight": 10, "sharpness": 0.10, "theme": 3, "seed": 1234}
+		gs.is_endless = true
+		gs.endless_params = params.duplicate()
+		gs.selected_group = 3
+		gs.generated_content = load("res://Scripts/level_generator.gd").generate(params)
+	change_scene_to_file("res://Scenes/Game.tscn")
+
+func _unwarmed(game: Node) -> Array:
+	var missed := {}
+	for node in game.find_children("*", "GeometryInstance3D", true, false):
+		# The rig's own quads
+		if node.get_parent().get_script() and node.get_parent().get("queue") != null:
+			continue
+		var mesh: Mesh = null
+		var instanced := false
+		if node is MeshInstance3D:
+			mesh = node.mesh
+		elif node is MultiMeshInstance3D:
+			mesh = node.multimesh.mesh
+			instanced = true
+		elif node is CPUParticles3D:
+			mesh = node.mesh
+			instanced = true
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var mat: Material = node.material_override
+			if mat == null and node is MeshInstance3D:
+				mat = node.get_active_material(i)
+			if mat == null:
+				mat = mesh.surface_get_material(i)
+			if mat != null and not _warmed.has([mat, instanced]):
+				missed["%s (%s)" % [node.get_class(), node.get_parent().name]] = true
+	return missed.keys()

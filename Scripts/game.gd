@@ -68,10 +68,17 @@ var _spawned_track: Array = []
 var _cleanup_tick := 0
 var _chunk_state := {}
 var _warmup: Node3D
+var _warm_bar: ProgressBar
+var _warm_start_msec := 0
+var _settle_start_msec := 0
+var _streak_mesh: BoxMesh
+var _portal_ring_mesh: TorusMesh
 var _smooth_frames := 0
 
 const READY_DELAY_MSEC := 600
 const READY_TIMEOUT_MSEC := 6000
+# Warmup time after which the GET READY screen shows a progress bar
+const WARM_BAR_DELAY_MSEC := 150
 
 func _ready():
 	level_path = GameState.selected_level
@@ -90,10 +97,12 @@ func _ready():
 	_timer_running = false
 	_create_hud()
 	_init_track_materials()
-	_create_shader_warmup()
+	_init_effect_meshes()
 	# Load first: the backgrounds size themselves from _level_end_z
 	_load_level()
 	_create_space_environment()
+	# Last: the rig draws the materials and lights the environment created
+	_create_shader_warmup()
 	Music.play_for_group(GameState.selected_group)
 
 func _process(delta):
@@ -106,6 +115,7 @@ func _process(delta):
 		_smooth_frames += 1
 	else:
 		_smooth_frames = 0
+	_process_shader_warmup()
 	_process_build_queue()
 	if Input.is_action_just_pressed("ui_cancel") or Input.is_physical_key_pressed(KEY_Q):
 		get_tree().change_scene_to_file("res://Scenes/MainMenu.tscn")
@@ -308,6 +318,25 @@ func _create_hud():
 	_ready_label.add_theme_font_size_override("font_size", 32)
 	_ready_label.visible = false
 	canvas.add_child(_ready_label)
+
+	_warm_bar = ProgressBar.new()
+	_warm_bar.max_value = 1.0
+	_warm_bar.step = 0.0
+	_warm_bar.show_percentage = false
+	_warm_bar.anchor_left = 0.5
+	_warm_bar.anchor_right = 0.5
+	_warm_bar.anchor_top = 0.35
+	_warm_bar.anchor_bottom = 0.35
+	_warm_bar.offset_left = -80
+	_warm_bar.offset_right = 80
+	_warm_bar.offset_top = 52
+	_warm_bar.offset_bottom = 56
+	_warm_bar.add_theme_stylebox_override("background", gauge_bg)
+	var warm_fill := StyleBoxFlat.new()
+	warm_fill.bg_color = Color(0.9, 0.8, 0.5)
+	_warm_bar.add_theme_stylebox_override("fill", warm_fill)
+	_warm_bar.visible = false
+	canvas.add_child(_warm_bar)
 
 func _create_space_environment():
 	# Endless tracks keep extending, so give them a deep decoration horizon
@@ -1207,8 +1236,6 @@ func _start_track(content: String):
 	_ship.frozen = true
 	if _ready_label:
 		_ready_label.visible = true
-	if _warmup:
-		_warmup.visible = true
 
 	# Prepend a flat runway before the level content
 	var runway_row := "..".repeat(2) + "1.".repeat(6) + "..".repeat(2)
@@ -1320,15 +1347,14 @@ func _enqueue_rows(lines: PackedStringArray):
 
 func _process_build_queue():
 	if _build_next >= _build_queue.size():
-		if not _level_ready and not _grid.is_empty():
+		if not _level_ready and not _warmup and not _grid.is_empty():
 			var waited := Time.get_ticks_msec() - _build_start_msec
-			if waited >= READY_DELAY_MSEC and (_smooth_frames >= 8 or waited > READY_TIMEOUT_MSEC):
+			var settling := Time.get_ticks_msec() - maxi(_build_start_msec, _settle_start_msec)
+			if waited >= READY_DELAY_MSEC and (_smooth_frames >= 8 or settling > READY_TIMEOUT_MSEC):
 				_level_ready = true
 				_ship.frozen = false
 				if _ready_label:
 					_ready_label.visible = false
-				if _warmup:
-					_warmup.visible = false
 				print("[PERF] level ready after %dms" % waited)
 		return
 	var level_node := $Level
@@ -1481,22 +1507,10 @@ func _build_arch_job(level_node: Node3D, job: Array):
 	arch_body.add_child(col_shape)
 
 	# Wormhole: event-horizon rings framing both portal mouths
-	if GameState.selected_group == 7:
-		var ring_mesh := TorusMesh.new()
-		ring_mesh.inner_radius = 1.05
-		ring_mesh.outer_radius = 1.3
-		ring_mesh.rings = 24
-		ring_mesh.ring_segments = 6
-		var pring_mat := StandardMaterial3D.new()
-		pring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		pring_mat.albedo_color = Color(0.55, 0.35, 1.0)
-		pring_mat.emission_enabled = true
-		pring_mat.emission = Color(0.5, 0.3, 1.0)
-		pring_mat.emission_energy_multiplier = 2.5
-		ring_mesh.material = pring_mat
+	if _portal_ring_mesh:
 		for endz in [tunnel_depth * 0.5, -tunnel_depth * 0.5]:
 			var pring := MeshInstance3D.new()
-			pring.mesh = ring_mesh
+			pring.mesh = _portal_ring_mesh
 			pring.rotation_degrees = Vector3(90, 0, 0)
 			pring.position = Vector3(0, 0.55, endz)
 			arch_body.add_child(pring)
@@ -1686,11 +1700,70 @@ func _free_passed_track(ship_z: float):
 		_tunnels = _tunnels.slice(passed)
 		_row_base += passed
 
+# Meshes for effects that appear during play, made at load so the warmup can
+# draw their materials
+func _init_effect_meshes():
+	var streak_mat := StandardMaterial3D.new()
+	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	streak_mat.albedo_color = Color(0.8, 0.9, 1.0)
+	streak_mat.emission_enabled = true
+	streak_mat.emission = Color(0.6, 0.8, 1.0)
+	streak_mat.emission_energy_multiplier = 3.0
+	_streak_mesh = BoxMesh.new()
+	_streak_mesh.size = Vector3(0.05, 0.05, 1.0)
+	_streak_mesh.material = streak_mat
+
+	if GameState.selected_group != 7:
+		return
+	_portal_ring_mesh = TorusMesh.new()
+	_portal_ring_mesh.inner_radius = 1.05
+	_portal_ring_mesh.outer_radius = 1.3
+	_portal_ring_mesh.rings = 24
+	_portal_ring_mesh.ring_segments = 6
+	var pring_mat := StandardMaterial3D.new()
+	pring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pring_mat.albedo_color = Color(0.55, 0.35, 1.0)
+	pring_mat.emission_enabled = true
+	pring_mat.emission = Color(0.5, 0.3, 1.0)
+	pring_mat.emission_energy_multiplier = 2.5
+	_portal_ring_mesh.material = pring_mat
+
+# Draws what this level will show behind the GET READY gate so nothing compiles
+# mid-round (see shader_warmup.gd)
 func _create_shader_warmup():
-	# Draws every shader variant behind the GET READY gate so nothing compiles
-	# mid-round (see shader_warmup.gd).
-	_warmup = ShaderWarmup.build_rig()
+	# Track materials by name: the track is still queued, and endless chunks
+	# may bring heights and tunnels the first one did not have
+	var later: Array = []
+	for mat in _height_materials.values() + [_tunnel_wall_mat, _streak_mesh.material] + _ship.late_materials():
+		later.append([mat, false])
+	if _portal_ring_mesh:
+		later.append([_portal_ring_mesh.material, false])
+	if _mothership_active:
+		later.append([_green_laser_mat, false])
+		later.append([_red_laser_mat, false])
+	_warmup = ShaderWarmup.create_rig(GameState.selected_group, self, $Level, later)
 	_camera.add_child(_warmup)
+	_warm_start_msec = Time.get_ticks_msec()
+	# A theme's first visit compiles most of its programs. Hiding the world
+	# spreads that over several frames; the first frame would otherwise build
+	# everything in view at once.
+	if _warmup.first_visit:
+		_camera.cull_mask = ShaderWarmup.LAYER_PLAIN | ShaderWarmup.LAYER_OMNI
+
+func _process_shader_warmup():
+	if not _warmup:
+		return
+	if not _warmup.step():
+		_warm_bar.value = _warmup.progress()
+		_warm_bar.visible = _warmup.first_visit and Time.get_ticks_msec() - _warm_start_msec >= WARM_BAR_DELAY_MSEC
+		return
+	ShaderWarmup.keep(_warmup.theme, _warmup.materials())
+	_warmup.queue_free()
+	_warmup = null
+	_warm_bar.visible = false
+	_camera.cull_mask = 0xFFFFF
+	_settle_start_msec = Time.get_ticks_msec()
+	_smooth_frames = 0
 
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -1808,21 +1881,10 @@ func _close_share_dialog():
 
 func _create_warp_streaks():
 	PerfMonitor.mark("warp_streaks")
-	var streak_mat := StandardMaterial3D.new()
-	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	streak_mat.albedo_color = Color(0.8, 0.9, 1.0)
-	streak_mat.emission_enabled = true
-	streak_mat.emission = Color(0.6, 0.8, 1.0)
-	streak_mat.emission_energy_multiplier = 3.0
-
 	var cam_pos := _camera.global_position
 	var cam_fwd := -_camera.global_basis.z
 	var cam_right := _camera.global_basis.x
 	var cam_up := _camera.global_basis.y
-
-	var streak_mesh := BoxMesh.new()
-	streak_mesh.size = Vector3(0.05, 0.05, 1.0)
-	streak_mesh.material = streak_mat
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -1834,7 +1896,7 @@ func _create_warp_streaks():
 		var pos := cam_pos + cam_fwd * depth + cam_right * cos(angle) * radius + cam_up * sin(angle) * radius
 
 		var streak := MeshInstance3D.new()
-		streak.mesh = streak_mesh
+		streak.mesh = _streak_mesh
 		add_child(streak)
 		streak.global_position = pos
 		streak.look_at(cam_pos)
