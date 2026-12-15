@@ -608,7 +608,7 @@ func _place_bar():
 	var pad := 20.0 * d
 	var widths := {}
 	var total := -gap
-	for pass_no in 3:
+	for pass_no in 4:
 		widths.clear()
 		total = -gap
 		for id in _buttons:
@@ -628,6 +628,9 @@ func _place_bar():
 			texts["music"] = "Music"
 			texts["sound"] = "Sound"
 			texts["glow"] = "Glow"
+		elif pass_no == 2:
+			gap = 4.0 * d
+			pad = 8.0 * d
 	var margin := f.x if total + 2.0 * f.x <= size.x else 14.0 * d
 	var left := margin
 	var right := size.x - margin
