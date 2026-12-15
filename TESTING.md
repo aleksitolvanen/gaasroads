@@ -128,10 +128,10 @@ seconds each; the slowest of them is `bloom_2` at about 30 s.
 level of more than 500 rows is searched with a decision every 250 ms and a
 300 s budget, the same as `--k 15 --budget 300`; either flag still sets its
 own half. At 50 ms decisions and 60 s the search runs out of its limits
-before the goal on five of the six. A tape found at 15 ticks per input is
-also a run at 3 ticks, since each of its inputs is five 3-tick inputs in a
-row. Search times: `nebula_6` about 2 s, `solar_6` 14 s, `dark_6` 80 s,
-`grid_2` 6 s, `wreck_3` 7 s and `bloom_3` 55 s.
+before the goal on `solar_6`, `dark_6` and `bloom_3`. A tape found at 15
+ticks per input is also a run at 3 ticks, since each of its inputs is five
+3-tick inputs in a row. Search times: `nebula_6` about 5 s, `solar_6` 14 s,
+`dark_6` 80 s, `grid_2` 5 s, `wreck_3` 2 s and `bloom_3` 55 s.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
 jumps) can hide behind millions of states — before trusting a "no" on a
@@ -172,28 +172,33 @@ output:
 |---|---|---|
 | `Levels/wreck_2.txt` | The Graveyard 2, Dead Reckoning | speed control: a walled bend that punishes full throttle, a choice between a slow trench and a climb, then three gaps between short wrecks that are comfortable at around two thirds speed |
 | `Levels/bloom_2.txt` | The Bloom 2, Thistledown | long low-gravity glides whose length is set with the throttle in the air, including two pads that each stand higher than the last and a long drop from the top |
-| `Levels/nebula_6.txt` | Nebula Run 6, Cadence | rhythm: held Space jumps on every landing, so the pads set the beat and the throttle keeps it while the gaps shrink, grow, change sides and climb |
+| `Levels/nebula_6.txt` | Nebula Run 6, Cadence | rhythm and direction: held Space jumps on every landing, so the pads set the beat, and the arrow held at takeoff picks the next pad as the pads change sides, climb, sweep across three lanes and run in two broken lines |
 | `Levels/solar_6.txt` | Solar Burn 6, Perihelion | height as timing: walls up to eight tiles tall want an early jump, and every drop ends in a bounce to jump from |
 | `Levels/dark_6.txt` | Dark Matter 6, Event Horizon | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
 | `Levels/grid_2.txt` | The Grid 2, Overclock | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at |
-| `Levels/wreck_3.txt` | The Graveyard 3, Breaker's Yard | braking and winning speed back under heavy gravity: slotted walls and walled bends want braking, the gaps after them want full speed |
+| `Levels/wreck_3.txt` | The Graveyard 3, Breaker's Yard | short, sharp hops under heavy gravity that keep the speed up: over ribs across the deck and holes in it, up onto hull plates and off them, from beam to beam and across plates at three heights; every section but the last can be flown at full throttle |
 | `Levels/bloom_3.txt` | The Bloom 3, Dandelion Clock | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
 
 The last six are the long levels, each the last track of its group. Each
-builds one idea over six to eight sections, has one fork whose two ways both
-lead on, and has landings as short as four rows in its last section.
+builds one idea over six to nine sections, has one fork whose two ways both
+lead on, and has its shortest landings, four to six rows, in its last
+section. Cadence and Breaker's Yard are carried by their jumps: an obstacle
+comes only now and then, and nothing makes the player slow down for long.
+Those two and Overclock have places to breathe, short bends without a jump
+between some of their sections.
 
 After editing one, rerun the solver on it and the tape replay (step 8).
 
 For a long level the tape replay says less. At 15 ticks per input its 50
 compared entries span 12.5 s instead of 2.5 s, far enough for the open-loop
-drift step 8 describes. It passes on `nebula_6` and `solar_6` and fails on
-`dark_6`, `grid_2`, `wreck_3` and `bloom_3`, where the solver's run leans on
+drift step 8 describes. It passes on `nebula_6`, `solar_6` and `wreck_3` and
+fails on `dark_6`, `grid_2` and `bloom_3`, where the solver's run leans on
 moves the game does not repeat without correction, such as riding the
 outermost centimetres of a plate's side or stopping to hop at the road's
-edge. Those four failures come from the solver's run, not from the level.
-When the long levels were added, each was flown from the menu to the finish
-in the real game by a scripted pilot that corrects speed and line toward a
+edge. Those three failures come from the solver's run, not from the level.
+When the long levels were added, and again when Cadence, Overclock and
+Breaker's Yard were changed, each was flown from the menu to the finish in
+the real game by a scripted pilot that corrects speed and line toward a
 planned run. That pilot is not part of this repository, so after editing a
 long level, play it.
 
