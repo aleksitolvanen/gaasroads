@@ -83,6 +83,14 @@ static func noise() -> ImageTexture:
 		_noise = ImageTexture.create_from_image(img)
 	return _noise
 
+# Every shader in this folder ignores lights. A node that draws only such
+# materials goes on the render layer the level's omni lights are kept off, so
+# each material needs one shader program instead of a second one for the
+# moments an omni light reaches it (see shader_warmup.gd).
+static func unlit(node: GeometryInstance3D) -> GeometryInstance3D:
+	node.layers = ShaderWarmup.LAYER_UNLIT
+	return node
+
 # ---------------- the six worlds ----------------
 
 # Glow covers the six worlds; the other themes keep their plain environment
@@ -163,7 +171,7 @@ static func corona(size: float, params: Dictionary) -> MeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The shader turns the quad toward the camera, out of its own bounds
 	node.extra_cull_margin = size
-	return node
+	return unlit(node)
 
 # Camera-facing streak for a strip whose length runs along its local Z
 static func bolt_material(col: Color, energy: float, width: float) -> ShaderMaterial:
@@ -198,7 +206,7 @@ static func embers(z_min: float) -> MultiMeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The shader lifts each ember above where its instance stands
 	node.custom_aabb = AABB(Vector3(-85.0, -42.0, z_min - 64.0), Vector3(188.0, 84.0 + rise_span, 88.0 - z_min))
-	return node
+	return unlit(node)
 
 # ---------------- one level ----------------
 
@@ -228,12 +236,13 @@ func _init():
 	_crash_light.visible = false
 	add_child(_crash_light)
 
-# [material, instanced] pairs of what this level first draws during play, for
-# the shader warmup
+# [material, instanced, lit] entries of what this level first draws during
+# play, for the shader warmup. All of it is drawn on the unlit layer.
 func late_uses() -> Array:
-	var uses: Array = [[_fire_mats[0], false], [_fire_mats[1], false], [_spark_mesh.material, true], [_crash_ring_mesh.material, false]]
+	var uses: Array = [[_fire_mats[0], false, false], [_fire_mats[1], false, false], [_spark_mesh.material, true, false],
+		[_crash_ring_mesh.material, false, false]]
 	if _gate_ring_mesh:
-		uses.append([_gate_ring_mesh.material, false])
+		uses.append([_gate_ring_mesh.material, false, false])
 	return uses
 
 # Flash, fireball that turns to smoke, sparks, shock ring, a light flash and
@@ -296,8 +305,8 @@ func crash(at: Vector3):
 	lt.tween_property(_crash_light, "light_energy", 0.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	lt.tween_callback(_crash_light.hide)
 
-func _add_crash_node(node: Node):
-	add_child(node)
+func _add_crash_node(node: GeometryInstance3D):
+	add_child(unlit(node))
 	_crash_nodes.append(node)
 
 # How many of the last crash's effects are still in the level
@@ -336,7 +345,7 @@ func build_gate(base: Vector3, flash_layer: CanvasLayer):
 	backing.mesh = backing_quad
 	backing.position = centre + Vector3(0, 0, -0.3)
 	backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_gate.add_child(backing)
+	_gate.add_child(unlit(backing))
 
 	_gate_frame = StandardMaterial3D.new()
 	_gate_frame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -353,7 +362,7 @@ func build_gate(base: Vector3, flash_layer: CanvasLayer):
 	frame.rotation_degrees = Vector3(90, 0, 0)
 	frame.position = centre
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_gate.add_child(frame)
+	_gate.add_child(unlit(frame))
 
 	var vortex_quad := QuadMesh.new()
 	vortex_quad.size = Vector2(22.0, 22.0)
@@ -363,7 +372,7 @@ func build_gate(base: Vector3, flash_layer: CanvasLayer):
 	vortex.mesh = vortex_quad
 	vortex.position = centre
 	vortex.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_gate.add_child(vortex)
+	_gate.add_child(unlit(vortex))
 
 	_gate_light = OmniLight3D.new()
 	_gate_light.shadow_enabled = false
@@ -402,7 +411,7 @@ func gate_hit():
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.position = Vector3(0, 3.0, 0.2)
 	ring.scale = Vector3.ONE * 2.0
-	_gate.add_child(ring)
+	_gate.add_child(unlit(ring))
 	tw.tween_property(ring, "scale", Vector3.ONE * 40.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(a: float): ring_mat.set_shader_parameter("age", a), 0.0, 1.0, 0.6)
 	_flash.color.a = 0.38

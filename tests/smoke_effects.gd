@@ -9,7 +9,8 @@
 #   the camera shake stays within 0.2 m and ends within 0.35 s.
 # - Glow: on at the start of a session in the six worlds, G switches it at
 #   once, the status line says which, and a state the theme has not drawn yet
-#   gets its own shader warmup. The Worm theme has no glow.
+#   has its shaders warmed within the frames of the key press, so a crash
+#   right after it waits on no compile. The Worm theme has no glow.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/smoke_effects.gd
 # Pass: "EFFECTS SMOKE OK".
@@ -100,17 +101,20 @@ func _run():
 	_check(game._env.glow_enabled, "Nebula Run must start with glow on")
 	_check(status.text.contains("Glow: ON"), "status line must say Glow: ON, says: " + status.text)
 	_check(game._warmup == null, "no warmup may run once the level is ready")
+	var warmup: Node = root.get_node("ShaderWarmup")
+	_check(warmup.is_warm(1, true) and not warmup.is_warm(1, false), "GET READY must have warmed glow on and not glow off")
+	var kept_on: Array = warmup._kept[[1, true]]
 	await _press_g()
 	_check(not gs.glow_enabled and not game._env.glow_enabled, "G must switch glow off at once")
 	_check(status.text.contains("Glow: OFF"), "status line must say Glow: OFF, says: " + status.text)
-	_check(game._warmup != null and not game._warmup.glow, "the first switch to glow off must start a warmup of that state")
 	_check(game._camera.cull_mask == 0xFFFFF, "a warmup during play must leave the world in view")
-	while game._warmup:
-		await process_frame
+	await process_frame
+	_check(warmup.is_warm(1, false) and game._warmup == null, "the first switch to glow off must warm that state within three frames of the key press")
 	await _press_g()
 	_check(gs.glow_enabled and game._env.glow_enabled, "G must switch glow back on at once")
 	_check(status.text.contains("Glow: ON"), "status line must say Glow: ON again, says: " + status.text)
-	_check(game._warmup == null, "glow on was warmed behind GET READY: switching back must start no warmup")
+	await process_frame
+	_check(is_same(warmup._kept[[1, true]], kept_on) and game._warmup == null, "glow on was warmed behind GET READY: switching back must start no warmup")
 
 	# --- Crash, in the same level
 	var ship: Node = game._ship

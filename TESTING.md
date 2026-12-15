@@ -71,17 +71,19 @@ so look at the menu in a window after changing `Scripts/menu_text.gdshader`.
 
 `smoke_warmup.gd` loads one level of each theme, a generated Worm-theme track
 and an endless run, sets off the finish and then the crash effects, and fails
-if anything on screen uses a material the GET READY warmup did not draw. A
-headless run compiles no shaders, so it proves the list, not the compile: a
-new effect material also needs one look at a real browser run with an empty
-cache.
+if anything on screen uses a material the GET READY warmup did not draw, or
+did not draw within an omni light's reach although one of the level's omni
+lights can reach it. A headless run compiles no shaders, so it proves the
+list, not the compile: a new effect material also needs one look at a real
+browser run with an empty cache.
 
 `smoke_effects.gd` checks where the finish gate stands (4 m past the last
 row, centred on that row's tiles, on its top, no collision body, none in
 endless), that the gate hit fires at the finish line and not before, that
 a crash's effects are gone when the ship resets and its camera shake stays
 within 0.2 m and 0.35 s, and that G switches glow at once, shows it in the
-status line and warms the other glow state's shaders once.
+status line and warms the other glow state's shaders once, within three frames
+of the first press.
 
 `smoke_ship.gd` flies a generated Worm-theme track (seed 4, the custom
 settings' Worm theme) on autopilot through a twin-bore jump, a

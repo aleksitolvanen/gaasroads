@@ -589,14 +589,14 @@ func _create_nebula_background():
 
 	var star_instance := MultiMeshInstance3D.new()
 	star_instance.multimesh = multi_mesh
-	add_child(star_instance)
+	add_child(LevelFx.unlit(star_instance))
 
 	# Main accretion ring - see-through center
 	var disk_instance := MeshInstance3D.new()
 	disk_instance.mesh = LevelFx.nebula_ring_mesh()
 	disk_instance.position = Vector3(4, 15, -350)
 	disk_instance.rotation_degrees = Vector3(75, 0, 15)
-	add_child(disk_instance)
+	add_child(LevelFx.unlit(disk_instance))
 
 	# Rings along the track to fly through
 	var track_length := absf(_env_end_z)
@@ -707,7 +707,7 @@ func _create_nebula_background():
 			dust_mm.set_instance_transform(j, t)
 		var dust := MultiMeshInstance3D.new()
 		dust.multimesh = dust_mm
-		ring_root.add_child(dust)
+		ring_root.add_child(LevelFx.unlit(dust))
 
 func _create_solar_background():
 	# Scattered dim stars
@@ -736,7 +736,7 @@ func _create_solar_background():
 
 	var star_instance := MultiMeshInstance3D.new()
 	star_instance.multimesh = multi_mesh
-	add_child(star_instance)
+	add_child(LevelFx.unlit(star_instance))
 
 	# Huge bright star - close and threatening
 	var sun_mesh := SphereMesh.new()
@@ -747,7 +747,7 @@ func _create_solar_background():
 	var sun_obj := MeshInstance3D.new()
 	sun_obj.mesh = sun_mesh
 	sun_obj.position = Vector3(-120, 80, -600)
-	add_child(sun_obj)
+	add_child(LevelFx.unlit(sun_obj))
 
 	var sun_light := OmniLight3D.new()
 	sun_light.position = Vector3(-120, 80, -600)
@@ -802,7 +802,7 @@ func _create_dark_matter_background():
 
 	var star_instance := MultiMeshInstance3D.new()
 	star_instance.multimesh = multi_mesh
-	add_child(star_instance)
+	add_child(LevelFx.unlit(star_instance))
 
 	# --- Giant alien mothership ---
 	var hull_mat := StandardMaterial3D.new()
@@ -1163,7 +1163,7 @@ func _spawn_laser(ship_pos: Vector3):
 	var laser := MeshInstance3D.new()
 	laser.mesh = _laser_mesh
 	laser.material_override = mat
-	add_child(laser)
+	add_child(LevelFx.unlit(laser))
 	laser.global_position = origin
 	laser.look_at(origin + dir)
 	laser.reset_physics_interpolation()
@@ -1715,22 +1715,28 @@ func _create_shader_warmup():
 	# Track materials by name: the track is still queued, and endless chunks
 	# may bring heights and tunnels the first one did not have
 	var later: Array = []
-	for mat in _height_materials.values() + [_tunnel_wall_mat, _streak_mesh.material] + _ship.late_materials():
+	for mat in _height_materials.values() + [_tunnel_wall_mat] + _ship.late_materials():
 		later.append([mat, false])
 	if _portal_ring_mesh:
 		later.append([_portal_ring_mesh.material, false])
+	# Third element false: streaks and bolts are drawn on the unlit layer
+	later.append([_streak_mesh.material, false, false])
 	if _mothership_active:
-		later.append([_green_laser_mat, false])
-		later.append([_red_laser_mat, false])
+		later.append([_green_laser_mat, false, false])
+		later.append([_red_laser_mat, false, false])
 	later.append_array(_fx.late_uses())
 	_warmup = ShaderWarmup.create_rig(GameState.selected_group, self, $Level, later, _env.glow_enabled)
 	_camera.add_child(_warmup)
 	_warm_start_msec = Time.get_ticks_msec()
-	# A theme's first visit compiles most of its programs. Hiding the world
-	# spreads that over several frames; the first frame would otherwise build
-	# everything in view at once. A rig the glow key starts during play works
-	# with the world in view.
-	if _warmup.first_visit and not _level_ready:
+	if _level_ready:
+		# Started by the glow key during play: everything goes into this one
+		# frame with the world in view. One pause at the key press, and a
+		# crash or the finish right after it finds its programs built.
+		_warmup.paced = false
+	elif _warmup.first_visit:
+		# A theme's first visit compiles most of its programs. Hiding the
+		# world spreads that over several frames; the first frame would
+		# otherwise build everything in view at once.
 		_camera.cull_mask = ShaderWarmup.LAYER_PLAIN | ShaderWarmup.LAYER_OMNI
 
 # Glow covers the six worlds; G switches it (see status_overlay.gd)
@@ -1738,9 +1744,7 @@ func _wants_glow() -> bool:
 	return GameState.glow_enabled and LevelFx.has_glow(GameState.selected_group)
 
 # Glow on and glow off draw with different shader programs. The first switch
-# to a state this theme has not drawn builds what is in view in that frame; a
-# new rig then draws everything else, one entry a frame, so no later frame
-# waits on a compile.
+# to a state this theme has not drawn starts a new rig for it.
 func _switch_glow():
 	_env.glow_enabled = _wants_glow()
 	var was_warming := _warmup != null
@@ -1904,7 +1908,7 @@ func _create_warp_streaks():
 
 		var streak := MeshInstance3D.new()
 		streak.mesh = _streak_mesh
-		add_child(streak)
+		add_child(LevelFx.unlit(streak))
 		streak.global_position = pos
 		# Along the view, so each streak's length shows instead of its end
 		streak.look_at(pos + cam_fwd, cam_up)
@@ -2041,7 +2045,7 @@ func _create_grid_background():
 	var floor_inst := MeshInstance3D.new()
 	floor_inst.mesh = floor_mesh
 	floor_inst.transform = _at(Vector3(9.0, -25.0, z_min * 0.5))
-	add_child(floor_inst)
+	add_child(LevelFx.unlit(floor_inst))
 
 	# Server monoliths with neon corner strips (one baked mesh, 2 surfaces)
 	var body_mat := StandardMaterial3D.new()
@@ -2295,7 +2299,7 @@ func _create_wreck_background():
 	core.mesh = core_mesh
 	core.material_override = LevelFx.star_surface({"core_col": Color(0.95, 0.88, 0.76), "limb_col": Color(0.7, 0.36, 0.2), "energy": 1.0})
 	core.transform = _at(star_pos)
-	add_child(core)
+	add_child(LevelFx.unlit(core))
 	var halo := LevelFx.corona(330.0, {"inner": 0.33, "col": Color(0.85, 0.6, 0.4), "energy": 0.55})
 	halo.position = star_pos
 	add_child(halo)
@@ -2334,7 +2338,7 @@ func _create_wreck_background():
 		star_mm.set_instance_color(i, c)
 	var star_mi := MultiMeshInstance3D.new()
 	star_mi.multimesh = star_mm
-	add_child(star_mi)
+	add_child(LevelFx.unlit(star_mi))
 
 	# far silhouette slabs - dead hulls against the sky
 	var slab_mm := MultiMesh.new()
@@ -2734,7 +2738,7 @@ func _create_bloom_background():
 		motes.set_instance_transform(i, Transform3D(Basis(), Vector3(mx, my, mz)))
 	var motes_mi := MultiMeshInstance3D.new()
 	motes_mi.multimesh = motes
-	add_child(motes_mi)
+	add_child(LevelFx.unlit(motes_mi))
 
 	# Fireflies: one MultiMesh; the shader blinks each on its own rhythm
 	var flies := MultiMesh.new()
@@ -2747,7 +2751,7 @@ func _create_bloom_background():
 		flies.set_instance_transform(i, Transform3D(Basis(), pos))
 	var flies_mi := MultiMeshInstance3D.new()
 	flies_mi.multimesh = flies
-	add_child(flies_mi)
+	add_child(LevelFx.unlit(flies_mi))
 
 	# Two shadowless omni lights
 	var l1 := OmniLight3D.new()

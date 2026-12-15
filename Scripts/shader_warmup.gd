@@ -14,6 +14,11 @@ extends Node
 # so the rig alone decides which of its copies an omni light reaches.
 const LAYER_PLAIN := 1 << 18
 const LAYER_OMNI := 1 << 19
+# Render layer for nodes that draw only materials which ignore lights (see
+# LevelFx.unlit). The level's omni lights are kept off it too, so such a
+# material never comes within an omni light's reach and needs one program,
+# not two.
+const LAYER_UNLIT := 1 << 17
 
 # [theme, glow] -> materials. BaseMaterial3D frees a shader with the last
 # material that uses it, so holding one set per theme keeps its programs across
@@ -22,31 +27,35 @@ const LAYER_OMNI := 1 << 19
 var _kept := {}
 
 # extra: [material, instanced] pairs for what the level draws later and is not
-# in the tree yet. skip: a subtree whose materials are all listed in extra.
+# in the tree yet; a third element false marks a use drawn on LAYER_UNLIT.
+# skip: a subtree whose materials are all listed in extra.
 # glow: whether the level's environment has glow on while the rig draws.
 func create_rig(theme: int, level: Node3D, skip: Node, extra: Array, glow := false) -> Rig:
 	var rig := Rig.new()
 	rig.theme = theme
 	rig.glow = glow
 	rig.first_visit = not is_warm(theme, glow)
+	rig.paced = rig.first_visit
 
-	var seen := {}
-	var uses: Array = []
+	# [material id, instanced] -> [material, instanced, lit]
+	var uses := {}
 	for use in extra + _drawn_materials(level, skip):
 		var key := [use[0].get_instance_id(), use[1]]
-		if not seen.has(key):
-			seen[key] = true
-			uses.append(use)
+		var lit: bool = use.size() < 3 or use[2]
+		if uses.has(key):
+			uses[key][2] = uses[key][2] or lit
+		else:
+			uses[key] = [use[0], use[1], lit]
 
 	var omnis := level.find_children("*", "OmniLight3D", true, false)
 	for omni: OmniLight3D in omnis:
-		omni.light_cull_mask &= ~(LAYER_PLAIN | LAYER_OMNI)
+		omni.light_cull_mask &= ~(LAYER_PLAIN | LAYER_OMNI | LAYER_UNLIT)
 	# A camera that sees only the rig's layers drops lights on other layers too
 	for light: Light3D in level.find_children("*", "Light3D", true, false):
 		light.layers |= LAYER_PLAIN | LAYER_OMNI
-	for use in uses:
+	for use: Array in uses.values():
 		rig.queue.append([use[0], use[1], LAYER_PLAIN])
-		if not omnis.is_empty():
+		if use[2] and not omnis.is_empty():
 			rig.queue.append([use[0], use[1], LAYER_OMNI])
 	return rig
 
@@ -80,7 +89,7 @@ func _drawn_materials(level: Node3D, skip: Node) -> Array:
 			if mat == null:
 				mat = mesh.surface_get_material(i)
 			if mat != null:
-				found.append([mat, instanced])
+				found.append([mat, instanced, node.layers != LAYER_UNLIT])
 	return found
 
 # Child of the camera. Each entry is one sub-pixel quad in front of it, drawn
@@ -89,6 +98,8 @@ class Rig extends Node3D:
 	var theme := 0
 	var glow := false
 	var first_visit := true
+	# One entry a frame; otherwise every entry in the first frame
+	var paced := true
 	var queue: Array = []  # [material, instanced, render layer]
 	var _next := 0
 	var _shown: Array[Node] = []
@@ -112,13 +123,14 @@ class Rig extends Node3D:
 	# runs a compile some frames after the draw that asks for it, so frame times
 	# cannot pace this: a first visit gets one entry a frame, which keeps GET
 	# READY moving. Later visits find their programs built and take one frame.
+	# The level turns pacing off for a rig it starts during play.
 	func step() -> bool:
 		for node in _shown:
 			node.queue_free()
 		_shown.clear()
 		if _next >= queue.size():
 			return true
-		for _i in (1 if first_visit else queue.size()):
+		for _i in (1 if paced else queue.size()):
 			_show(queue[_next])
 			_next += 1
 		return false

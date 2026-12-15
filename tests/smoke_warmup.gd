@@ -4,7 +4,8 @@
 # comes as a generated track, as the custom settings build it), lets it play, sets
 # off the late effects (lasers, portal flash, the finish with its gate hit and
 # warp, then the crash effects) and checks that each material on screen was
-# warmed, for instanced drawing where it is instanced.
+# warmed, for instanced drawing where it is instanced and for an omni light's
+# reach where one of the level's omni lights can reach its node.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/smoke_warmup.gd
 # Pass: "WARMUP SMOKE OK".
@@ -35,7 +36,7 @@ func _process(_delta) -> bool:
 		return false
 	if _warmed.is_empty() and game._warmup:
 		for entry in game._warmup.queue:
-			_warmed[[entry[0], entry[1]]] = true
+			_warmed[entry] = true
 	if not game._level_ready:
 		return false
 	if _t_ready == 0:
@@ -102,10 +103,14 @@ func _start():
 	change_scene_to_file("res://Scenes/Game.tscn")
 
 func _unwarmed(game: Node) -> Array:
+	var warmup: Node = root.get_node("ShaderWarmup")
+	var omni_reach := 0
+	for omni: OmniLight3D in game.find_children("*", "OmniLight3D", true, false):
+		if not _in_rig(omni):
+			omni_reach |= omni.light_cull_mask
 	var missed := {}
 	for node in game.find_children("*", "GeometryInstance3D", true, false):
-		# The rig's own quads
-		if node.get_parent().get_script() and node.get_parent().get("queue") != null:
+		if _in_rig(node):
 			continue
 		var mesh: Mesh = null
 		var instanced := false
@@ -125,6 +130,16 @@ func _unwarmed(game: Node) -> Array:
 				mat = node.get_active_material(i)
 			if mat == null:
 				mat = mesh.surface_get_material(i)
-			if mat != null and not _warmed.has([mat, instanced]):
+			if mat == null:
+				continue
+			var warmed := _warmed.has([mat, instanced, warmup.LAYER_PLAIN])
+			if warmed and node.layers & omni_reach != 0:
+				warmed = _warmed.has([mat, instanced, warmup.LAYER_OMNI])
+			if not warmed:
 				missed["%s (%s)" % [node.get_class(), node.get_parent().name]] = true
 	return missed.keys()
+
+# The rig's own quads and light
+func _in_rig(node: Node) -> bool:
+	var parent := node.get_parent()
+	return parent.get_script() != null and parent.get("queue") != null
