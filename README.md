@@ -30,6 +30,7 @@ https://tolvanen.dev/gaasroads/
 - Space: jump. A tap up to 150 ms before landing or any time during the
   landing bounce jumps; holding Space jumps again on every landing
 - C: share track — V (in menu): paste a shared track, L: load a track file
+- M: mute or unmute the music
 - Escape or Q: back to menu
 
 ## Web build
@@ -57,7 +58,11 @@ latency without threads.
   `package-web.ps1`, upload the zip by hand
 - Test locally with `python serve_web.py` (any static server works)
 
-Music tracks in `Music/` are baked with `python bake_music.py` (needs ffmpeg).
+## Music
+
+One song, `Music/pointless_return.ogg`, plays on repeat from the lobby on and
+carries on between tracks. Browsers hold sound back until the first key press or
+click on the page, so in the web build the song starts then.
 
 ## Testing
 

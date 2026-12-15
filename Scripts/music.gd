@@ -1,23 +1,20 @@
 extends Node
 
-# Tracks are baked by bake_music.py (offline port of the original synth).
-const TRACKS: Array[AudioStream] = [
-	preload("res://Music/cosmic.ogg"),
-	preload("res://Music/nebula.ogg"),
-	preload("res://Music/solar.ogg"),
-	preload("res://Music/dark.ogg"),
-]
+const SONG: AudioStream = preload("res://Music/pointless_return.ogg")
 
-var enabled := false
-var current_group := -1
+var enabled := true
 var _player: AudioStreamPlayer
 
 func _ready():
-	for track in TRACKS:
-		track.loop = true
 	_player = AudioStreamPlayer.new()
+	_player.stream = SONG
+	# Git ignores the .import file, where the loop flag would otherwise be set
+	_player.stream.loop = true
 	_player.volume_db = -8
 	add_child(_player)
+	# Browsers hold the sound back until the first key press or click; the song
+	# then starts from its beginning.
+	_player.play()
 
 func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -26,23 +23,4 @@ func _input(event):
 
 func toggle():
 	enabled = not enabled
-	if enabled:
-		if current_group >= 0:
-			_start_playback()
-	else:
-		_player.stop()
-
-func play_for_group(group: int):
-	if group == current_group:
-		return
-	current_group = group
-	if enabled:
-		_start_playback()
-
-# Themes beyond the four baked tracks reuse the closest-fitting one
-const GROUP_TRACK := [0, 1, 2, 3, 0, 3, 1, 0]
-
-func _start_playback():
-	var idx: int = GROUP_TRACK[clampi(current_group, 0, GROUP_TRACK.size() - 1)]
-	_player.stream = TRACKS[idx]
-	_player.play()
+	_player.stream_paused = not enabled

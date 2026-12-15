@@ -103,7 +103,6 @@ func _ready():
 	_create_space_environment()
 	# Last: the rig draws the materials and lights the environment created
 	_create_shader_warmup()
-	Music.play_for_group(GameState.selected_group)
 
 func _process(delta):
 	if _share_open:

@@ -263,9 +263,7 @@ Then, in order:
 The solver's `tick()` is ~100 lines and is the ground-truth mirror of
 `ship.gd::_physics_process` — when in doubt, diff those two side by side.
 
-## Music and web build
+## Web build
 
-- `python bake_music.py` — regenerates `Music/*.ogg` after editing the
-  patterns in it (requires ffmpeg).
 - `python serve_web.py` — serves `Builds/` for a local check of the web export
   (no isolation headers needed; see README).
