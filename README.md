@@ -26,6 +26,13 @@ https://tolvanen.dev/gaasroads/
 - A finish gate at the end of every track, then a warp takeoff
 - Shader-drawn worlds: cloudy star skies, depth haze, a banded nebula ring, a
   sun with a moving surface and corona, embers, fireflies, a fireball crash
+- Dark Matter's warfleets drift beside the road, each a dreadnought with
+  blade cruisers and ring-shaped collectors, plated hulls, lit windows and
+  burning engines; fighters trade laser fire overhead, and the road runs
+  toward a black hole with a fiery disc, 900 m behind the finish
+- The Bloom is a garden with no ground: slim flowers and mushrooms in sixteen
+  colours rise beside the road from far below and sway, with garden islands,
+  vine arches high over the road, butterflies and coloured pollen
 - Shader-drawn track tiles in the six worlds: each tile takes its shade, the
   turn of its pattern and its timing from its place on the track, and each
   world's tiles move in their own way, from frost and glints on Nebula Run's
