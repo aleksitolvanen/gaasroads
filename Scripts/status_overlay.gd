@@ -64,9 +64,6 @@ func fit(font_size: int, lines: int, window_width: float):
 	_label.offset_right = -0.7 * font_size
 	_label.offset_top = -(0.5 + 1.4 * lines) * font_size
 
-func show_line(on: bool):
-	_label.visible = on
-
 # The size it has everywhere but the menu
 func reset_size():
 	_label.add_theme_font_size_override("font_size", 11)

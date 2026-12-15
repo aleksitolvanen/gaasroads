@@ -302,5 +302,6 @@ func _check_game():
 	for _i in 3:
 		await process_frame
 	_check(not paused and current_scene.scene_file_path == "res://Scenes/MainMenu.tscn", "the menu button goes back to the menu")
-	_check(status._label.visible, "the status line returns with the menu")
+	# The touch menu has music and sound buttons in its place
+	_check(status._label.visible == not gs.touch_active, "the status line returns with the menu")
 	_check(_tc.buttons().is_empty(), "no game buttons in the menu")

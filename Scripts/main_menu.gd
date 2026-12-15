@@ -205,7 +205,7 @@ func _exit_tree():
 	StatusOverlay.text_changed.disconnect(_layout)
 	GameState.touch_active_changed.disconnect(_on_touch_active_changed)
 	StatusOverlay.reset_size()
-	StatusOverlay.show_line(true)
+	StatusOverlay.set_hidden(false)
 
 func _on_touch_active_changed():
 	_touch_frame = Engine.get_process_frames()
@@ -344,7 +344,7 @@ func _layout():
 	f.status_lines = 1 if StatusOverlay.line_width(f.status) < w - 2.0 * f.status else 2
 	StatusOverlay.fit(f.status, f.status_lines, w)
 	# The buttons show the music and sound state, so the line has no job here
-	StatusOverlay.show_line(not f.touch)
+	StatusOverlay.set_hidden(f.touch)
 	_fit_height(f, h)
 	_fit = f
 

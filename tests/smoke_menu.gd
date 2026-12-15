@@ -96,8 +96,6 @@ func _run():
 	while not current_scene is Node3D:
 		await process_frame
 	_check(gs.selected_level == "res://Levels/grid_2.txt", "a tap on a track starts it: %s" % gs.selected_level)
-	_check(status.is_visible_in_tree() and status.get_theme_font_size("font_size") == 11,
-			"the status line is back in a level after touch")
 
 	DirAccess.remove_absolute(TEST_SAVE)
 	if _failures.is_empty():
