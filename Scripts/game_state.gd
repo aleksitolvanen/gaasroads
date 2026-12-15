@@ -20,6 +20,10 @@ var autopilot := false
 var menu_group := 1
 var menu_track := 0
 var ship_style := 0
+# True from the first screen touch until the next key press. The one shared
+# check for showing touch controls, touch-sized text and the lighter page.
+var touch_active := false
+signal touch_active_changed
 # Only menu-launched tracks may record completions/best times; imported or
 # file-loaded tracks have no menu identity to record against.
 var run_records := false
@@ -30,6 +34,12 @@ var _best_times: Dictionary = {}
 
 func _ready():
 	_load()
+
+func set_touch_active(on: bool):
+	if touch_active == on:
+		return
+	touch_active = on
+	touch_active_changed.emit()
 
 func is_completed(group: int, track: int) -> bool:
 	return _completed.get("%d_%d" % [group, track], false)
