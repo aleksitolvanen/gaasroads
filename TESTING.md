@@ -104,7 +104,7 @@ The first checks that a session starts with glow off on a touch screen and on
 on a computer, and that on the web a landing thud 100 ms after another is
 dropped while one 300 ms after plays (the computer keeps every thud). The
 second checks that `publish_web.py` refuses a page folder without the song, with
-a song that is not an MP4 audio file, a page that does not load the script or
+a song that is not an MP3 file, a page that does not load the script or
 manifest, or a manifest that opens with browser bars or names an unpublished
 icon. The page's own script, the audio player and the 1.5 dots per point cap run
 only in a browser; they were checked in Chrome at 844 x 390 points with three

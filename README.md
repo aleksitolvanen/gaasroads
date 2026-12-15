@@ -70,7 +70,7 @@ Files in `web/` belong beside the exported page and are not part of the pack:
 press or tap, repeating, switched by M or the Music button; `navigator.audioSession`
 set to `playback` so Safari plays with the silent switch on; and, on a touch
 screen, the canvas drawn at no more than 1.5 dots per point),
-`GaasRoads.song.m4a` (the song as AAC in an MP4 file, which Safari plays),
+`GaasRoads.song.mp3` (the same song file as the game plays, which every browser plays),
 and `GaasRoads.webmanifest` with two icons, which let a phone add the page to
 the home screen and open it without browser bars. The export preset's head
 include loads them. On the web a landing thud is also spaced at least 250 ms
@@ -85,7 +85,7 @@ Godot issue 116750.
   pushes its `master`, which publishes it. The site's host refuses files over
   25 MiB, so the engine file is cut into parts and a small loader in the page
   joins them. It also copies `web/` into the folder and stops if the song is
-  not an MP4 audio file, a file is missing or the page does not load them.
+  not an MP3 file, a file is missing or the page does not load them.
   Without `--push` the folder is only written. Godot comes from
   `--godot`, `$GODOT` or PATH
 - The pack holds only the game's own files: the preset leaves out `tests/`,
@@ -101,11 +101,13 @@ Godot issue 116750.
 
 ## Music
 
-One song, `Music/pointless_return.ogg`, plays on repeat from the lobby on and
+One song, `Music/pointless_return.mp3`, plays on repeat from the lobby on and
 carries on between tracks. Browsers hold sound back until the first key press or
 click on the page, so in the web build the song starts then. The web build plays
-`web/GaasRoads.song.m4a` instead, made from the same song:
-`ffmpeg -i Music/pointless_return.ogg -c:a aac -b:a 128k -movflags +faststart web/GaasRoads.song.m4a`.
+`web/GaasRoads.song.mp3` instead, the same bytes. Both come from the original
+MP3 with no re-encoding, leaving out its cover picture and text tags:
+`ffmpeg -i "Pointless Return.mp3" -map 0:a -c copy -map_metadata -1 -bitexact Music/pointless_return.mp3`.
+The engine mixes at 48 kHz (`audio/driver/mix_rate`), the song's own rate.
 
 ## Testing
 

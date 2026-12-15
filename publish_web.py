@@ -30,7 +30,7 @@ FOLDER = "gaasroads"
 # come from web/ and the page's head include names them.
 PAGE_FILES = [
     f"{NAME}.page.js",
-    f"{NAME}.song.m4a",
+    f"{NAME}.song.mp3",
     f"{NAME}.webmanifest",
     f"{NAME}.icon-192.png",
     f"{NAME}.icon-512.png",
@@ -105,11 +105,12 @@ def check_page_files(page, files):
     for name in (f"{NAME}.page.js", f"{NAME}.webmanifest"):
         if f'"{name}"' not in page:
             problems.append(f"the exported page does not load {name}")
-    # An MP4 audio file opens with a box size and then the word ftyp; Safari plays it, an Ogg file it may not
-    if files[f"{NAME}.song.m4a"][4:8] != b"ftyp":
-        problems.append(f"{NAME}.song.m4a is not an MP4 audio file, the one format every phone browser plays")
-    if f"{NAME}.song.m4a" not in files[f"{NAME}.page.js"].decode("utf-8"):
-        problems.append(f"{NAME}.page.js does not play {NAME}.song.m4a")
+    # An MP3 file opens with an ID3 tag or an MPEG frame header; an Ogg or MP4 file does not
+    song = files[f"{NAME}.song.mp3"]
+    if not (song[:3] == b"ID3" or (song[:1] == b"\xff" and song[1:2] != b"" and song[1] & 0xE0 == 0xE0)):
+        problems.append(f"{NAME}.song.mp3 is not an MP3 file, the one format every browser plays")
+    if f"{NAME}.song.mp3" not in files[f"{NAME}.page.js"].decode("utf-8"):
+        problems.append(f"{NAME}.page.js does not play {NAME}.song.mp3")
     try:
         manifest = json.loads(files[f"{NAME}.webmanifest"])
     except ValueError as error:

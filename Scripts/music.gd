@@ -1,6 +1,6 @@
 extends Node
 
-const SONG_PATH := "res://Music/pointless_return.ogg"
+const SONG_PATH := "res://Music/pointless_return.mp3"
 
 var enabled := true
 var _player: AudioStreamPlayer

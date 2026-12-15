@@ -18,7 +18,7 @@ WEB = Path(__file__).resolve().parent / "web"
 
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = SimpleHTTPRequestHandler.extensions_map | {
-        ".wasm": "application/wasm", ".m4a": "audio/mp4", ".webmanifest": "application/manifest+json"}
+        ".wasm": "application/wasm", ".mp3": "audio/mpeg", ".webmanifest": "application/manifest+json"}
 
     def translate_path(self, path):
         # The page's own files live in web/ and reach Builds/ only when published
