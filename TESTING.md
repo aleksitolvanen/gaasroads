@@ -76,7 +76,7 @@ in itself, must wrap when the menu opens on its world and when a resize leaves n
 room for one line. It also starts a level and leaves it by Escape (at 1280 x 720
 and both phone sizes), by the finish gate and by the touch pause button, and
 requires the menu to come back with that level chosen in its world's list, where
-Up and Down move between the levels at once. About 25 seconds. It writes a
+Up and Down move between the levels at once. About 30 seconds. It writes a
 throwaway save file, never `completed.cfg`. Headless runs draw nothing, so look
 at the menu in a window after changing `Scripts/menu_text.gdshader`.
 
