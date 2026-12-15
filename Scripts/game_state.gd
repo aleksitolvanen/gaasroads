@@ -5,7 +5,7 @@ extends Node
 var cockpit_texture: Texture2D = preload("res://cockpit.png")
 var background_texture: Texture2D = preload("res://background.png")
 
-var selected_level := "res://Levels/nebula_1.txt"
+var selected_level := "res://Levels/nebula_prelude.txt"
 var selected_group := 1
 var generated_content := ""
 var is_endless := false
@@ -17,8 +17,8 @@ var custom_idx := [2, 2, 1, 1, 0, 2, 1, 2]
 var sfx_enabled := true
 var classical_mode := true
 var autopilot := false
-var menu_group := 1
-var menu_track := 0
+# Prefix of the world the menu opens on
+var menu_group := "nebula"
 var ship_style := 0
 # True from the first screen touch until the next key press. The one shared
 # check for showing touch controls, touch-sized text and the lighter page.
@@ -27,9 +27,20 @@ signal touch_active_changed
 # Full-screen glow in the six worlds (G, or a button on touch). On at the start
 # of a session on a computer, off on a touch screen, where it costs speed.
 var glow_enabled := true
-# Only menu-launched tracks may record completions/best times; imported or
-# file-loaded tracks have no menu identity to record against.
-var run_records := false
+# The name a run's done mark and best time are saved under: world prefix and
+# level id, such as nebula_cadence. Empty for a track with no place in the menu
+# (pasted, loaded from a file, custom settings), which records nothing.
+var record_key := ""
+
+# Saves made while records were keyed by world number and place in the list,
+# for the levels and presets that still exist. An id is never given to another
+# level, so a record stays with its level when the list is reordered.
+const OLD_KEYS := {
+	"1_5": "nebula_cadence", "2_5": "solar_perihelion", "3_5": "dark_event_horizon",
+	"6_1": "grid_overclock", "7_2": "wreck_breakers_yard", "8_2": "bloom_dandelion_clock",
+	"4_0": "gen_sprint", "4_1": "gen_marathon", "4_2": "gen_labyrinth",
+	"4_3": "gen_tightrope", "4_4": "gen_gauntlet",
+}
 
 var save_path := "user://completed.cfg"
 var _completed: Dictionary = {}
@@ -54,11 +65,11 @@ func set_touch_active(on: bool):
 	touch_active = on
 	touch_active_changed.emit()
 
-func is_completed(group: int, track: int) -> bool:
-	return _completed.get("%d_%d" % [group, track], false)
+func is_completed(key: String) -> bool:
+	return _completed.get(key, false)
 
-func get_best_time(group: int, track: int) -> float:
-	return _best_times.get("%d_%d" % [group, track], 0.0)
+func get_best_time(key: String) -> float:
+	return _best_times.get(key, 0.0)
 
 func format_time(t: float) -> String:
 	if t <= 0.0:
@@ -106,8 +117,7 @@ func save_endless_best(dist: float):
 		endless_best_dist = dist
 		_save()
 
-func mark_completed(group: int, track: int):
-	var key := "%d_%d" % [group, track]
+func mark_completed(key: String):
 	_completed[key] = true
 	if elapsed_time > 0.0:
 		var prev: float = _best_times.get(key, 0.0)
@@ -145,3 +155,11 @@ func _load():
 					custom_idx[i] = config.get_value("custom", str(i))
 		if config.has_section_key("endless", "best_dist"):
 			endless_best_dist = config.get_value("endless", "best_dist")
+	# The old keys stay in the file, read by nothing else: a removed level's
+	# record is kept, and a newer record under the name is never overwritten.
+	for old in OLD_KEYS:
+		var key: String = OLD_KEYS[old]
+		if _completed.has(old) and not _completed.has(key):
+			_completed[key] = true
+		if _best_times.has(old) and not _best_times.has(key):
+			_best_times[key] = _best_times[old]

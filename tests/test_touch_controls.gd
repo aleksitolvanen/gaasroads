@@ -212,7 +212,7 @@ func _tap(pos: Vector2, index := 9):
 func _check_game():
 	var gs = root.get_node("GameState")
 	var status = root.get_node("StatusOverlay")
-	gs.selected_level = "res://Levels/nebula_1.txt"
+	gs.selected_level = "res://Levels/nebula_prelude.txt"
 	gs.generated_content = ""
 	gs.is_endless = false
 	_tc.insets = NOTCH

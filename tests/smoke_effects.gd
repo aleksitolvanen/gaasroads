@@ -44,7 +44,7 @@ func _check(ok: bool, what: String):
 func _load(group: int, level: String, content := "", endless := false) -> Node:
 	var gs = root.get_node("GameState")
 	gs.autopilot = false
-	gs.run_records = false
+	gs.record_key = ""
 	gs.selected_group = group
 	gs.selected_level = "res://Levels/%s.txt" % level
 	gs.generated_content = content
@@ -83,19 +83,19 @@ func _run():
 	_check(gs.glow_enabled, "glow must be on when a session starts")
 
 	# --- Finish gate placement
-	# nebula_1: 152 rows after the runway, last row has tiles in columns 1 to 8
-	var game: Node = await _load(1, "nebula_1")
-	_check_gate(game, Vector3(9.0, 0.5, -354.0), "nebula_1")
-	# bloom_2: 428 rows, last row has tiles in columns 1 to 6
-	game = await _load(6, "bloom_2")
-	_check_gate(game, Vector3(7.0, 0.5, -906.0), "bloom_2")
-	game = await _load(2, "solar_1", RAISED_END_TRACK)
+	# nebula_prelude: 225 rows after the runway, last row has tiles in columns 2 to 7
+	var game: Node = await _load(1, "nebula_prelude")
+	_check_gate(game, Vector3(9.0, 0.5, -500.0), "nebula_prelude")
+	# bloom_blossom: 500 rows, last row has tiles in columns 2 to 7
+	game = await _load(6, "bloom_blossom")
+	_check_gate(game, Vector3(9.0, 0.5, -1050.0), "bloom_blossom")
+	game = await _load(2, "solar_aphelion", RAISED_END_TRACK)
 	_check_gate(game, Vector3(7.0, 1.5, -62.0), "track with a raised last row")
-	game = await _load(3, "dark_1", "", true)
+	game = await _load(3, "dark_accretion", "", true)
 	_check(game._fx.gate_node() == null, "an endless run must have no finish gate")
 
 	# --- Glow key, in Nebula Run
-	game = await _load(1, "nebula_1")
+	game = await _load(1, "nebula_prelude")
 	await _wait_ready(game)
 	await process_frame
 	var status: Label = root.get_node("StatusOverlay")._label
@@ -150,7 +150,7 @@ func _run():
 
 	# --- Gate hit: fly the flat track through its finish line at z = -71
 	# (24 + 10 rows of 2 m, the line 5 m past the last row)
-	game = await _load(4, "grid_1", FLAT_TRACK)
+	game = await _load(4, "grid_bootstrap", FLAT_TRACK)
 	await _wait_ready(game)
 	var gate: Node3D = game._fx.gate_node()
 	_check(gate.position.is_equal_approx(Vector3(11.0, 0.5, -70.0)), "flat track gate stands at %s" % gate.position)
@@ -173,7 +173,7 @@ func _run():
 
 	# --- The Worm theme has no glow
 	gs.generated_content = ""
-	game = await _load(7, "nebula_1", load("res://Scripts/level_generator.gd").generate({"length": 60, "min_height": 1,
+	game = await _load(7, "nebula_prelude", load("res://Scripts/level_generator.gd").generate({"length": 60, "min_height": 1,
 		"max_height": 4, "tunnel_weight": 25, "narrow_weight": 10, "gap_weight": 5, "tunnel_lane_weight": 20,
 		"sharpness": 0.10, "theme": 7, "seed": 4321}))
 	_check(gs.glow_enabled and not game._env.glow_enabled, "the Worm theme must stay without glow")

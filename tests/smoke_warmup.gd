@@ -11,7 +11,7 @@
 # Pass: "WARMUP SMOKE OK".
 extends SceneTree
 
-const LEVELS := ["nebula_1", "solar_5", "dark_5", "grid_1", "wreck_1", "bloom_1"]
+const LEVELS := ["nebula_prelude", "solar_aphelion", "dark_accretion", "grid_bootstrap", "wreck_flotsam", "bloom_bud"]
 # Generated Worm-theme track (twin bores), then one endless run
 const WORM_PARAMS := {"length": 200, "min_height": 1, "max_height": 4, "tunnel_weight": 25, "narrow_weight": 10,
 	"gap_weight": 5, "tunnel_lane_weight": 20, "sharpness": 0.10, "theme": 7, "seed": 4321}
@@ -86,7 +86,7 @@ func _start():
 	_deadline = Time.get_ticks_msec() + 30000
 	var gs = root.get_node("GameState")
 	gs.autopilot = true
-	gs.run_records = false
+	gs.record_key = ""
 	if _case < LEVELS.size():
 		gs.selected_group = _case + 1
 		gs.selected_level = "res://Levels/%s.txt" % LEVELS[_case]

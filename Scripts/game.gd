@@ -1925,8 +1925,8 @@ func _create_warp_streaks():
 		tween.tween_property(streak, "scale:z", stretch, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func _on_ship_warped():
-	if not GameState.is_endless and not GameState.autopilot and GameState.run_records:
-		GameState.mark_completed(GameState.menu_group, GameState.menu_track)
+	if not GameState.is_endless and not GameState.autopilot and GameState.record_key != "":
+		GameState.mark_completed(GameState.record_key)
 	get_tree().change_scene_to_file("res://Scenes/MainMenu.tscn")
 
 func _on_ship_crashed():

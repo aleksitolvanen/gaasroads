@@ -1,6 +1,7 @@
 # Autopilot regression: runs the shared Autopilot heuristic (the same code
-# ship.gd drives with the P key) against the first two authored levels of
-# each group, under that group's real gravity/jump physics.
+# ship.gd drives with the P key) against six generated tracks, two each for
+# Nebula Run, Solar Burn and Dark Matter, under that group's real gravity/jump
+# physics.
 #
 # Run:  godot --headless --path . -s tests/test_autopilot.gd
 # Pass: success rate printed; exit 0 at 4/6 or better. This gauges heuristic
@@ -11,29 +12,30 @@ const TILE_SIZE := 2.0
 const TILE_HEIGHT := 0.5
 const PASS_FLOOR := 4
 
+# Generator settings of the six tracks; a seed gives the same track on every
+# run. The solver proved all six completable while they shipped as levels, so a
+# crash here is the heuristic's.
+const TRACKS := [
+	["Nebula 1", {"seed": 1101, "difficulty": 0.45, "length": 120, "max_height": 3, "tunnel_weight": 5, "narrow_weight": 10, "gap_weight": 8, "tunnel_lane_weight": 4, "sharpness": 0.12, "theme": 1}],
+	["Nebula 2", {"seed": 1202, "difficulty": 0.6, "length": 180, "max_height": 4, "tunnel_weight": 8, "narrow_weight": 20, "gap_weight": 8, "tunnel_lane_weight": 6, "sharpness": 0.10, "theme": 1}],
+	["Solar 1", {"seed": 2101, "difficulty": 0.45, "length": 130, "max_height": 4, "tunnel_weight": 5, "narrow_weight": 8, "gap_weight": 10, "tunnel_lane_weight": 4, "sharpness": 0.12, "theme": 2}],
+	["Solar 2", {"seed": 2202, "difficulty": 0.6, "length": 190, "max_height": 5, "tunnel_weight": 6, "narrow_weight": 10, "gap_weight": 18, "tunnel_lane_weight": 6, "sharpness": 0.10, "theme": 2}],
+	["Dark 1", {"seed": 3101, "difficulty": 0.45, "length": 140, "max_height": 4, "tunnel_weight": 6, "narrow_weight": 10, "gap_weight": 12, "tunnel_lane_weight": 4, "sharpness": 0.12, "theme": 3}],
+	["Dark 2", {"seed": 3202, "difficulty": 0.6, "length": 200, "max_height": 5, "tunnel_weight": 10, "narrow_weight": 14, "gap_weight": 16, "tunnel_lane_weight": 8, "sharpness": 0.10, "theme": 3}],
+]
+
 func _initialize():
 	print("=== Autopilot Simulation Test ===")
 	var results := {"success": 0, "wall": 0, "tunnel_wall": 0, "fell": 0, "timeout": 0}
 
-	# Known-completable levels (first 2 of each group) with their theme index
-	var level_files := [
-		"res://Levels/nebula_1.txt", "res://Levels/nebula_2.txt",
-		"res://Levels/solar_1.txt", "res://Levels/solar_2.txt",
-		"res://Levels/dark_1.txt", "res://Levels/dark_2.txt",
-	]
-	var level_names := [
-		"Nebula 1", "Nebula 2",
-		"Solar 1", "Solar 2", "Dark 1", "Dark 2",
-	]
-	var level_themes := [1, 1, 2, 2, 3, 3]
-
-	var total := level_files.size()
+	var total := TRACKS.size()
 	for i in total:
-		var content := FileAccess.get_file_as_string(level_files[i])
-		var result := _simulate(content, level_themes[i])
+		var params: Dictionary = TRACKS[i][1].duplicate()
+		params["min_height"] = 1
+		var result := _simulate(LevelGenerator.generate(params), params["theme"])
 		results[result.type] += 1
 		var status := "OK" if result.type == "success" else "%s at row=%d col=%.1f speed=%.0f y=%.2f" % [result.type, result.row, result.col, result.speed, result.y]
-		print("  %s: %s" % [level_names[i], status])
+		print("  %s: %s" % [TRACKS[i][0], status])
 
 	print("\n=== Results (%d levels) ===" % total)
 	for key in results:

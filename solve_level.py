@@ -15,7 +15,7 @@ both modes the whole landing bounce, down to 0.05 below the landing height,
 also allows a jump. Pass
 --normal for the free-steering dev mode.
 
-A level of more than 500 rows is searched with a decision every 15 ticks
+A level of more than 400 rows is searched with a decision every 15 ticks
 (250 ms) and a 300 s budget unless --k or --budget says otherwise: at the
 usual 3 ticks the search of a level that long runs out of its limits before
 the goal. A tape found at 15 ticks is also a run at 3, since each of its
@@ -23,7 +23,7 @@ inputs is five 3-tick inputs in a row.
 
 Usage:
   python solve_level.py                    # all Levels/*.txt
-  python solve_level.py Levels/nebula_1.txt --budget 120
+  python solve_level.py Levels/nebula_prelude.txt --budget 120
   python solve_level.py file.txt --theme 2 --tape tape.txt --normal
 """
 import argparse
@@ -55,7 +55,7 @@ THEMES = {"cosmic": 0, "nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5
 
 # Search defaults by level length (rows in the file, runway not counted):
 # ticks each input is held, wall-clock seconds
-LONG_LEVEL_ROWS = 500
+LONG_LEVEL_ROWS = 400
 DEFAULT_K, DEFAULT_BUDGET = 3, 60.0
 LONG_K, LONG_BUDGET = 15, 300.0
 
@@ -394,9 +394,9 @@ def main():
     ap.add_argument("files", nargs="*")
     ap.add_argument("--theme", type=int, default=None)
     ap.add_argument("--budget", type=float, default=None,
-                    help="wall-clock seconds per level (default 60; 300 for a level of more than 500 rows)")
+                    help="wall-clock seconds per level (default 60; 300 for a level of more than 400 rows)")
     ap.add_argument("--k", type=int, default=None,
-                    help="ticks each input is held (default 3; 15 for a level of more than 500 rows)")
+                    help="ticks each input is held (default 3; 15 for a level of more than 400 rows)")
     ap.add_argument("--tape", default=None)
     ap.add_argument("--dump-trace", default=None,
                     help="write the winning tape's per-entry trajectory (debug aid for tape replay)")
@@ -420,7 +420,7 @@ def main():
         try:
             tops, tun = load_level(f)
         except OSError as e:
-            print(f"{Path(f).name:<15} unreadable: {e}", file=sys.stderr)
+            print(f"{Path(f).name:<26} unreadable: {e}", file=sys.stderr)
             any_fail = True
             continue
         long_level = len(tops) - 24 > LONG_LEVEL_ROWS
@@ -453,7 +453,7 @@ def main():
             any_fail = True
             extra = f"furthest row {row:.0f}"
         mode = "normal" if args.normal else "classical"
-        print(f"{Path(f).name:<15} theme={theme} {mode:<9} {verdict:<16} {dt:6.1f}s {states:>8} states  {extra}")
+        print(f"{Path(f).name:<26} theme={theme} {mode:<9} {verdict:<16} {dt:6.1f}s {states:>8} states  {extra}")
     sys.exit(1 if any_fail else 0)
 
 

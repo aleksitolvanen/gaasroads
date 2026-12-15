@@ -40,7 +40,7 @@ func _run():
 	await process_frame
 	var gs = root.get_node("GameState")
 	gs.save_path = TEST_SAVE
-	_fill_save(gs)
+	_fill_save(gs, load("res://Scripts/main_menu.gd").GROUPS)
 	change_scene_to_file("res://Scenes/MainMenu.tscn")
 	while not current_scene is Control:
 		await process_frame
@@ -73,8 +73,9 @@ func _run():
 	while not current_scene is Node3D:
 		await process_frame
 	_check(gs.selected_group == 1, "nebula group expected, got %d" % gs.selected_group)
-	_check(gs.selected_level == "res://Levels/nebula_2.txt", "wrong level: %s" % gs.selected_level)
-	_check(gs.menu_group == 1 and gs.menu_track == 1, "save ids")
+	_check(gs.selected_level == "res://Levels/nebula_interlude.txt", "wrong level: %s" % gs.selected_level)
+	_check(gs.menu_group == "nebula", "the menu comes back to the world a track was started from, not %s" % gs.menu_group)
+	_check(gs.record_key == "nebula_interlude", "the run is saved under its level's name, not %s" % gs.record_key)
 	var status: Label = root.get_node("StatusOverlay")._label
 	_check(status.get_theme_font_size("font_size") == 11 and status.autowrap_mode == TextServer.AUTOWRAP_OFF,
 			"the status line in a level is 11 px on one line")
@@ -95,7 +96,7 @@ func _run():
 	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
 	while not current_scene is Node3D:
 		await process_frame
-	_check(gs.selected_level == "res://Levels/grid_2.txt", "a tap on a track starts it: %s" % gs.selected_level)
+	_check(gs.selected_level == "res://Levels/grid_bitstream.txt", "a tap on a track starts it: %s" % gs.selected_level)
 
 	DirAccess.remove_absolute(TEST_SAVE)
 	if _failures.is_empty():
@@ -113,11 +114,11 @@ func _check(ok: bool, what: String):
 
 # Every track finished with a time and an endless best: the longest subtitles
 # and a value on every row
-func _fill_save(gs):
-	for group in [1, 2, 3, 4, 6, 7, 8]:
-		for track in 12:
-			gs.elapsed_time = 754.32
-			gs.mark_completed(group, track)
+func _fill_save(gs, groups: Array):
+	gs.elapsed_time = 754.32
+	for info in groups:
+		for track in info["tracks"]:
+			gs.mark_completed("%s_%s" % [info["prefix"], track["id"]])
 	gs.elapsed_time = 0.0
 	gs.save_endless_best(12345.0)
 
@@ -305,14 +306,16 @@ func _check_resize_wait(menu):
 
 func _check_layout(menu):
 	# Real track names from all worlds, to lengthen each list to 12
-	var spare := ["Dead Reckoning", "Dandelion Clock", "Event Horizon", "Breaker's Yard", "Thistledown", "Perihelion"]
+	var spare := ["Photon Ring", "Dandelion Clock", "Event Horizon", "Breaker's Yard", "Interlude", "Perihelion"]
 	for info in menu.groups:
 		if info["kind"] == "tracks":
 			while info["tracks"].size() < 12:
-				info["tracks"].append(spare[info["tracks"].size() % spare.size()])
+				var n: int = info["tracks"].size()
+				info["tracks"].append({"id": "spare_%d" % n, "name": spare[n % spare.size()]})
+	var gs = root.get_node("GameState")
+	_fill_save(gs, menu.groups)
 	# The longest status line the game writes, with the longest ship name
 	root.get_node("Music").enabled = false
-	var gs = root.get_node("GameState")
 	gs.sfx_enabled = false
 	gs.glow_enabled = false
 	gs.classical_mode = true

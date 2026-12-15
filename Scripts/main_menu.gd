@@ -1,60 +1,95 @@
 extends Control
 
+# A world's tracks are listed in play order, easiest first. A track's id names
+# its file, Levels/<prefix>_<id>.txt, and its saved record, <prefix>_<id>, so the
+# name on screen and the order can change without moving a record. An id is
+# never reused for another level.
 const GROUPS := [
 	{
 		"name": "NEBULA RUN",
 		"sub": "ethereal skies through the accretion rings",
 		"color": Color(0.7, 0.4, 0.9),
-		"prefix": "nebula", "theme": 1, "save_id": 1, "kind": "tracks",
-		"tracks": ["Haze", "Storm", "Pulse", "Wisp", "Flare", "Cadence"],
+		"prefix": "nebula", "theme": 1, "kind": "tracks",
+		"tracks": [
+			{"id": "prelude", "name": "Prelude"},
+			{"id": "interlude", "name": "Interlude"},
+			{"id": "cadence", "name": "Cadence"},
+		],
 	},
 	{
 		"name": "SOLAR BURN",
 		"sub": "grazing the corona - low gravity, high jumps",
 		"color": Color(1.0, 0.6, 0.25),
-		"prefix": "solar", "theme": 2, "save_id": 2, "kind": "tracks",
-		"tracks": ["Ember", "Blaze", "Corona", "Scorch", "Nova", "Perihelion"],
+		"prefix": "solar", "theme": 2, "kind": "tracks",
+		"tracks": [
+			{"id": "aphelion", "name": "Aphelion"},
+			{"id": "transit", "name": "Transit"},
+			{"id": "perihelion", "name": "Perihelion"},
+		],
 	},
 	{
 		"name": "DARK MATTER",
 		"sub": "through the hostile fleet - floaty jumps",
 		"color": Color(0.4, 0.9, 0.6),
-		"prefix": "dark", "theme": 3, "save_id": 3, "kind": "tracks",
-		"tracks": ["Rift", "Shadow", "Warp", "Abyss", "Omega", "Event Horizon"],
+		"prefix": "dark", "theme": 3, "kind": "tracks",
+		"tracks": [
+			{"id": "accretion", "name": "Accretion"},
+			{"id": "photon_ring", "name": "Photon Ring"},
+			{"id": "event_horizon", "name": "Event Horizon"},
+		],
 	},
 	{
 		"name": "THE GRID",
 		"sub": "riding the datastream - narrow lanes, pixel-perfect jumps",
 		"color": Color(0.25, 0.95, 1.0),
-		"prefix": "grid", "theme": 4, "save_id": 6, "kind": "tracks",
-		"tracks": ["Mainframe", "Overclock"],
+		"prefix": "grid", "theme": 4, "kind": "tracks",
+		"tracks": [
+			{"id": "bootstrap", "name": "Bootstrap"},
+			{"id": "bitstream", "name": "Bitstream"},
+			{"id": "overclock", "name": "Overclock"},
+		],
 	},
 	{
 		"name": "THE GRAVEYARD",
 		"sub": "thread the bones of a broken fleet",
 		"color": Color(0.78, 0.42, 0.24),
-		"prefix": "wreck", "theme": 5, "save_id": 7, "kind": "tracks",
-		"tracks": ["Requiem", "Dead Reckoning", "Breaker's Yard"],
+		"prefix": "wreck", "theme": 5, "kind": "tracks",
+		"tracks": [
+			{"id": "flotsam", "name": "Flotsam"},
+			{"id": "salvage", "name": "Salvage"},
+			{"id": "breakers_yard", "name": "Breaker's Yard"},
+		],
 	},
 	{
 		"name": "THE BLOOM",
 		"sub": "drift through the garden while it dreams",
 		"color": Color(0.98, 0.6, 0.72),
-		"prefix": "bloom", "theme": 6, "save_id": 8, "kind": "tracks",
-		"tracks": ["Pollenfall", "Thistledown", "Dandelion Clock"],
+		"prefix": "bloom", "theme": 6, "kind": "tracks",
+		"tracks": [
+			{"id": "bud", "name": "Bud"},
+			{"id": "blossom", "name": "Blossom"},
+			{"id": "dandelion_clock", "name": "Dandelion Clock"},
+		],
 	},
 	{
 		"name": "PROCEDURAL",
 		"sub": "generated tracks and endless mode",
 		"color": Color(0.85, 0.75, 0.35),
-		"prefix": "gen", "theme": -1, "save_id": 4, "kind": "procedural", "endless_track": 5,
-		"tracks": ["Sprint", "Marathon", "Labyrinth", "Tightrope", "Gauntlet", "ENDLESS"],
+		"prefix": "gen", "theme": -1, "kind": "procedural", "endless_track": 5,
+		"tracks": [
+			{"id": "sprint", "name": "Sprint"},
+			{"id": "marathon", "name": "Marathon"},
+			{"id": "labyrinth", "name": "Labyrinth"},
+			{"id": "tightrope", "name": "Tightrope"},
+			{"id": "gauntlet", "name": "Gauntlet"},
+			{"id": "endless", "name": "ENDLESS"},
+		],
 	},
 	{
 		"name": "SETTINGS",
 		"sub": "build your own track",
 		"color": Color(0.6, 0.6, 0.68),
-		"prefix": "custom", "theme": -1, "save_id": 5, "kind": "settings",
+		"prefix": "custom", "theme": -1, "kind": "settings",
 		"tracks": [],
 	},
 ]
@@ -187,7 +222,7 @@ func _ready():
 		reduce_motion = DisplayServer.accessibility_should_reduce_animation() == 1
 	_build()
 	for g in groups.size():
-		if groups[g]["save_id"] == GameState.menu_group:
+		if groups[g]["prefix"] == GameState.menu_group:
 			_sel = g
 		_grow.append(0.0)
 	_grow[_sel] = 1.0
@@ -462,7 +497,12 @@ func _set_hint(f: Fit):
 			_hint.text = "Enter: launch   |   Esc: back"
 
 func _rows() -> Array:
-	return CUSTOM_NAMES if groups[_sel]["kind"] == "settings" else groups[_sel]["tracks"]
+	if groups[_sel]["kind"] == "settings":
+		return CUSTOM_NAMES
+	return groups[_sel]["tracks"].map(func(track): return track["name"])
+
+func _level_key(info: Dictionary, track: int) -> String:
+	return "%s_%s" % [info["prefix"], info["tracks"][track]["id"]]
 
 func _build_rows():
 	for l in _sub_labels + _values:
@@ -655,10 +695,11 @@ func _row_value(i: int) -> String:
 		return CUSTOM_DISPLAY[i][_cidx(i)]
 	if info.get("endless_track", -1) == i:
 		return "%dm" % int(GameState.endless_best_dist) if GameState.endless_best_dist > 0.0 else ""
-	var best := GameState.get_best_time(info["save_id"], i)
+	var key := _level_key(info, i)
+	var best := GameState.get_best_time(key)
 	if best > 0.0:
 		return GameState.format_time(best)
-	return "done" if GameState.is_completed(info["save_id"], i) else ""
+	return "done" if GameState.is_completed(key) else ""
 
 func _key(event, keycode) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == keycode
@@ -821,7 +862,7 @@ func _group_subtitle(g: int) -> String:
 		var total: int = info["tracks"].size() - (1 if info.has("endless_track") else 0)
 		var done := 0
 		for t in total:
-			if GameState.is_completed(info["save_id"], t):
+			if GameState.is_completed(_level_key(info, t)):
 				done += 1
 		if done > 0:
 			# The no-break space keeps the count with its dash when the line wraps
@@ -837,7 +878,7 @@ func _update_home():
 
 func _open_group(g: int):
 	_sel = g
-	GameState.menu_group = groups[g]["save_id"]
+	GameState.menu_group = groups[g]["prefix"]
 	_track = 0
 	_rows_first = -1
 	_screen = SCREEN_SETTINGS if groups[g]["kind"] == "settings" else SCREEN_TRACKS
@@ -855,11 +896,10 @@ func _start_game():
 	GameState.generated_content = ""
 	GameState.endless_params = {}
 	GameState.gen_params = {}
-	GameState.menu_track = _track
 
 	var info: Dictionary = groups[_sel]
 	# Custom-settings tracks have no stable identity to record against
-	GameState.run_records = info["kind"] != "settings"
+	GameState.record_key = "" if info["kind"] == "settings" else _level_key(info, _track)
 	if info["kind"] == "procedural":
 		var preset: Dictionary = GEN_PRESETS[_track].duplicate()
 		preset["seed"] = randi()
@@ -889,7 +929,7 @@ func _start_game():
 		GameState.generated_content = LevelGenerator.generate(params)
 	else:
 		GameState.selected_group = info["theme"]
-		GameState.selected_level = "res://Levels/%s_%d.txt" % [info["prefix"], _track + 1]
+		GameState.selected_level = "res://Levels/%s.txt" % GameState.record_key
 
 	get_tree().change_scene_to_file("res://Scenes/Game.tscn")
 
@@ -910,7 +950,7 @@ func _open_load_dialog():
 		if content.strip_edges() == "":
 			printerr("Track file is empty: %s" % path)
 			return
-		GameState.run_records = false
+		GameState.record_key = ""
 		GameState.is_endless = false
 		GameState.gen_params = {}
 		GameState.selected_group = 1
@@ -924,7 +964,7 @@ func _import_share_code():
 	var clipboard := DisplayServer.clipboard_get().strip_edges()
 	if clipboard == "":
 		return
-	GameState.run_records = false
+	GameState.record_key = ""
 	GameState.is_endless = false
 	GameState.gen_params = {}
 

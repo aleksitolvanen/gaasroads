@@ -144,7 +144,7 @@ static func star_mesh(quad_size: float, tint := Color.WHITE) -> QuadMesh:
 	return quad
 
 # Nebula Run's great ring, lying flat like the torus it replaces. Its centre
-# stays see-through: nebula_1 ends inside it, where the finish gate stands.
+# stays see-through: every Nebula Run track passes through it about 150 rows in.
 static func nebula_ring_mesh() -> PlaneMesh:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(118, 118)
