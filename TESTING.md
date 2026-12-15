@@ -12,14 +12,16 @@ repo root.
 ### 1. Autopilot regression — `tests/test_autopilot.gd`
 
 Simulates the shared `Autopilot` heuristic (`Scripts/autopilot.gd` — the same
-code the in-game P-key autopilot runs) against the first two authored levels
-of each group, under each group's real gravity/jump physics.
+code the in-game P-key autopilot runs) against six generated tracks, two each
+for Nebula Run, Solar Burn and Dark Matter, under each group's real
+gravity/jump physics. The test generates them from fixed seeds, so every run
+flies the same six.
 
     godot --headless --path . -s tests/test_autopilot.gd
 
-Prints a per-level result and a success rate; exits non-zero below 4/6. This
+Prints a per-track result and a success rate; exits non-zero below 4/6. This
 tests the *autopilot heuristic*, not level completability — a failure here
-means the autopilot is weak, not that the level is broken (use the solver for
+means the autopilot is weak, not that a level is broken (use the solver for
 that).
 
 ### 2. Generator constraints — `tests/gen_constraints.gd`
@@ -150,7 +152,10 @@ at six phone sizes.
 
 Save-file round-trip (completions, best-time ordering, custom settings,
 endless best) and share-code decode validation (malformed and hostile
-codes), against a throwaway save file.
+codes), against a throwaway save file. It also loads a save written while
+records were kept by world number and place in the list: its times must show
+under the six long levels and the five presets by name, nothing may show under
+any other level, and its old entries must stay in the file.
 
     godot --headless --path . -s tests/test_save_state.gd
 
@@ -160,6 +165,16 @@ Pass: `SAVE STATE OK`, exit code 0.
 reports its real length (`PERF MONITOR OK`).
 
     godot --headless --path . -s tests/test_perf_monitor.gd
+
+### 4a. Level catalog — `tests/test_level_catalog.gd`
+
+The menu's list and `Levels/` hold the same levels: every listed level has its
+file, every file is listed, no two entries share a name to save under, and
+each world lists three levels.
+
+    godot --headless --path . -s tests/test_level_catalog.gd
+
+Pass: `LEVEL CATALOG OK`, exit code 0.
 
 ### 5. Reachability solver — `solve_level.py`
 
@@ -178,7 +193,7 @@ so the solver, which presses on any tick, needs neither). Use
 strict subset of normal, so classical-`COMPLETABLE` implies normal too.
 
     python solve_level.py                          # all Levels/*.txt
-    python solve_level.py Levels/nebula_1.txt --budget 120
+    python solve_level.py Levels/nebula_prelude.txt --budget 120
     python solve_level.py track.txt --theme 2 --tape tape.txt
 
 Flags:
@@ -186,32 +201,38 @@ Flags:
 | Flag | Meaning |
 |---|---|
 | `--theme N` | 0 Cosmic, 1 Nebula, 2 Solar, 3 Dark, 4 Grid, 5 Graveyard, 6 Bloom, 7 Wormhole (default: from filename prefix) |
-| `--budget S` | wall-clock seconds per level (default 60; 300 for a level of more than 500 rows) |
-| `--k N` | ticks each input is held; 3 = 20 Hz decisions (lower = superhuman precision). Default 3; 15 for a level of more than 500 rows |
+| `--budget S` | wall-clock seconds per level (default 60; 300 for a level of more than 400 rows) |
+| `--k N` | ticks each input is held; 3 = 20 Hz decisions (lower = superhuman precision). Default 3; 15 for a level of more than 400 rows |
 | `--stall N` | expansions without frontier progress before giving up (default 400k) |
 | `--exploits` | allow the banked air-jump (pre-fix shipped physics; the game now expires it with the coyote window) |
 | `--normal` | simulate normal mode (free air steering) instead of classical |
 | `--tape F` | write the winning input tape (`W/S` + `A/D` + `J` per line) |
 | `--dump-trace F` | write the winning tape's per-entry trajectory (reference for the tape-replay harness) |
 
-Expected: all 26 authored levels report `COMPLETABLE`, and the whole run
-takes about four minutes. The 20 levels of up to 428 rows mostly take a few
-seconds each; the slowest of them is `bloom_2` at about 30 s.
+Expected: all 18 authored levels report `COMPLETABLE`, and the whole run
+takes about four minutes. The six short levels, of up to 262 rows, take two
+seconds or less each.
 
-**Long levels**: the last track of each group is 850 to 975 rows long. A
-level of more than 500 rows is searched with a decision every 250 ms and a
-300 s budget, the same as `--k 15 --budget 300`; either flag still sets its
-own half. At 50 ms decisions and 60 s the search runs out of its limits
-before the goal on `solar_6`, `dark_6` and `bloom_3`. A tape found at 15
-ticks per input is also a run at 3 ticks, since each of its inputs is five
-3-tick inputs in a row. Search times: `nebula_6` about 5 s, `solar_6` 14 s,
-`dark_6` 80 s, `grid_2` 5 s, `wreck_3` 2 s and `bloom_3` 55 s.
+**Medium and long levels**: the second track of each group is 435 to 500 rows
+long and the third 858 to 975. A level of more than 400 rows is searched with
+a decision every 250 ms and a 300 s budget, the same as `--k 15 --budget 300`;
+either flag still sets its own half. At 50 ms decisions and 60 s the search
+runs out of its limits before the goal on `solar_transit`, `grid_bitstream`
+and `bloom_blossom` of the medium levels and on `solar_perihelion`,
+`dark_event_horizon` and `bloom_dandelion_clock` of the long ones. A tape
+found at 15 ticks per input is also a run at 3 ticks, since each of its inputs
+is five 3-tick inputs in a row. Search times of the medium levels:
+`nebula_interlude`, `solar_transit`, `grid_bitstream` and `wreck_salvage` 1 to
+5 s, `bloom_blossom` about 15 s and `dark_photon_ring` 40 s. Of the long ones:
+`nebula_cadence` about 5 s, `solar_perihelion` 14 s, `dark_event_horizon`
+80 s, `grid_overclock` 5 s, `wreck_breakers_yard` 2 s and
+`bloom_dandelion_clock` 55 s.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
 jumps) can hide behind millions of states — before trusting a "no" on a
 suspicious level, retry with `--stall 5000000 --budget 600`. State bucketing
 can in principle cause a false "no", never a false "yes". On a level of more
-than 500 rows a "no" is also relative to the coarse default decisions: retry
+than 400 rows a "no" is also relative to the coarse default decisions: retry
 with `--k 5` or `--k 3` as well.
 
 ### 6. Track texture analyzer — `analyze_levels.py`
@@ -229,52 +250,6 @@ SkyRoads reference (mean): dullmax ~5.6, dull8% ~4, gap ~8%, frag ~31%,
 tun ~16%, w_avg ~3.0 *on a 7-wide grid* (≈4.2 scaled to our 10), ev/row
 ~0.74. Generator output should sit in that neighbourhood: dullmax under
 ~10 on every track, dull8% near zero, ev/row 0.55+.
-
-Authored sets are regenerated reproducibly with fixed seeds:
-
-    godot --headless --path . -s tests/regen_levels.gd
-
-then re-verify with the solver (step 5) — every regenerated level must be
-`COMPLETABLE`. Originals live in `raw/levels_original/`.
-
-`regen_levels.gd` writes only tracks 1 to 5 of the nebula, solar and dark
-sets. Eight levels are drawn by hand and have no seed, so nothing regenerates
-them — edit the text files directly and never overwrite them with generator
-output:
-
-| File | Track | What it asks of the player |
-|---|---|---|
-| `Levels/wreck_2.txt` | The Graveyard 2, Dead Reckoning | speed control: a walled bend that punishes full throttle, a choice between a slow trench and a climb, then three gaps between short wrecks that are comfortable at around two thirds speed |
-| `Levels/bloom_2.txt` | The Bloom 2, Thistledown | long low-gravity glides whose length is set with the throttle in the air, including two pads that each stand higher than the last and a long drop from the top |
-| `Levels/nebula_6.txt` | Nebula Run 6, Cadence | rhythm and direction: held Space jumps on every landing, so the pads set the beat, and the arrow held at takeoff picks the next pad as the pads change sides, climb, sweep across three lanes and run in two broken lines |
-| `Levels/solar_6.txt` | Solar Burn 6, Perihelion | height as timing: walls up to eight tiles tall want an early jump, and every drop ends in a bounce to jump from |
-| `Levels/dark_6.txt` | Dark Matter 6, Event Horizon | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
-| `Levels/grid_2.txt` | The Grid 2, Overclock | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at |
-| `Levels/wreck_3.txt` | The Graveyard 3, Breaker's Yard | short, sharp hops under heavy gravity that keep the speed up: over ribs across the deck and holes in it, up onto hull plates and off them, from beam to beam and across plates at three heights; every section but the last can be flown at full throttle |
-| `Levels/bloom_3.txt` | The Bloom 3, Dandelion Clock | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
-
-The last six are the long levels, each the last track of its group. Each
-builds one idea over six to nine sections, has one fork whose two ways both
-lead on, and has its shortest landings, four to six rows, in its last
-section. Cadence and Breaker's Yard are carried by their jumps: an obstacle
-comes only now and then, and nothing makes the player slow down for long.
-Those two and Overclock have places to breathe, short bends without a jump
-between some of their sections.
-
-After editing one, rerun the solver on it and the tape replay (step 8).
-
-For a long level the tape replay says less. At 15 ticks per input its 50
-compared entries span 12.5 s instead of 2.5 s, far enough for the open-loop
-drift step 8 describes. It passes on `nebula_6`, `solar_6` and `wreck_3` and
-fails on `dark_6`, `grid_2` and `bloom_3`, where the solver's run leans on
-moves the game does not repeat without correction, such as riding the
-outermost centimetres of a plate's side or stopping to hop at the road's
-edge. Those three failures come from the solver's run, not from the level.
-When the long levels were added, and again when Cadence, Overclock and
-Breaker's Yard were changed, each was flown from the menu to the finish in
-the real game by a scripted pilot that corrects speed and line toward a
-planned run. That pilot is not part of this repository, so after editing a
-long level, play it.
 
 ### 7. Adversarial probes — `tests/make_adversarial.py`
 
@@ -316,14 +291,14 @@ bounces, first jumps) within a few centimetres. Any rule-level drift between
 `solve_level.py` and `ship.gd` — a constant, the coyote window, the bounce
 rule — desyncs the trace within a few entries and fails loudly.
 
-    python solve_level.py Levels/nebula_1.txt --tape tests/tapes/nebula_1.tape --dump-trace tests/tapes/nebula_1.ref
-    godot --headless --path . -s tests/test_tape_replay.gd -- Levels/nebula_1.txt tests/tapes/nebula_1.tape tests/tapes/nebula_1.ref
+    python solve_level.py Levels/nebula_prelude.txt --tape tests/tapes/nebula_prelude.tape --dump-trace tests/tapes/nebula_prelude.ref
+    godot --headless --path . -s tests/test_tape_replay.gd -- Levels/nebula_prelude.txt tests/tapes/nebula_prelude.tape tests/tapes/nebula_prelude.ref
 
 Pass: `TAPE REPLAY OK`, exit code 0. The level's group, and so its gravity
 and jump, comes from the filename prefix (all eight are known: cosmic,
 nebula, solar, dark, grid, wreck, bloom, wormhole). Run at least one level
 per group after any physics change (non-default `--k` goes as a fourth
-argument; the tape of a level of more than 500 rows holds each input for 15
+argument; the tape of a level of more than 400 rows holds each input for 15
 ticks unless `--k` said otherwise). Full-tape survival is deliberately not
 required: engine contact resolution differs from the analytic port by
 millimetres per touch, which accumulates into open-loop desync deep into a
@@ -351,6 +326,127 @@ manual export:
     godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
 
 Pass: `PACK OK`, exit code 0.
+
+## The authored levels
+
+Eighteen levels, three in each world, listed in the menu easiest first: a
+short one, a medium one and a long one. All are drawn by hand and none has a
+seed, so nothing regenerates them — edit the text files directly and never
+overwrite them with generator output.
+
+| File | Track | Rows | What it asks of the player |
+|---|---|---|---|
+| `Levels/nebula_prelude.txt` | Nebula Run 1, Prelude | 225 | one hop at a time on wide pads: how far a jump carries, a step up, a step aside, then three hops in a row |
+| `Levels/nebula_interlude.txt` | Nebula Run 2, Interlude | 435 | pads that step aside, climb and drop, so no two hops in a row are the same |
+| `Levels/nebula_cadence.txt` | Nebula Run 3, Cadence | 885 | rhythm and direction: held Space jumps on every landing, so the pads set the beat, and the arrow held at takeoff picks the next pad as the pads change sides, climb, sweep across three lanes and run in two broken lines |
+| `Levels/solar_aphelion.txt` | Solar Burn 1, Aphelion | 258 | long, high jumps: an early jump for a wall six tiles tall, and a jump from the top that flies a long way |
+| `Levels/solar_transit.txt` | Solar Burn 2, Transit | 489 | the height of the next top sets how far a jump goes: a high top comes sooner, a low one later |
+| `Levels/solar_perihelion.txt` | Solar Burn 3, Perihelion | 860 | height as timing: walls up to eight tiles tall want an early jump, and every drop ends in a bounce to jump from |
+| `Levels/dark_accretion.txt` | Dark Matter 1, Accretion | 246 | a bore as a doorway one tile wide: line up early, drive through, and it aims the next jump |
+| `Levels/dark_photon_ring.txt` | Dark Matter 2, Photon Ring | 500 | bores that set the line and pods that break a glide in two: aim, float, touch down, float again |
+| `Levels/dark_event_horizon.txt` | Dark Matter 3, Event Horizon | 975 | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
+| `Levels/grid_bootstrap.txt` | The Grid 1, Bootstrap | 262 | a lane two tiles wide: stay on it, hop its holes, and try one hop across to the next lane |
+| `Levels/grid_bitstream.txt` | The Grid 2, Bitstream | 496 | lanes that end and start again on the other side: hold the turn at takeoff and time each jump |
+| `Levels/grid_overclock.txt` | The Grid 3, Overclock | 858 | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at |
+| `Levels/wreck_flotsam.txt` | The Graveyard 1, Flotsam | 225 | loose hull plates at different heights and two ribs across the deck: hop up, hop down, hop over |
+| `Levels/wreck_salvage.txt` | The Graveyard 2, Salvage | 477 | ribs to hop, plates to climb and beams that swap sides: read each one on landing and jump again before the speed goes |
+| `Levels/wreck_breakers_yard.txt` | The Graveyard 3, Breaker's Yard | 858 | short, sharp hops under heavy gravity that keep the speed up: over ribs across the deck and holes in it, up onto hull plates and off them, from beam to beam and across plates at three heights; every section but the last can be flown at full throttle |
+| `Levels/bloom_bud.txt` | The Bloom 1, Bud | 250 | a jump that floats for two seconds: jump early, watch the shadow, and land on a long meadow |
+| `Levels/bloom_blossom.txt` | The Bloom 2, Blossom | 500 | pods at different heights and sides: a pod above comes sooner, a pod below later, and the throttle in the air trims the glide |
+| `Levels/bloom_dandelion_clock.txt` | The Bloom 3, Dandelion Clock | 899 | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
+
+All eighteen are mostly jumping, with jumps that differ from one to the next,
+places to breathe, and nothing that makes the player slow down for long.
+
+A short level has four or five sections and shows its world's jump on long,
+wide landings. Held at full throttle it takes 3 to 13 jumps, none of which
+needs a turn held in the air, and its shortest landing is 8 rows. Every
+section still has a run when each platform is three rows shorter at both ends.
+
+A medium level has five to seven sections. One of them has no jumps, a place
+to breathe, and one is a fork whose two ways both lead on. Its shortest
+landings are 6 to 8 rows, and every section still has a run with two or three
+rows cut from both ends of each platform.
+
+A long level builds one idea over six to nine sections, has one fork whose two
+ways both lead on, and has its shortest landings, four to six rows, in its
+last section. Cadence and Breaker's Yard are carried by their jumps: an
+obstacle comes only now and then, and nothing makes the player slow down for
+long. Those two and Overclock have places to breathe, short bends without a
+jump between some of their sections.
+
+After editing one, rerun the solver on it and the tape replay (step 8).
+
+For a level of more than 400 rows the tape replay says less. At 15 ticks per
+input its 50 compared entries span 12.5 s instead of 2.5 s, far enough for the
+open-loop drift step 8 describes. It passes on all six short levels, on
+`nebula_interlude`, `solar_transit`, `bloom_blossom`, `nebula_cadence`,
+`solar_perihelion` and `wreck_breakers_yard`, and fails on `dark_photon_ring`,
+`grid_bitstream`, `wreck_salvage`, `dark_event_horizon`, `grid_overclock` and
+`bloom_dandelion_clock`, where the solver's run leans on moves the game does
+not repeat without correction, such as riding the outermost centimetres of a
+plate's side or stopping to hop at the road's edge. Those six failures come
+from the solver's run, not from the level; `dark_photon_ring` and
+`wreck_salvage` pass with a tape found at `--k 3`. When the levels were added,
+and again when Cadence, Overclock and Breaker's Yard were changed, each was
+flown from the menu to the finish in the real game by a scripted pilot that
+corrects speed and line toward a planned run. That pilot is not part of this
+repository, so after editing a level, play it.
+
+### Adding a level
+
+1. Draw `Levels/<prefix>_<id>.txt`, the prefix being the world's: one line for
+   each row, first row first, ten columns of two characters each. The first
+   character is the height in tiles, `1` to `9`, or `.` for no tile; the
+   second is `T` for a tunnel over the tile, else `.`. The game puts a 24-row
+   runway before the first row and the finish gate after the last, centred on
+   the last row's tiles.
+2. Add `{"id": "<id>", "name": "<name on screen>"}` to the world's `tracks` in
+   `GROUPS` (`Scripts/main_menu.gd`), at its place in play order, easiest
+   first. The file and the saved record are both named `<prefix>_<id>`. Pick
+   an id no level of that world has had, and never change it afterwards or
+   give it to another level: players' records are kept under it. The name on
+   screen and the order can change freely.
+3. Run the solver on the file. It must say `COMPLETABLE`. Then run the tape
+   replay (step 8).
+4. Run the catalog test (step 4a). It holds every world to three levels, so a
+   fourth level in a world also changes `LEVELS_PER_WORLD` in that test.
+5. Play it from the menu to the finish gate, in its own world, and see its
+   time on its row afterwards. The solver's landings come a tick or two later
+   than the game's, so a jump that clears an edge by a hair in the solver can
+   hit it in the game.
+6. Add its row to the table above, and correct the counts and row ranges here
+   and in `README.md`.
+
+To remove a level, delete its file and its entry, and point the tests that
+load it by name at a level that exists (`grep -rn "<prefix>_<id>" tests`);
+`smoke_effects.gd` also holds the finish gate of two levels to their last
+rows. Its record stays in players' save files, unread.
+
+### Adding a world
+
+A world is a theme number, a file prefix and a look. Share codes carry theme
+numbers, so a new world takes the next free number and no number moves.
+
+1. Physics: its gravity and jump strength at its theme number in
+   `GROUP_GRAVITY` and `GROUP_JUMP_VELOCITY` (`Scripts/level_generator.gd`),
+   the same two values in `GROUP_GRAVITY` and `GROUP_JUMP` of
+   `solve_level.py`, and its prefix in `THEMES` of `solve_level.py` and
+   `tests/test_tape_replay.gd`.
+2. Look: its sky, scenery, lights and tile colour where `Scripts/game.gd`
+   reads `GameState.selected_group`, and its sky and glow in `WORLDS` of
+   `Scripts/fx/level_fx.gd`.
+3. Menu: its entry in `GROUPS` (`Scripts/main_menu.gd`) with name, subtitle,
+   colour, prefix, theme, kind `tracks` and its tracks. To offer it to custom
+   tracks as well, add it to the Theme row of `CUSTOM_OPTIONS` and
+   `CUSTOM_DISPLAY`.
+4. Levels: three, each by the checklist above.
+5. Tests: its name in `WORLDS` of `tests/test_jump_window.gd`, and a case of
+   its own in `tests/smoke_warmup.gd`, which loads one level of each theme.
+   `tests/gen_constraints.gd` and the catalog test pick it up from the tables.
+6. Run everything under "When game mechanics change" below, then look at the
+   menu and one level of the world in a window, and in a browser with an
+   empty cache for the shader warmup.
 
 ## When game mechanics change
 

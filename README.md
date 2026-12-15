@@ -13,10 +13,10 @@ https://tolvanen.dev/gaasroads/
 
 ## Features
 
-- 26 authored tracks across 6 themed groups (Nebula Run, Solar Burn, Dark
-  Matter, The Grid, The Graveyard, The Bloom). The last track of each group
-  is a long, hard one of 850 to 975 rows, at least twice as long as any other
-  track of its group
+- 18 authored tracks, three in each of 6 themed groups (Nebula Run, Solar
+  Burn, Dark Matter, The Grid, The Graveyard, The Bloom), easiest first: a
+  short, easy one of 225 to 262 rows, a medium one of 435 to 500 rows and a
+  long, hard one of 858 to 975 rows
 - Procedural presets, custom track settings and endless mode
 - Track sharing: compact paste codes for generated tracks, raw text for the rest
 - ASCII text file-based level design
