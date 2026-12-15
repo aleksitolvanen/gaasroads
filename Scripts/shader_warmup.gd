@@ -15,16 +15,20 @@ extends Node
 const LAYER_PLAIN := 1 << 18
 const LAYER_OMNI := 1 << 19
 
-# theme -> materials. BaseMaterial3D frees a shader with the last material that
-# uses it, so holding one set per theme keeps its programs across scene changes.
+# [theme, glow] -> materials. BaseMaterial3D frees a shader with the last
+# material that uses it, so holding one set per theme keeps its programs across
+# scene changes. Full-screen glow moves tonemapping out of every scene shader,
+# which makes glow on and glow off two sets of programs to warm.
 var _kept := {}
 
 # extra: [material, instanced] pairs for what the level draws later and is not
 # in the tree yet. skip: a subtree whose materials are all listed in extra.
-func create_rig(theme: int, level: Node3D, skip: Node, extra: Array) -> Rig:
+# glow: whether the level's environment has glow on while the rig draws.
+func create_rig(theme: int, level: Node3D, skip: Node, extra: Array, glow := false) -> Rig:
 	var rig := Rig.new()
 	rig.theme = theme
-	rig.first_visit = not _kept.has(theme)
+	rig.glow = glow
+	rig.first_visit = not is_warm(theme, glow)
 
 	var seen := {}
 	var uses: Array = []
@@ -46,8 +50,11 @@ func create_rig(theme: int, level: Node3D, skip: Node, extra: Array) -> Rig:
 			rig.queue.append([use[0], use[1], LAYER_OMNI])
 	return rig
 
-func keep(theme: int, materials: Array):
-	_kept[theme] = materials
+func is_warm(theme: int, glow: bool) -> bool:
+	return _kept.has([theme, glow])
+
+func keep(theme: int, glow: bool, materials: Array):
+	_kept[[theme, glow]] = materials
 
 func _drawn_materials(level: Node3D, skip: Node) -> Array:
 	var found: Array = []
@@ -80,6 +87,7 @@ func _drawn_materials(level: Node3D, skip: Node) -> Array:
 # for one frame.
 class Rig extends Node3D:
 	var theme := 0
+	var glow := false
 	var first_visit := true
 	var queue: Array = []  # [material, instanced, render layer]
 	var _next := 0

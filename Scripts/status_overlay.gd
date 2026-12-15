@@ -1,6 +1,6 @@
 extends Node
 
-# Debug status line (bottom right) plus the global gameplay toggles (N/B/P).
+# Debug status line (bottom right) plus the global toggles (N/B/P/E/G).
 # Lives outside GameState so the save/session module stays UI-free.
 
 # The line was rewritten, so its width may have changed
@@ -13,6 +13,7 @@ var _s_sfx := true
 var _s_mode := false
 var _s_ap := false
 var _s_ship := -1
+var _s_glow := true
 
 func _ready():
 	var layer := CanvasLayer.new()
@@ -31,7 +32,7 @@ func _process(_delta):
 	# Rebuild the status line only when a flag actually changed
 	if _init and Music.enabled == _s_music and GameState.sfx_enabled == _s_sfx \
 			and GameState.classical_mode == _s_mode and GameState.autopilot == _s_ap \
-			and GameState.ship_style == _s_ship:
+			and GameState.ship_style == _s_ship and GameState.glow_enabled == _s_glow:
 		return
 	_init = true
 	_s_music = Music.enabled
@@ -39,12 +40,14 @@ func _process(_delta):
 	_s_mode = GameState.classical_mode
 	_s_ap = GameState.autopilot
 	_s_ship = GameState.ship_style
+	_s_glow = GameState.glow_enabled
 	var music_str := "ON" if _s_music else "OFF"
 	var sfx_str := "ON" if _s_sfx else "OFF"
 	var mode_str := "Classical" if _s_mode else "Normal"
 	var ap_str := " | AUTOPILOT" if _s_ap else ""
 	var ship_str := "" if _s_ship == 0 else " | Ship: %s" % ShipDesigns.STYLE_NAMES[_s_ship]
-	_label.text = "Music: %s | Sounds: %s | Mode: %s%s%s" % [music_str, sfx_str, mode_str, ap_str, ship_str]
+	var glow_str := "ON" if _s_glow else "OFF"
+	_label.text = "Music: %s | Sounds: %s | Glow: %s | Mode: %s%s%s" % [music_str, sfx_str, glow_str, mode_str, ap_str, ship_str]
 	text_changed.emit()
 
 # The line lists keyboard toggles, so a touch game in play hides it
@@ -69,7 +72,7 @@ func reset_size():
 	_label.add_theme_font_size_override("font_size", 11)
 	_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55, 0.7))
 	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_label.offset_left = -420
+	_label.offset_left = -520
 	_label.offset_right = 0
 	_label.offset_top = -24
 	_label.offset_bottom = 0
@@ -84,3 +87,5 @@ func _input(event):
 			GameState.autopilot = not GameState.autopilot
 		elif event.keycode == KEY_E:
 			GameState.ship_style = (GameState.ship_style + 1) % ShipDesigns.STYLE_COUNT
+		elif event.keycode == KEY_G:
+			GameState.glow_enabled = not GameState.glow_enabled

@@ -23,8 +23,11 @@ https://tolvanen.dev/gaasroads/
 - Speed control, jumping, lane-based elevation
 - Per-group gravity tuning and visual themes
 - Track completion tracking
-- Warp takeoff animation on level completion
-- Procedural ship and environment meshes
+- A finish gate at the end of every track, then a warp takeoff
+- Shader-drawn worlds: cloudy star skies, depth haze, a banded nebula ring, a
+  sun with a moving surface and corona, embers, fireflies, a fireball crash
+- Optional full-screen glow
+- Procedural ship and environment meshes; every effect is built in code
 
 ## Controls
 
@@ -33,6 +36,9 @@ https://tolvanen.dev/gaasroads/
   landing bounce jumps; holding Space jumps again on every landing
 - C: share track — V (in menu): paste a shared track, L: load a track file
 - M: mute or unmute the music
+- G: glow on/off. It is on when the game starts; the status line at the bottom
+  right shows it. Switching it for the first time in a world can pause the
+  game for a moment while the browser builds the other set of shaders
 - Escape or Q: back to menu
 - Touch, phone held sideways: a stick under the left thumb steers (sideways)
   and gives gas or brake (up or down); the whole right half of the screen

@@ -45,9 +45,9 @@ var _laser_timer := 0.0
 var _laser_rng := RandomNumberGenerator.new()
 var _mothership_active := false
 var _fighters: Array[Node3D] = []
-var _green_laser_mat: StandardMaterial3D
-var _red_laser_mat: StandardMaterial3D
-var _laser_mesh: BoxMesh
+var _green_laser_mat: ShaderMaterial
+var _red_laser_mat: ShaderMaterial
+var _laser_mesh: PlaneMesh
 var _timer_label: Label
 var _share_panel: Control
 var _share_text: LineEdit
@@ -74,7 +74,9 @@ var _warmup: Node3D
 var _warm_bar: ProgressBar
 var _warm_start_msec := 0
 var _settle_start_msec := 0
-var _streak_mesh: BoxMesh
+var _streak_mesh: PlaneMesh
+var _fx: LevelFx
+var _env: Environment
 var _portal_ring_mesh: TorusMesh
 var _smooth_frames := 0
 
@@ -89,6 +91,7 @@ func _ready():
 	_ship.current_speed = 12.0
 	_ship.warped.connect(_on_ship_warped)
 	_ship.exploded.connect(_on_ship_exploded)
+	_ship.crashed.connect(_on_ship_crashed)
 
 	var grp := clampi(GameState.selected_group, 0, LevelGenerator.GROUP_GRAVITY.size() - 1)
 	_ship.gravity = LevelGenerator.GROUP_GRAVITY[grp]
@@ -103,7 +106,11 @@ func _ready():
 	_init_effect_meshes()
 	# Load first: the backgrounds size themselves from _level_end_z
 	_load_level()
+	_fx = LevelFx.new()
+	add_child(_fx)
 	_create_space_environment()
+	if not GameState.is_endless:
+		_fx.build_gate(_finish_gate_base(), _hud_canvas)
 	# Last: the rig draws the materials and lights the environment created
 	_create_shader_warmup()
 
@@ -117,6 +124,8 @@ func _process(delta):
 		_smooth_frames += 1
 	else:
 		_smooth_frames = 0
+	if _env.glow_enabled != _wants_glow():
+		_switch_glow()
 	_process_shader_warmup()
 	_process_build_queue()
 	if Input.is_action_just_pressed("ui_cancel") or Input.is_physical_key_pressed(KEY_Q):
@@ -132,9 +141,7 @@ func _process(delta):
 			_spawn_laser(ship_pos)
 
 	if not GameState.is_endless and not _finishing and ship_pos.z < _level_end_z - 5.0:
-		_finishing = true
-		_ship.start_warp()
-		_create_warp_streaks()
+		_start_finish()
 
 	_speed_gauge.value = _ship.current_speed
 	_speed_label.text = "%d" % _ship.current_speed
@@ -196,6 +203,7 @@ func _physics_process(_delta):
 	if not _finishing:
 		_camera.global_position = Vector3(ship_pos.x, ship_pos.y + 2.5, ship_pos.z + 4.2)
 		_camera.look_at(ship_pos + Vector3(0, -1.5, -6), Vector3.UP)
+		_camera.global_position += _fx.shake_offset()
 	else:
 		# Camera stays put, looks at the ship as it flies up and away
 		_camera.look_at(ship_pos, Vector3.UP)
@@ -394,6 +402,7 @@ func _create_space_environment():
 	# Endless tracks keep extending, so give them a deep decoration horizon
 	_env_end_z = minf(_level_end_z, -2500.0) if GameState.is_endless else _level_end_z
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.0, 0.0, 0.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -521,6 +530,24 @@ func _create_space_environment():
 			_create_wormhole_background()
 		_:
 			_create_image_background()
+	LevelFx.dress_environment(env, GameState.selected_group)
+
+# Where the finish gate stands: 4 m past the last row, centred on that row's
+# tiles, on its top
+func _finish_gate_base() -> Vector3:
+	var last: Array = _grid[_grid.size() - 1]
+	var lo := _cols
+	var hi := -1
+	var top := 1
+	for c in last.size():
+		if last[c] > 0:
+			lo = mini(lo, c)
+			hi = maxi(hi, c)
+			top = maxi(top, last[c])
+	if hi < 0:
+		lo = 0
+		hi = _cols - 1
+	return Vector3((lo + hi) * 0.5 * TILE_SIZE, top * TILE_HEIGHT, _level_end_z - 4.0)
 
 func _create_image_background():
 	if GameState.background_texture:
@@ -537,13 +564,7 @@ func _create_image_background():
 
 func _create_nebula_background():
 	# Stars via MultiMesh
-	var star_mesh := QuadMesh.new()
-	star_mesh.size = Vector2(0.3, 0.3)
-	var star_mat := StandardMaterial3D.new()
-	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	star_mat.albedo_color = Color.WHITE
-	star_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	star_mesh.material = star_mat
+	var star_mesh := LevelFx.star_mesh(0.3)
 
 	var star_z_min := minf(-400, _env_end_z - 100)
 	var star_count := maxi(1200, int(absf(star_z_min) * 2))
@@ -571,20 +592,8 @@ func _create_nebula_background():
 	add_child(star_instance)
 
 	# Main accretion ring - see-through center
-	var disk_mesh := TorusMesh.new()
-	disk_mesh.inner_radius = 25.0
-	disk_mesh.outer_radius = 45.0
-	var disk_mat := StandardMaterial3D.new()
-	disk_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	disk_mat.albedo_color = Color(1.0, 0.5, 0.1)
-	disk_mat.emission_enabled = true
-	disk_mat.emission = Color(1.0, 0.4, 0.05)
-	disk_mat.emission_energy_multiplier = 2.0
-	disk_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	disk_mesh.material = disk_mat
-
 	var disk_instance := MeshInstance3D.new()
-	disk_instance.mesh = disk_mesh
+	disk_instance.mesh = LevelFx.nebula_ring_mesh()
 	disk_instance.position = Vector3(4, 15, -350)
 	disk_instance.rotation_degrees = Vector3(75, 0, 15)
 	add_child(disk_instance)
@@ -594,18 +603,8 @@ func _create_nebula_background():
 	var ring_spacing := 250.0
 	var ring_count := int(track_length / ring_spacing)
 
-	# Particle mesh for dust around rings
-	var dust_mesh := QuadMesh.new()
-	dust_mesh.size = Vector2(0.4, 0.4)
-	var dust_mat := StandardMaterial3D.new()
-	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dust_mat.albedo_color = Color(1.0, 0.7, 0.3, 0.6)
-	dust_mat.emission_enabled = true
-	dust_mat.emission = Color(1.0, 0.6, 0.2)
-	dust_mat.emission_energy_multiplier = 2.0
-	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	dust_mesh.material = dust_mat
+	# Sprite mesh for dust around rings
+	var dust_mesh := LevelFx.star_mesh(1.0, Color(1.0, 0.7, 0.3))
 
 	for i in ring_count:
 		# Vary color per ring: orange / gold / pink / cyan
@@ -695,12 +694,9 @@ func _create_nebula_background():
 		# Dust particles scattered around the ring - one MultiMesh per ring,
 		# same pattern as the star field (per-node quads cost a draw each)
 		var dust_count := rng.randi_range(12, 25)
-		var dm := QuadMesh.new()
-		dm.size = Vector2(1, 1)
-		dm.material = dust_mat
 		var dust_mm := MultiMesh.new()
 		dust_mm.transform_format = MultiMesh.TRANSFORM_3D
-		dust_mm.mesh = dm
+		dust_mm.mesh = dust_mesh
 		dust_mm.instance_count = dust_count
 		for j in dust_count:
 			var angle := rng.randf() * TAU
@@ -715,13 +711,7 @@ func _create_nebula_background():
 
 func _create_solar_background():
 	# Scattered dim stars
-	var star_mesh := QuadMesh.new()
-	star_mesh.size = Vector2(0.2, 0.2)
-	var star_mat := StandardMaterial3D.new()
-	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	star_mat.albedo_color = Color(0.6, 0.5, 0.3)
-	star_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	star_mesh.material = star_mat
+	var star_mesh := LevelFx.star_mesh(0.2, Color(0.6, 0.5, 0.3))
 
 	var solar_z_min := minf(-400, _env_end_z - 100)
 	var solar_star_count := maxi(400, int(absf(solar_z_min) * 0.8))
@@ -752,13 +742,7 @@ func _create_solar_background():
 	var sun_mesh := SphereMesh.new()
 	sun_mesh.radius = 90.0
 	sun_mesh.height = 180.0
-	var sun_mat := StandardMaterial3D.new()
-	sun_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sun_mat.albedo_color = Color(1.0, 0.85, 0.4)
-	sun_mat.emission_enabled = true
-	sun_mat.emission = Color(1.0, 0.7, 0.2)
-	sun_mat.emission_energy_multiplier = 3.0
-	sun_mesh.material = sun_mat
+	sun_mesh.material = LevelFx.star_surface()
 
 	var sun_obj := MeshInstance3D.new()
 	sun_obj.mesh = sun_mesh
@@ -774,78 +758,28 @@ func _create_solar_background():
 	sun_light.shadow_enabled = false
 	add_child(sun_light)
 
-	# Inner corona ring - tight glow
-	var corona_mesh := TorusMesh.new()
-	corona_mesh.inner_radius = 88.0
-	corona_mesh.outer_radius = 120.0
-	var corona_mat := StandardMaterial3D.new()
-	corona_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	corona_mat.albedo_color = Color(1.0, 0.6, 0.1, 0.6)
-	corona_mat.emission_enabled = true
-	corona_mat.emission = Color(1.0, 0.5, 0.05)
-	corona_mat.emission_energy_multiplier = 2.5
-	corona_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	corona_mesh.material = corona_mat
-
-	var corona := MeshInstance3D.new()
-	corona.mesh = corona_mesh
+	# Corona of streamers around it
+	var corona := LevelFx.corona(560.0, {"inner": 0.3})
 	corona.position = Vector3(-120, 80, -600)
-	corona.rotation_degrees = Vector3(rng.randf_range(-20, 20), rng.randf_range(-10, 10), 0)
 	add_child(corona)
-
-	# Outer haze - big soft glow
-	var haze_mesh := SphereMesh.new()
-	haze_mesh.radius = 140.0
-	haze_mesh.height = 280.0
-	var haze_mat := StandardMaterial3D.new()
-	haze_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	haze_mat.albedo_color = Color(1.0, 0.5, 0.1, 0.12)
-	haze_mat.emission_enabled = true
-	haze_mat.emission = Color(1.0, 0.4, 0.05)
-	haze_mat.emission_energy_multiplier = 1.5
-	haze_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	haze_mat.cull_mode = BaseMaterial3D.CULL_FRONT
-	haze_mesh.material = haze_mat
-
-	var haze := MeshInstance3D.new()
-	haze.mesh = haze_mesh
-	haze.position = Vector3(-120, 80, -600)
-	add_child(haze)
 
 func _create_dark_matter_background():
 	_mothership_active = true
 	_laser_rng.seed = 88
 	_laser_timer = 1.0
 
-	# Pre-create laser materials
-	_green_laser_mat = StandardMaterial3D.new()
-	_green_laser_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_green_laser_mat.albedo_color = Color(0.2, 1.0, 0.4)
-	_green_laser_mat.emission_enabled = true
-	_green_laser_mat.emission = Color(0.1, 0.9, 0.3)
-	_green_laser_mat.emission_energy_multiplier = 4.0
-
-	_red_laser_mat = StandardMaterial3D.new()
-	_red_laser_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_red_laser_mat.albedo_color = Color(1.0, 0.2, 0.1)
-	_red_laser_mat.emission_enabled = true
-	_red_laser_mat.emission = Color(0.9, 0.1, 0.05)
-	_red_laser_mat.emission_energy_multiplier = 4.0
-
-	_laser_mesh = BoxMesh.new()
-	_laser_mesh.size = Vector3(0.15, 0.15, 15.0)
+	# Laser bolts: one strip mesh, a streak material per colour, made at load
+	# so the warmup can draw them
+	_green_laser_mat = LevelFx.bolt_material(Color(0.2, 1.0, 0.4), 3.0, 0.7)
+	_red_laser_mat = LevelFx.bolt_material(Color(1.0, 0.25, 0.1), 3.0, 0.7)
+	_laser_mesh = PlaneMesh.new()
+	_laser_mesh.size = Vector2(1.0, 18.0)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 66
 
 	# Sparse tinted stars - faint purple/green hues
-	var star_mesh := QuadMesh.new()
-	star_mesh.size = Vector2(0.2, 0.2)
-	var star_mat := StandardMaterial3D.new()
-	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	star_mat.albedo_color = Color(0.5, 0.4, 0.6)
-	star_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	star_mesh.material = star_mat
+	var star_mesh := LevelFx.star_mesh(0.2, Color(0.5, 0.4, 0.6))
 
 	var dark_z_min := minf(-500, _env_end_z - 100)
 	var dark_star_count := maxi(500, int(absf(dark_z_min)))
@@ -1755,15 +1689,10 @@ func _free_passed_track(ship_z: float):
 # Meshes for effects that appear during play, made at load so the warmup can
 # draw their materials
 func _init_effect_meshes():
-	var streak_mat := StandardMaterial3D.new()
-	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	streak_mat.albedo_color = Color(0.8, 0.9, 1.0)
-	streak_mat.emission_enabled = true
-	streak_mat.emission = Color(0.6, 0.8, 1.0)
-	streak_mat.emission_energy_multiplier = 3.0
-	_streak_mesh = BoxMesh.new()
-	_streak_mesh.size = Vector3(0.05, 0.05, 1.0)
-	_streak_mesh.material = streak_mat
+	# Warp-out streak, 1 m long: the stretch tween sets its length
+	_streak_mesh = PlaneMesh.new()
+	_streak_mesh.size = Vector2(1.0, 1.0)
+	_streak_mesh.material = LevelFx.bolt_material(Color(0.45, 0.7, 1.0), 1.6, 0.14)
 
 	if GameState.selected_group != 7:
 		return
@@ -1793,23 +1722,43 @@ func _create_shader_warmup():
 	if _mothership_active:
 		later.append([_green_laser_mat, false])
 		later.append([_red_laser_mat, false])
-	_warmup = ShaderWarmup.create_rig(GameState.selected_group, self, $Level, later)
+	later.append_array(_fx.late_uses())
+	_warmup = ShaderWarmup.create_rig(GameState.selected_group, self, $Level, later, _env.glow_enabled)
 	_camera.add_child(_warmup)
 	_warm_start_msec = Time.get_ticks_msec()
 	# A theme's first visit compiles most of its programs. Hiding the world
 	# spreads that over several frames; the first frame would otherwise build
-	# everything in view at once.
-	if _warmup.first_visit:
+	# everything in view at once. A rig the glow key starts during play works
+	# with the world in view.
+	if _warmup.first_visit and not _level_ready:
 		_camera.cull_mask = ShaderWarmup.LAYER_PLAIN | ShaderWarmup.LAYER_OMNI
+
+# Glow covers the six worlds; G switches it (see status_overlay.gd)
+func _wants_glow() -> bool:
+	return GameState.glow_enabled and LevelFx.has_glow(GameState.selected_group)
+
+# Glow on and glow off draw with different shader programs. The first switch
+# to a state this theme has not drawn builds what is in view in that frame; a
+# new rig then draws everything else, one entry a frame, so no later frame
+# waits on a compile.
+func _switch_glow():
+	_env.glow_enabled = _wants_glow()
+	var was_warming := _warmup != null
+	if _warmup:
+		# Its entries so far were drawn in the other state
+		_warmup.queue_free()
+		_warmup = null
+	if was_warming or not ShaderWarmup.is_warm(GameState.selected_group, _env.glow_enabled):
+		_create_shader_warmup()
 
 func _process_shader_warmup():
 	if not _warmup:
 		return
 	if not _warmup.step():
 		_warm_bar.value = _warmup.progress()
-		_warm_bar.visible = _warmup.first_visit and Time.get_ticks_msec() - _warm_start_msec >= WARM_BAR_DELAY_MSEC
+		_warm_bar.visible = _warmup.first_visit and not _level_ready and Time.get_ticks_msec() - _warm_start_msec >= WARM_BAR_DELAY_MSEC
 		return
-	ShaderWarmup.keep(_warmup.theme, _warmup.materials())
+	ShaderWarmup.keep(_warmup.theme, _warmup.glow, _warmup.materials())
 	_warmup.queue_free()
 	_warmup = null
 	_warm_bar.visible = false
@@ -1931,6 +1880,12 @@ func _close_share_dialog():
 		_share_text = null
 
 
+func _start_finish():
+	_finishing = true
+	_ship.start_warp()
+	_create_warp_streaks()
+	_fx.gate_hit()
+
 func _create_warp_streaks():
 	PerfMonitor.mark("warp_streaks")
 	var cam_pos := _camera.global_position
@@ -1951,7 +1906,8 @@ func _create_warp_streaks():
 		streak.mesh = _streak_mesh
 		add_child(streak)
 		streak.global_position = pos
-		streak.look_at(cam_pos)
+		# Along the view, so each streak's length shows instead of its end
+		streak.look_at(pos + cam_fwd, cam_up)
 		streak.reset_physics_interpolation()
 
 		var duration := rng.randf_range(0.6, 1.6)
@@ -1963,6 +1919,9 @@ func _on_ship_warped():
 	if not GameState.is_endless and not GameState.autopilot and GameState.run_records:
 		GameState.mark_completed(GameState.menu_group, GameState.menu_track)
 	get_tree().change_scene_to_file("res://Scenes/MainMenu.tscn")
+
+func _on_ship_crashed():
+	_fx.crash(_ship.global_position)
 
 func _on_ship_exploded():
 	if GameState.is_endless and not GameState.autopilot:
@@ -2076,28 +2035,9 @@ func _create_grid_background():
 	var z_span := absf(z_min)
 
 	# Wireframe floor plane far below
-	var grid_img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	grid_img.fill(Color(0.008, 0.012, 0.025))
-	var line_col := Color(0.05, 0.7, 0.85)
-	var line_dim := Color(0.02, 0.28, 0.36)
-	for i in 64:
-		grid_img.set_pixel(i, 0, line_col)
-		grid_img.set_pixel(0, i, line_col)
-		grid_img.set_pixel(i, 1, line_dim)
-		grid_img.set_pixel(1, i, line_dim)
-	grid_img.generate_mipmaps()
-	var grid_tex := ImageTexture.create_from_image(grid_img)
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	floor_mat.albedo_texture = grid_tex
-	floor_mat.uv1_scale = Vector3(64.0, 64.0, 1.0)
-	floor_mat.emission_enabled = true
-	floor_mat.emission = Color(0.15, 0.75, 0.95)
-	floor_mat.emission_energy_multiplier = 0.8
-	floor_mat.emission_texture = grid_tex
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(1400.0, z_span + 600.0)
-	floor_mesh.material = floor_mat
+	floor_mesh.material = LevelFx.grid_floor_material()
 	var floor_inst := MeshInstance3D.new()
 	floor_inst.mesh = floor_mesh
 	floor_inst.transform = _at(Vector3(9.0, -25.0, z_min * 0.5))
@@ -2353,26 +2293,11 @@ func _create_wreck_background():
 	core_mesh.radial_segments = 24
 	core_mesh.rings = 12
 	core.mesh = core_mesh
-	var core_mat := StandardMaterial3D.new()
-	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core_mat.albedo_color = Color(0.82, 0.75, 0.65)
-	core.material_override = core_mat
+	core.material_override = LevelFx.star_surface({"core_col": Color(0.95, 0.88, 0.76), "limb_col": Color(0.7, 0.36, 0.2), "energy": 1.0})
 	core.transform = _at(star_pos)
 	add_child(core)
-	var halo := MeshInstance3D.new()
-	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = 85.0
-	halo_mesh.height = 170.0
-	halo_mesh.radial_segments = 24
-	halo_mesh.rings = 12
-	halo.mesh = halo_mesh
-	var halo_mat := StandardMaterial3D.new()
-	halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	halo_mat.cull_mode = BaseMaterial3D.CULL_FRONT
-	halo_mat.albedo_color = Color(0.8, 0.5, 0.3, 0.1)
-	halo.material_override = halo_mat
-	halo.transform = _at(star_pos)
+	var halo := LevelFx.corona(330.0, {"inner": 0.33, "col": Color(0.85, 0.6, 0.4), "energy": 0.55})
+	halo.position = star_pos
 	add_child(halo)
 	var ring := MeshInstance3D.new()
 	var ring_mesh := TorusMesh.new()
@@ -2387,20 +2312,13 @@ func _create_wreck_background():
 	ring.material_override = ring_mat
 	ring.transform = _at(star_pos, Vector3(78, 0, 12)).scaled_local(Vector3(1, 0.12, 1))
 	add_child(ring)
+	add_child(LevelFx.embers(z_min))
 
 	# dim ash starfield, occasional ember star
 	var star_mm := MultiMesh.new()
 	star_mm.transform_format = MultiMesh.TRANSFORM_3D
 	star_mm.use_colors = true
-	var star_quad := QuadMesh.new()
-	star_quad.size = Vector2(1.4, 1.4)
-	var star_mat := StandardMaterial3D.new()
-	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	star_mat.vertex_color_use_as_albedo = true
-	star_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	star_mat.billboard_keep_scale = true
-	star_quad.material = star_mat
-	star_mm.mesh = star_quad
+	star_mm.mesh = LevelFx.star_mesh(1.4)
 	star_mm.instance_count = 220
 	var star_center := Vector3(9.0, 0.0, z_min * 0.5)
 	for i in 220:
@@ -2802,32 +2720,10 @@ func _create_bloom_background():
 		smi.transform = _at(bloom_pos)
 		add_child(smi)
 
-	# Soft radial dot texture shared by motes and fireflies
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	var dot_tex := GradientTexture2D.new()
-	dot_tex.gradient = grad
-	dot_tex.fill = GradientTexture2D.FILL_RADIAL
-	dot_tex.fill_from = Vector2(0.5, 0.5)
-	dot_tex.fill_to = Vector2(0.5, 0.0)
-	dot_tex.width = 32
-	dot_tex.height = 32
-
-	# Drifting spore motes: one MultiMesh
-	var mote_mat := StandardMaterial3D.new()
-	mote_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mote_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mote_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mote_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mote_mat.albedo_texture = dot_tex
-	mote_mat.albedo_color = Color(1.0, 0.75, 0.85, 0.5)
-	var mote_quad := QuadMesh.new()
-	mote_quad.size = Vector2(0.9, 0.9)
-	mote_quad.material = mote_mat
+	# Drifting spore motes: one MultiMesh, swayed by its shader
 	var motes := MultiMesh.new()
 	motes.transform_format = MultiMesh.TRANSFORM_3D
-	motes.mesh = mote_quad
+	motes.mesh = LevelFx.drift_mesh(1.1, {"col": Color(1.0, 0.7, 0.85), "energy": 0.9, "sway": 2.5})
 	motes.instance_count = 260
 	for i in 260:
 		var mx := rng.randf_range(-70.0, 90.0)
@@ -2840,20 +2736,10 @@ func _create_bloom_background():
 	motes_mi.multimesh = motes
 	add_child(motes_mi)
 
-	# Fireflies: one MultiMesh, material pulsed by tween
-	var fly_mat := StandardMaterial3D.new()
-	fly_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fly_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fly_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fly_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	fly_mat.albedo_texture = dot_tex
-	fly_mat.albedo_color = Color(1.0, 0.82, 0.40, 0.8)
-	var fly_quad := QuadMesh.new()
-	fly_quad.size = Vector2(1.4, 1.4)
-	fly_quad.material = fly_mat
+	# Fireflies: one MultiMesh; the shader blinks each on its own rhythm
 	var flies := MultiMesh.new()
 	flies.transform_format = MultiMesh.TRANSFORM_3D
-	flies.mesh = fly_quad
+	flies.mesh = LevelFx.drift_mesh(1.6, {"col": Color(1.0, 0.8, 0.35), "energy": 2.4, "sway": 1.5, "blink": 1.0})
 	flies.instance_count = 70
 	for i in 70:
 		var fside := -1.0 if rng.randf() < 0.5 else 1.0
@@ -2879,13 +2765,10 @@ func _create_bloom_background():
 	l2.position = Vector3(45.0, 20.0, z_min * 0.4)
 	add_child(l2)
 
-	# Ambient motion: the bloom breathes, the fireflies pulse
+	# Ambient motion: the bloom breathes
 	var pulse := create_tween().set_loops()
 	pulse.tween_property(bloom_core, "scale", Vector3.ONE * 1.03, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	pulse.tween_property(bloom_core, "scale", Vector3.ONE, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var flicker2 := create_tween().set_loops()
-	flicker2.tween_property(fly_mat, "albedo_color", Color(1.0, 0.86, 0.48, 0.9), 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	flicker2.tween_property(fly_mat, "albedo_color", Color(1.0, 0.72, 0.32, 0.35), 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 # ---------------- Wormhole (theme 7) ----------------
 
