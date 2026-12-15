@@ -18,10 +18,11 @@
 # window at 844 x 390 and 390 x 844 points with three pixels per point, and at
 # two more phone sizes. A computer's menu has no touch buttons and keeps its hint.
 #
-# Subtitle, from a bug: after a run on The Grid the menu opened with that world's
-# subtitle on one line, past its column and off the side of an upright phone,
-# though it wrapped when the world was chosen with the keys. A resize that took
-# the room for one line away did the same.
+# Subtitle, from the owner's ask to make the worlds' descriptions shorter: each one,
+# with its count of finished tracks, takes one line at every size checked here.
+# From a bug: a text too long for one line wraps as soon as the menu opens on its
+# world and when a resize takes the room away. It once ran past its column and off
+# the side of an upright phone until another world was chosen.
 #
 # Run:  godot --headless --path . -s tests/smoke_menu.gd
 # Pass: "MENU SMOKE OK". Uses a throwaway save file, never completed.cfg.
@@ -33,6 +34,8 @@ const HEIGHTS := [300, 360, 420, 480, 540, 600, 648, 720, 800, 900, 1080, 1440, 
 # Smallest size of each kind of text, in screen points
 const FLOORS := {"title": 26, "chosen name": 20, "name": 15, "row": 14, "note": 12, "status": 11}
 const MAX_REPORTED := 12
+# With its count it needs two lines in most windows and one at 640 x 300
+const LONG_SUB := "riding the datastream - narrow lanes, pixel-perfect jumps"
 
 var _font: Font = ThemeDB.fallback_font
 var _failures: Array[String] = []
@@ -102,20 +105,25 @@ func _run():
 		await process_frame
 	_check(gs.selected_level == "res://Levels/grid_bitstream.txt", "a tap on a track starts it: %s" % gs.selected_level)
 
-	# The Grid, as a world the menu does not open on by itself and one whose
-	# subtitle takes two lines
+	# The Grid, as a world the menu does not open on by itself
+	change_scene_to_file("res://Scenes/MainMenu.tscn")
+	await process_frame
+	while not current_scene is Control:
+		await process_frame
+	_check(current_scene._sel == 3, "the menu comes back to the world a track was started from, chose %d" % current_scene._sel)
+
 	gs.set_touch_active(false)
-	await _check_return(Vector2i(1280, 720))
-	await _check_return(Vector2i(360, 640))
+	await _check_long_subtitle(Vector2i(1280, 720))
+	await _check_long_subtitle(Vector2i(360, 640))
 	menu = current_scene
 	root.size = Vector2i(640, 300)
 	await process_frame
 	await process_frame
-	_check(menu._sub.get_line_count() == 1, "at 640 x 300 The Grid's subtitle has room for one line")
+	_check(menu._sub.get_line_count() == 1, "at 640 x 300 the long subtitle has room for one line")
 	root.size = Vector2i(360, 640)
 	await process_frame
 	await process_frame
-	_check(menu._sub.get_line_count() == 2, "The Grid's subtitle wraps when the window gets too narrow for one line")
+	_check(menu._sub.get_line_count() == 2, "a long subtitle wraps when the window gets too narrow for one line")
 
 	DirAccess.remove_absolute(TEST_SAVE)
 	if _failures.is_empty():
@@ -127,20 +135,20 @@ func _run():
 	printerr("MENU SMOKE FAILED: %d failures, %d window states" % [_failures.size(), _failed_states])
 	quit(1)
 
-# The menu as it opens after a run on The Grid, before any key or touch
-func _check_return(size: Vector2i):
+# The menu as it opens after a run on The Grid, before any key or touch, with a
+# long text under that world
+func _check_long_subtitle(size: Vector2i):
 	root.size = size
-	change_scene_to_file("res://Scenes/MainMenu.tscn")
+	var menu = load("res://Scenes/MainMenu.tscn").instantiate()
+	menu.groups[3]["sub"] = LONG_SUB
+	current_scene.free()
+	root.add_child(menu)
+	current_scene = menu
 	await process_frame
-	while not current_scene is Control:
-		await process_frame
-	var menu = current_scene
 	await process_frame
-	await process_frame
-	_check(menu._sel == 3, "the menu comes back to the world a track was started from, chose %d" % menu._sel)
-	_check(menu._sub.get_line_count() == 2, "back from The Grid at %d x %d its subtitle takes two lines, not %d"
+	_check(menu._sub.get_line_count() == 2, "a long subtitle takes two lines when the menu opens on it at %d x %d, not %d"
 			% [size.x, size.y, menu._sub.get_line_count()])
-	_check_state(menu, size, 1, "back from The Grid", "")
+	_check_state(menu, size, 1, "opened on a long subtitle", "")
 
 func _check(ok: bool, what: String):
 	if not ok:
@@ -387,6 +395,8 @@ func _check_size(menu, size: Vector2i, ratio: int):
 			shown += int(name_node.is_visible_in_tree())
 		_check_state(menu, size, ratio, "%d chosen" % g,
 				"" if shown == worlds or _scrolls(menu, shown) else "only %d of %d names show" % [shown, worlds])
+		_check(menu._sub.get_line_count() == 1, "%dx%d @%d: '%s' takes %d lines"
+				% [size.x, size.y, ratio, menu._sub.text, menu._sub.get_line_count()])
 	for g in worlds:
 		menu._open_group(g)
 		# The last row, so that a long list has to scroll to it

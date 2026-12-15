@@ -7,7 +7,7 @@ extends Control
 const GROUPS := [
 	{
 		"name": "NEBULA RUN",
-		"sub": "ethereal skies through the accretion rings",
+		"sub": "ethereal skies",
 		"color": Color(0.7, 0.4, 0.9),
 		"prefix": "nebula", "theme": 1, "kind": "tracks",
 		"tracks": [
@@ -18,7 +18,7 @@ const GROUPS := [
 	},
 	{
 		"name": "SOLAR BURN",
-		"sub": "grazing the corona - low gravity, high jumps",
+		"sub": "low gravity, high jumps",
 		"color": Color(1.0, 0.6, 0.25),
 		"prefix": "solar", "theme": 2, "kind": "tracks",
 		"tracks": [
@@ -29,7 +29,7 @@ const GROUPS := [
 	},
 	{
 		"name": "DARK MATTER",
-		"sub": "through the hostile fleet - floaty jumps",
+		"sub": "floaty jumps",
 		"color": Color(0.4, 0.9, 0.6),
 		"prefix": "dark", "theme": 3, "kind": "tracks",
 		"tracks": [
@@ -40,7 +40,7 @@ const GROUPS := [
 	},
 	{
 		"name": "THE GRID",
-		"sub": "riding the datastream - narrow lanes, pixel-perfect jumps",
+		"sub": "narrow lanes",
 		"color": Color(0.25, 0.95, 1.0),
 		"prefix": "grid", "theme": 4, "kind": "tracks",
 		"tracks": [
@@ -51,7 +51,7 @@ const GROUPS := [
 	},
 	{
 		"name": "THE GRAVEYARD",
-		"sub": "thread the bones of a broken fleet",
+		"sub": "bones of a broken fleet",
 		"color": Color(0.78, 0.42, 0.24),
 		"prefix": "wreck", "theme": 5, "kind": "tracks",
 		"tracks": [
@@ -62,7 +62,7 @@ const GROUPS := [
 	},
 	{
 		"name": "THE BLOOM",
-		"sub": "drift through the garden while it dreams",
+		"sub": "a garden that dreams",
 		"color": Color(0.98, 0.6, 0.72),
 		"prefix": "bloom", "theme": 6, "kind": "tracks",
 		"tracks": [
@@ -73,7 +73,7 @@ const GROUPS := [
 	},
 	{
 		"name": "PROCEDURAL",
-		"sub": "generated tracks and endless mode",
+		"sub": "generated tracks",
 		"color": Color(0.85, 0.75, 0.35),
 		"prefix": "gen", "theme": -1, "kind": "procedural", "endless_track": 5,
 		"tracks": [
