@@ -52,7 +52,7 @@ const GROUPS := [
 	{
 		"name": "THE GRAVEYARD",
 		"sub": "bones of a broken fleet",
-		"color": Color(0.78, 0.42, 0.24),
+		"color": Color(0.84, 0.47, 0.28),
 		"prefix": "wreck", "theme": 5, "kind": "tracks",
 		"tracks": [
 			{"id": "flotsam", "name": "Flotsam"},
@@ -154,8 +154,7 @@ var _sel := 0
 var _track := 0
 var _clock := 0.0
 var _fit: Fit
-var _bg: TextureRect
-var _scrim: TextureRect
+var _backdrop: MenuBackdrop
 var _title: Label
 var _tag: Label
 var _sub: Label
@@ -260,21 +259,25 @@ func _open_controls(first: bool):
 	add_child(_controls)
 	_show_controls_backdrop()
 
-# The picture and its shade once more, over the list
+# The controls screen shows the same background, darker. Only this copy draws
+# while the screen is up: the menu's own is hidden, so the sky is not drawn twice.
 func _show_controls_backdrop():
 	for c in _controls.get_children():
 		c.queue_free()
-	for src in [_bg, _scrim]:
-		if src:
-			var c: TextureRect = src.duplicate()
-			c.show_behind_parent = true
-			_controls.add_child(c)
+	var c := MenuBackdrop.new(GameState.backdrop_id)
+	c.still = reduce_motion
+	c.show_behind_parent = true
+	c.calm = true
+	_controls.add_child(c)
+	c.place(size, size.x > size.y * 1.2, 0.34, 0.60, _fit.touch)
+	_backdrop.visible = false
 
 func _close_controls():
 	_controls_finger = -1
 	GameState.save_controls_seen()
 	_controls.queue_free()
 	_controls = null
+	_backdrop.visible = true
 
 func _input_controls(event):
 	if event is InputEventKey:
@@ -301,27 +304,8 @@ func _on_touch_active_changed():
 	_layout()
 
 func _build():
-	if GameState.background_texture:
-		_bg = TextureRect.new()
-		_bg.texture = GameState.background_texture
-		_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_bg.stretch_mode = TextureRect.STRETCH_SCALE
-		# Mirrored, the black hole can stand right of the list
-		_bg.flip_h = true
-		_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_bg)
-	var gradient := Gradient.new()
-	gradient.add_point(0.5, Color.BLACK)
-	var shade := GradientTexture2D.new()
-	shade.gradient = gradient
-	shade.width = 256
-	shade.height = 4
-	_scrim = TextureRect.new()
-	_scrim.texture = shade
-	_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_scrim.stretch_mode = TextureRect.STRETCH_SCALE
-	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_scrim)
+	_backdrop = MenuBackdrop.new(GameState.backdrop_id)
+	add_child(_backdrop)
 
 	_title = _label("GaasRoads", Color(0.95, 0.82, 0.5))
 	_tag = _label("a skyway racer", Color(0.68, 0.68, 0.74))
@@ -362,6 +346,7 @@ func _label(text: String, color: Color) -> Label:
 
 func _process(delta: float):
 	_clock += delta
+	_backdrop.still = reduce_motion
 	var moved := false
 	for i in _home_names.size():
 		var goal := 1.0 if i == _sel else 0.0
@@ -514,24 +499,12 @@ func _fit_height(f: Fit, h: float):
 	f.list_height = f.pitch * (f.shown - 1) + f.tall
 	f.y_hint = h - hint_height
 
-# Cover the window without squashing the picture, the black hole right of the list
+# Cover the window without squashing the picture; the dark behind the list ends
+# where the rows' column does
 func _place_backdrop():
 	var wide := size.x > size.y * 1.2
-	if _bg:
-		# The hole's middle, as a share of the mirrored picture
-		var hole := Vector2(0.57, 0.485)
-		var at_x := (0.72 if _fit.beside else 0.74) if wide else 0.5
-		var tex := _bg.texture.get_size()
-		var k := maxf(size.y / tex.y, maxf(size.x * at_x / (tex.x * hole.x), size.x * (1.0 - at_x) / (tex.x * (1.0 - hole.x))))
-		_bg.size = tex * k
-		_bg.position = Vector2(size.x * at_x - _bg.size.x * hole.x,
-				clampf(size.y * 0.46 - _bg.size.y * hole.y, size.y - _bg.size.y, 0.0))
-	_scrim.size = size
-	var gradient: Gradient = (_scrim.texture as GradientTexture2D).gradient
-	var dim := Color(0, 0, 0.01)
-	var reach := (0.8 if _fit.beside else 0.45) if wide else 0.7
-	gradient.offsets = PackedFloat32Array([0.0, reach, 1.0])
-	gradient.colors = PackedColorArray([Color(dim, 0.9), Color(dim, 0.8), Color(dim, 0.35 if wide else 0.7)])
+	var left_edge := (_fit.x2 - 22.0 * _fit.scale) / size.x if _fit.beside else 0.5
+	_backdrop.place(size, wide, left_edge - 0.16, left_edge + 0.02, _fit.touch)
 
 func _redraw_names():
 	for n in _home_names:
@@ -668,6 +641,7 @@ func _place_rows(opened: bool, replaced: bool):
 	_rows_top = top
 	_row_step = step
 	_rows_rect = Rect2(f.x2 - 12.0 * pixel_ratio, top_y, f.rows_width + 24.0 * pixel_ratio, step * fit) if shown else Rect2()
+	_backdrop.shade_rows(_rows_rect, 120.0 * f.scale, count > 3)
 
 	_rule.visible = f.beside
 	_rule.color = Color(info["color"], 0.9 if opened else 0.35)

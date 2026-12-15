@@ -355,6 +355,28 @@ func _check_motion(menu):
 	_check(moving._mat.get_shader_parameter("t") != moving_t, "the chosen name moves")
 	_check(still._mat.get_shader_parameter("t") == still_t, "the other names keep still")
 	menu.reduce_motion = was
+	await _check_backdrop_motion(menu)
+
+# From the plan "the menu background moves slowly, and holds still with reduced
+# motion": the sky's clock, the ship and the engine light stay put with reduced
+# motion, and all of them move without it.
+func _check_backdrop_motion(menu):
+	var back = menu._backdrop
+	var seen := func() -> Array:
+		return [back._mat.get_shader_parameter("clock"), back._ship.position, back._ship.rotation, back._flame.modulate, back._sky.position]
+	menu.reduce_motion = true
+	await _wait(0.2)
+	var held: Array = seen.call()
+	await _wait(0.5)
+	_check(seen.call() == held, "with reduced motion the background holds still")
+	menu.reduce_motion = false
+	await _wait(0.2)
+	var moving: Array = seen.call()
+	await _wait(0.5)
+	var later: Array = seen.call()
+	for i in moving.size():
+		_check(later[i] != moving[i], "the background moves: part %d" % i)
+	_check(root.get_node("GameState").backdrop_id in root.get_node("GameState").BACKDROPS, "the game opened on one of the four backgrounds")
 
 func _event(index: int, pressed: bool, at: Vector2) -> InputEventScreenTouch:
 	var event := InputEventScreenTouch.new()
@@ -641,6 +663,11 @@ func _check_state(menu, size: Vector2i, ratio: int, state: String, problem: Stri
 		problems.append(problem)
 	if root.get_node("GameState").touch_active:
 		_check_touch_state(menu, ratio, problems)
+	var sky: TextureRect = menu._backdrop._sky
+	if not sky.get_global_rect().encloses(Rect2(0, 0, size.x, size.y)):
+		problems.append("the sky does not cover the window")
+	if absf(sky.size.x / sky.size.y - sky.texture.get_width() / float(sky.texture.get_height())) > 0.001:
+		problems.append("the sky is squashed")
 	var texts := _texts(menu)
 	for i in texts.size():
 		var box: Rect2 = texts[i].box
@@ -786,6 +813,8 @@ func _check_controls(gs):
 	await _open_menu()
 	var menu = current_scene
 	_check(menu._controls != null, "a first visit opens on the controls")
+	var drawn := menu.find_children("*", "MenuBackdrop", true, false).filter(func(b): return b.is_visible_in_tree())
+	_check(drawn.size() == 1 and menu._controls.is_ancestor_of(drawn[0]), "the controls screen draws one copy of the background, its own")
 	for ratio in [1.0, 2.0]:
 		for w in WIDTHS:
 			for h in HEIGHTS:

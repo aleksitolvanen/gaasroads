@@ -555,13 +555,15 @@ func _finish_gate_base() -> Vector3:
 	return Vector3((lo + hi) * 0.5 * TILE_SIZE, top * TILE_HEIGHT, _level_end_z - 4.0)
 
 func _create_image_background():
-	if GameState.background_texture:
+	# The old look has no ship: the first backdrop's sky alone
+	var sky := GameState.backdrop_picture("a", "sky")
+	if sky:
 		_bg_quad = MeshInstance3D.new()
 		var quad_mesh := QuadMesh.new()
-		quad_mesh.size = Vector2(500, 300)
+		quad_mesh.size = Vector2(300.0 * sky.get_width() / sky.get_height(), 300)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_texture = GameState.background_texture
+		mat.albedo_texture = sky
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		quad_mesh.material = mat
 		_bg_quad.mesh = quad_mesh
