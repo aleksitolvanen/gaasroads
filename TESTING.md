@@ -123,6 +123,15 @@ HUD keeps its old sizes and places.
 
 Pass: `TOUCH CONTROLS OK`. About 2 seconds of fixed-step time per run.
 
+### 3b2. Cockpit speed needle — `tests/test_cockpit_needle.gd`
+
+Checks that the needle on the cockpit's right dial points lower left at speed 0,
+straight up at 15 and lower right at 30.
+
+    godot --headless --audio-driver Dummy --path . -s tests/test_cockpit_needle.gd
+
+Pass: `COCKPIT NEEDLE OK`. The cockpit picture's sources are in `raw/cockpit/`.
+
 ### 3c. Full-screen button — `tests/test_screen_mode.gd`
 
 The turned picture an iPhone gets instead of full screen: touches on it land

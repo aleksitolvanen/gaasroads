@@ -25,6 +25,7 @@ var _camera: Camera3D
 var _ship: CharacterBody3D
 var _bg_quad: MeshInstance3D
 var _speed_gauge: ProgressBar
+var _needle: CockpitNeedle
 var _speed_label: Label
 var _gauge_container: Control
 var _speed_title: Label
@@ -144,6 +145,8 @@ func _process(delta):
 		_start_finish()
 
 	_speed_gauge.value = _ship.current_speed
+	if _needle:
+		_needle.speed = _ship.current_speed
 	_speed_label.text = "%d" % _ship.current_speed
 
 	# Timer
@@ -231,6 +234,8 @@ func _create_hud():
 		cockpit_rect.stretch_mode = TextureRect.STRETCH_SCALE
 		cockpit_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		canvas.add_child(cockpit_rect)
+		_needle = CockpitNeedle.new()
+		canvas.add_child(_needle)
 
 	var gauge_container := Control.new()
 	_gauge_container = gauge_container
