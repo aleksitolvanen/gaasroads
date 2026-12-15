@@ -7,6 +7,9 @@
 # preset records under the levels' names, shows nothing under any other level,
 # and keeps every old key in the file.
 #
+# From the plan for the controls screen: whether it was seen is kept in the save,
+# and a save from before it loads as not seen, so every player sees it once.
+#
 # Run:  godot --headless --path . -s tests/test_save_state.gd
 # Pass: "SAVE STATE OK", exit code 0.
 extends SceneTree
@@ -91,6 +94,7 @@ func _initialize():
 	a.save_endless_best(123.4)
 	a.custom_idx[0] = 5
 	a.save_custom_idx()
+	fails += _check(not a.controls_seen, "a new player has not seen the controls")
 
 	var b = gs_script.new()
 	b.save_path = TEST_SAVE
@@ -102,6 +106,11 @@ func _initialize():
 	fails += _check(b.get_best_time("dark_photon_ring") == 0.0, "no best time without a timed run")
 	fails += _check(absf(b.endless_best_dist - 123.4) < 0.001, "endless best survives reload")
 	fails += _check(b.custom_idx[0] == 5, "custom settings survive reload")
+	fails += _check(not b.controls_seen, "a save made before the controls screen loads as not seen")
+	a.save_controls_seen()
+	b._load()
+	fails += _check(b.controls_seen, "that the controls were seen survives reload")
+	fails += _check(b.is_completed("nebula_prelude") and b.custom_idx[0] == 5, "marking the controls seen keeps the rest of the save")
 
 	fails += _check_old_save(gs_script)
 

@@ -39,6 +39,14 @@
 # Checked with real key and touch events after leaving by Escape, by the finish gate
 # and by the touch pause button, at a computer's size and both ways of holding a phone.
 #
+# Controls screen, from the ask "should we add initial screen where buttons are
+# explained?": the game opens on it until it is closed once, over the menu. At the
+# 156 window sizes, at two pixels per point and at phone sizes held both ways no
+# two of its texts overlap or leave the window, and none is under 12 points. Space,
+# Enter, Esc and Q close it, as does a finger lifting; the same press opens no world,
+# and M still switches the music. Closing saves that it was seen. Settings has a
+# first row that opens it again and Esc then returns to Settings.
+#
 # Run:  godot --headless --path . -s tests/smoke_menu.gd
 # Pass: "MENU SMOKE OK". Uses a throwaway save file, never completed.cfg.
 extends SceneTree
@@ -65,6 +73,7 @@ func _run():
 	await process_frame
 	var gs = root.get_node("GameState")
 	gs.save_path = TEST_SAVE
+	gs.controls_seen = true  # the controls screen has its own checks, in _check_controls
 	_fill_save(gs, load("res://Scripts/main_menu.gd").GROUPS)
 	change_scene_to_file("res://Scenes/MainMenu.tscn")
 	while not current_scene is Control:
@@ -82,7 +91,7 @@ func _run():
 		_check(menu._sub_labels.size() > 0, "rows for group %d" % g)
 		menu._close_sub()
 	menu._open_group(settings)
-	_check(menu._sub_labels.size() == 11, "3 on/off rows and 8 rows for a custom track in the settings, not %d" % menu._sub_labels.size())
+	_check(menu._sub_labels.size() == 12, "Controls, 3 on/off rows and 8 rows for a custom track in the settings, not %d" % menu._sub_labels.size())
 	menu._close_sub()
 
 	await _check_settings(menu, settings)
@@ -92,6 +101,8 @@ func _run():
 	await _check_resize_wait(menu)
 	await _check_layout(menu)
 	await _check_touch(menu)
+	await _check_controls(gs)
+	menu = current_scene
 
 	root.size = Vector2i(1280, 720)
 	menu._open_group(_world(menu, "nebula"))
@@ -273,8 +284,8 @@ func _is_on(i: int) -> bool:
 func _check_shown(menu, i: int, on: bool, after: String):
 	var name: String = SWITCHES[i][0]
 	_check(_is_on(i) == on, "%s is %s after %s" % [name, "on" if on else "off", after])
-	_check(menu._sub_labels[i].text.trim_prefix("> ") == name and menu._values[i].text == ("On" if on else "Off"),
-			"the settings row says '%s' '%s' after %s" % [menu._sub_labels[i].text, menu._values[i].text, after])
+	_check(menu._sub_labels[i + 1].text.trim_prefix("> ") == name and menu._values[i + 1].text == ("On" if on else "Off"),
+			"the settings row says '%s' '%s' after %s" % [menu._sub_labels[i + 1].text, menu._values[i + 1].text, after])
 	var status: String = root.get_node("StatusOverlay")._label.text
 	var part := "%s (%s): %s" % [name, OS.get_keycode_string(SWITCHES[i][1]), "ON" if on else "OFF"]
 	_check(part in status, "the status line must say '%s' after %s, says '%s'" % [part, after, status])
@@ -285,6 +296,7 @@ func _check_shown(menu, i: int, on: bool, after: String):
 func _check_settings(menu, settings: int):
 	var gs = root.get_node("GameState")
 	menu._open_group(settings)
+	await _press(KEY_DOWN)  # past the Controls row, which has its own checks
 	for i in SWITCHES.size():
 		for key in [KEY_RIGHT, KEY_LEFT, KEY_ENTER, SWITCHES[i][1]]:
 			var was := _is_on(i)
@@ -295,11 +307,11 @@ func _check_settings(menu, settings: int):
 				return
 			_check_shown(menu, i, not was, "%s on its row" % OS.get_keycode_string(key))
 		await _press(KEY_DOWN)
-	var length: String = menu._values[3].text
+	var length: String = menu._values[4].text
 	await _press(KEY_RIGHT)
-	_check(menu._sub_labels[3].text == "> Length" and menu._values[3].text != length, "Right changes the custom track's length")
+	_check(menu._sub_labels[4].text == "> Length" and menu._values[4].text != length, "Right changes the custom track's length")
 	await _press(KEY_LEFT)
-	_check(menu._values[3].text == length, "Left changes it back")
+	_check(menu._values[4].text == length, "Left changes it back")
 
 	var autopilot: bool = gs.autopilot
 	var ship: int = gs.ship_style
@@ -498,19 +510,19 @@ func _check_touch(menu):
 	await process_frame
 	for i in SWITCHES.size():
 		var on := _is_on(i)
-		await _tap(menu, menu._sub_labels[i].get_global_rect().get_center())
+		await _tap(menu, menu._sub_labels[i + 1].get_global_rect().get_center())
 		_check_shown(menu, i, not on, "a tap on its row")
 		await _tap(menu, buttons[SWITCHES[i][2]].get_global_rect().get_center())
 		_check_shown(menu, i, on, "a tap on its button")
 	var before: int = menu._cidx(0)
-	await _tap(menu, menu._sub_labels[3].get_global_rect().get_center())
+	await _tap(menu, menu._sub_labels[4].get_global_rect().get_center())
 	_check(menu._cidx(0) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a custom track's row changes it")
 	gs.custom_idx[0] = before
 	_check(buttons["start"].visible, "Start shows on the settings screen")
 	menu._close_sub()
 	# After Back the rows stand beside the worlds and still take a tap
 	var music_on := _is_on(0)
-	await _tap(menu, menu._sub_labels[0].get_global_rect().get_center())
+	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
 	_check_shown(menu, 0, not music_on, "a tap on its row beside the worlds")
 	music.toggle()
 	menu.pixel_ratio = 1.0
@@ -698,3 +710,146 @@ func _lines(label: Label, px: int) -> Array:
 		var span := paragraph.get_line_range(i)
 		lines.append(label.text.substr(span.x, span.y - span.x).strip_edges())
 	return lines
+
+# ---------------- controls screen ----------------
+
+const PHONES := [[844, 390], [932, 430], [915, 412], [667, 375], [640, 360], [568, 320], [1024, 768], [1180, 820],
+		[390, 844], [430, 932], [412, 915], [375, 667], [360, 640], [320, 568], [768, 1024]]
+
+func _frames(n: int):
+	for i in n:
+		await process_frame
+
+func _open_menu():
+	change_scene_to_file("res://Scenes/MainMenu.tscn")
+	await _frames(4)
+
+# Every text of the screen against the window, the others and the status line
+func _look(tag: String, ratio: float, min_texts := 5):
+	var view = current_scene._controls
+	view.queue_redraw()
+	await _frames(2)
+	var texts: Array = view.boxes.duplicate()
+	var overlay = root.get_node("StatusOverlay")
+	if overlay._label.visible:
+		var line: Rect2 = overlay._label.get_global_rect()
+		var px: float = overlay._label.get_theme_font_size("font_size")
+		var wide := minf(overlay.line_width(px), line.size.x)
+		texts.append(["status", Rect2(line.end.x - wide, line.position.y, wide, line.size.y), px])
+	var why := ""
+	if texts.size() < min_texts:
+		why = " only %d texts" % texts.size()
+	for i in texts.size():
+		if not Rect2(Vector2.ZERO, view.size).grow(0.5).encloses(texts[i][1]):
+			why += " [%s outside]" % texts[i][0]
+		if texts[i][2] < 11.0 * ratio - 0.5:
+			why += " [%s under its floor]" % texts[i][0]
+		for j in range(i + 1, texts.size()):
+			if texts[i][1].intersects(texts[j][1]):
+				why += " [%s over %s]" % [texts[i][0], texts[j][0]]
+	_check(why == "", "controls screen at %s:%s" % [tag, why])
+
+func _key_event(code: int, pressed := true):
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	await _frames(2)
+
+func _check_controls(gs):
+	var music = root.get_node("Music")
+	var touch = root.get_node("TouchControls")
+	gs.set_touch_active(false)
+	gs.controls_seen = false
+	root.size = Vector2i(1280, 720)
+	await _open_menu()
+	var menu = current_scene
+	_check(menu._controls != null, "a first visit opens on the controls")
+	for ratio in [1.0, 2.0]:
+		for w in WIDTHS:
+			for h in HEIGHTS:
+				if ratio == 2.0 and (w > 1920 or h > 1080):
+					continue
+				root.size = Vector2i(w * ratio, h * ratio)
+				await _frames(1)
+				menu.pixel_ratio = ratio
+				menu._layout()
+				await _look("%d x %d at %d px per point" % [w, h, ratio], ratio)
+	root.size = Vector2i(1280, 720)
+	menu.pixel_ratio = 1.0
+	await _frames(2)
+
+	var selected: int = menu._sel
+	var was: bool = music.enabled
+	await _press(KEY_M)
+	_check(music.enabled != was and menu._controls != null, "M switches the music and leaves the controls up")
+	await _press(KEY_M)
+	await _key_event(KEY_RIGHT)
+	_check(menu._controls._lit.contains("1"), "a held arrow lights its key")
+	await _key_event(KEY_RIGHT, false)
+	await _press(KEY_DOWN)
+	await _press(KEY_P)
+	gs.autopilot = false
+	_check(menu._controls != null and menu._sel == selected, "arrows and letters neither close it nor move the list behind it")
+	await _press(KEY_SPACE)
+	_check(menu._controls == null and menu._screen == 0, "Space closes it and opens no world")
+	gs.controls_seen = false
+	gs._load()
+	_check(gs.controls_seen, "closing it saved that it was seen")
+	await _open_menu()
+	menu = current_scene
+	_check(menu._controls == null, "the next visit opens on the worlds")
+
+	for key in [KEY_ENTER, KEY_ESCAPE, KEY_Q]:
+		menu._open_controls(true)
+		await _press(key)
+		_check(menu._controls == null and menu._screen == 0, "%s closes it" % OS.get_keycode_string(key))
+
+	menu._open_group(menu.groups.size() - 1)
+	await _frames(2)
+	_check(menu._sub_labels[0].text.trim_prefix("> ") == "Controls" and menu._values[0].text == "Show", "Settings has Controls with the value Show as its first row")
+	await _press(KEY_ENTER)
+	_check(menu._controls != null and not menu._controls.first_time, "Enter on the Controls row opens it again, to go back")
+	await _press(KEY_ESCAPE)
+	_check(menu._controls == null and menu._screen == menu.SCREEN_SETTINGS, "Esc returns to Settings")
+	menu._close_sub()
+
+	# A phone, held both ways
+	gs.start_on_device(true)
+	gs.controls_seen = false
+	for ratio in [1.5, 3.0]:
+		touch.scale_override = ratio
+		for p in PHONES:
+			root.size = Vector2i(p[0] * ratio, p[1] * ratio)
+			await _open_menu()
+			current_scene.pixel_ratio = ratio
+			current_scene._layout()
+			await _look("phone %d x %d at %.1f px per point" % [p[0], p[1], ratio], ratio, 4)
+	root.size = Vector2i(1266, 585)
+	touch.scale_override = 1.5
+	await _open_menu()
+	menu = current_scene
+	menu.pixel_ratio = 1.5
+	menu._layout()
+	await _frames(2)
+	menu._input(_event(0, true, Vector2(300, 150)))
+	await process_frame
+	_check(menu._controls != null, "a finger down does not close it yet")
+	menu._input(_event(0, false, Vector2(300, 150)))
+	await process_frame
+	_check(menu._controls == null and menu._screen == 0, "a finger lifting closes it and opens nothing under it")
+	gs.start_on_device(false)
+	gs.controls_seen = false
+	touch.scale_override = 0.0
+	await _open_menu()
+	menu = current_scene
+	menu._input(_event(0, true, Vector2(300, 150)))
+	await process_frame
+	menu._input(_event(0, false, Vector2(300, 150)))
+	await process_frame
+	_check(menu._controls != null and gs.touch_active, "on a computer the first touch only brings up the touch version")
+	gs.set_touch_active(false)
+	gs.controls_seen = true
+	root.size = Vector2i(1280, 720)
+	await _open_menu()
