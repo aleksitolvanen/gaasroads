@@ -564,6 +564,8 @@ func _place():
 	for i in _home_names.size():
 		var n := _home_names[i]
 		n.visible = i >= first and i < first + f.shown and (not replaced or i == _sel)
+		if i == _sel:
+			_sub.visible = n.visible
 		if not n.visible:
 			continue
 		var grown := smoothstep(0.0, 1.0, _grow[i])

@@ -29,6 +29,9 @@
 # From a bug: a text too long for one line wraps as soon as the menu opens on its
 # world and when a resize takes the room away. It once ran past its column and off
 # the side of an upright phone until another world was chosen.
+# From a bug: a drag that takes the chosen world out of the list hides its
+# description too, and dragging it back brings both. The description once stayed
+# behind under another world's name.
 #
 # Coming back, from the owner's ask: The Grid is chosen when the game opens, and
 # after a level the menu has that level's world open with the level chosen, so Up and
@@ -367,6 +370,30 @@ func _drag(menu, at: Vector2, by: Vector2):
 	menu._input(_event(0, false, pos))
 	await process_frame
 
+# The world a player reads the description as: the name right above it, or "" while
+# no description shows
+func _described_world(menu) -> String:
+	if not menu._sub.is_visible_in_tree():
+		return ""
+	var above := ""
+	var foot := -INF
+	for name_node in menu._home_names:
+		var y: float = name_node.global_position.y
+		if name_node.is_visible_in_tree() and y > foot and y < menu._sub.global_position.y:
+			above = name_node.text
+			foot = y
+	return above
+
+# With `world` chosen and in view, a drag by `away` takes it out of the list
+func _check_description_scrolls(menu, world: String, away: Vector2):
+	_check(_chosen_world() == world and _described_world(menu) == world,
+			"%s is chosen with its description under it, not under '%s'" % [world, _described_world(menu)])
+	await _drag(menu, menu._name_bands[menu._names_top].get_center(), away)
+	_check(not menu._home_names[menu._sel].is_visible_in_tree(), "the drag takes %s out of the list" % world)
+	_check(_described_world(menu) == "", "with %s out of the list its description shows under %s" % [world, _described_world(menu)])
+	await _drag(menu, menu._name_bands[menu._names_top].get_center(), -away)
+	_check(_described_world(menu) == world, "dragged back, %s has its description under it, not '%s'" % [world, _described_world(menu)])
+
 func _check_touch(menu):
 	var gs = root.get_node("GameState")
 	var music = root.get_node("Music")
@@ -451,6 +478,12 @@ func _check_touch(menu):
 	_check(menu._names_top == top + 1 and menu._screen == menu.SCREEN_HOME, "dragging up moves the world list one row")
 	await _drag(menu, menu._name_bands[menu._names_top].get_center(), Vector2(0, menu._names_step * 1.2))
 	_check(menu._names_top == top, "dragging down moves it back")
+	var two_rows := Vector2(0, menu._names_step * 2.3)
+	await _check_description_scrolls(menu, "NEBULA RUN", -two_rows)
+	await _drag(menu, menu._name_bands[menu._names_top].get_center(), -two_rows)
+	await _tap(menu, menu._name_bands[_world(menu, "gen")].get_center())
+	await _tap(menu, buttons["back"].get_global_rect().get_center())
+	await _check_description_scrolls(menu, "PROCEDURAL", two_rows)
 	# A 12-track list scrolls under the finger and starts nothing
 	menu._open_group(0)
 	await process_frame
