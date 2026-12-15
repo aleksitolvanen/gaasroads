@@ -205,6 +205,33 @@ func _check_touch(menu):
 	menu.pixel_ratio = 1.0
 	await _check_size(menu, Vector2i(1024, 768), 1)
 
+	# The full-screen button (GAAS-57): on Android-like phones at both ways of
+	# holding the phone, and on an iPhone with the picture turned, where the
+	# home-screen line shows too
+	var sm = root.get_node("ScreenMode")
+	for case in [["fullscreen", false, Vector2i(844, 390), 3], ["fullscreen", true, Vector2i(390, 844), 3],
+			["fullscreen", false, Vector2i(360, 640), 2], ["turn", false, Vector2i(390, 844), 3],
+			["turn", true, Vector2i(664, 390), 3], ["turn", true, Vector2i(568, 320), 2]]:
+		sm.mode = case[0]
+		sm.on = case[1]
+		sm.upright = case[0] == "turn" and not case[1]
+		menu.pixel_ratio = float(case[3])
+		await _check_size(menu, case[2] * case[3], case[3])
+		var b: Label = menu._buttons["screen"]
+		_check(b.visible and (b.text == sm.button_label() or b.text == sm.button_label(true)), "the screen button shows as %s for %s" % [sm.button_label(), case])
+		_check(sm.tip() == "" or menu.size.y < 340.0 * case[3] or menu._hint.text == sm.tip(), "the home-screen line shows beside a turned picture")
+	sm.mode = "turn"
+	sm.on = false
+	sm.upright = false
+	menu.pixel_ratio = 3.0
+	await _check_size(menu, Vector2i(844, 390) * 3, 3)
+	_check(not menu._buttons["screen"].visible, "an iPhone held sideways has no screen button: it could do nothing")
+	sm.mode = ""
+	sm.on = false
+	menu.pixel_ratio = 1.0
+	await _check_size(menu, Vector2i(1024, 768), 1)
+	_check(not menu._buttons["screen"].visible, "no screen button where the browser can do nothing")
+
 	menu.pixel_ratio = 3.0
 	root.size = Vector2i(844, 390) * 3
 	await process_frame
@@ -353,7 +380,9 @@ func _check_state(menu, size: Vector2i, ratio: int, state: String, problem: Stri
 		_failures.append("%dx%d @%d, %s: %s" % [size.x, size.y, ratio, state, ", ".join(problems.slice(0, 3))])
 
 func _check_touch_state(menu, ratio: int, problems: Array[String]):
-	if menu._hint.text != "":
+	var sm = root.get_node("ScreenMode")
+	var allowed: String = sm.tip() if sm.button_shown() and menu.size.y >= 340.0 * ratio else ""
+	if menu._hint.text != allowed:
 		problems.append("a key hint shows on touch")
 	for id in ["music", "sound"]:
 		var b: Label = menu._buttons[id]

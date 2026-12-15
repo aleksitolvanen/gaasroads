@@ -100,14 +100,15 @@ func _input(event):
 			GameState.set_touch_active(false)
 		return
 	if event is InputEventScreenTouch:
+		var at := ScreenMode.map_position(event.position)
 		if event.canceled or not event.pressed:
-			_touch_up(event.index, event.position, not event.canceled)
+			_touch_up(event.index, at, not event.canceled)
 		else:
 			GameState.set_touch_active(true)
-			_touch_down(event.index, event.position)
+			_touch_down(event.index, at)
 		_sync()
 	elif event is InputEventScreenDrag:
-		_touch_move(event.index, event.position)
+		_touch_move(event.index, ScreenMode.map_position(event.position))
 		_sync()
 
 func _touch_down(index: int, pos: Vector2):
@@ -224,7 +225,7 @@ func _read_insets():
 	var probe = JavaScriptBridge.eval("(function(){var d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;padding:env(safe-area-inset-left) env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)';document.body.appendChild(d);var s=getComputedStyle(d);var r=[s.paddingLeft,s.paddingTop,s.paddingRight,s.paddingBottom].map(parseFloat).join(',');d.remove();return r;})()")
 	var parts := str(probe).split(",")
 	if parts.size() == 4:
-		insets = Vector4(parts[0].to_float(), parts[1].to_float(), parts[2].to_float(), parts[3].to_float())
+		insets = ScreenMode.map_insets(Vector4(parts[0].to_float(), parts[1].to_float(), parts[2].to_float(), parts[3].to_float()))
 
 # Buttons now on screen: name -> {rect, label}, in pixels
 func buttons() -> Dictionary:
@@ -237,8 +238,11 @@ func buttons() -> Dictionary:
 	if _paused:
 		var pb := PANEL_BUTTON * dots()
 		var gap := px(12.0)
-		var y := size.y * 0.5 - (pb.y * 3.0 + gap * 2.0) * 0.5
-		for n in [["resume", "RESUME"], ["restart", "RESTART"], ["menu", "MENU"]]:
+		var list := [["resume", "RESUME"], ["restart", "RESTART"], ["menu", "MENU"]]
+		if ScreenMode.button_shown():
+			list.append(["screen", ScreenMode.button_label().to_upper()])
+		var y := size.y * 0.5 - (pb.y * list.size() + gap * (list.size() - 1)) * 0.5
+		for n in list:
 			out[n[0]] = {"rect": Rect2(Vector2((size.x - pb.x) * 0.5, y), pb), "label": n[1]}
 			y += pb.y + gap
 		return out
@@ -270,6 +274,8 @@ func _activate(name: String):
 			_release_all()
 			get_tree().paused = false
 			get_tree().reload_current_scene()
+		"screen":
+			ScreenMode.toggle()
 		"menu":
 			_paused = false
 			_release_all()
@@ -312,6 +318,12 @@ class TouchView extends Control:
 			return
 		if t._paused:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
+			var tip: String = ScreenMode.tip()
+			if tip != "" and t.buttons().has("screen"):
+				var low: Rect2 = t.buttons()["screen"].rect
+				var tfs: int = t.text_px(14.0)
+				var tw := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_CENTER, -1, tfs).x
+				draw_string(font, Vector2(maxf(0.0, (size.x - tw) * 0.5), low.end.y + tfs * 1.6), tip, HORIZONTAL_ALIGNMENT_LEFT, size.x, tfs, Color(0.8, 0.85, 0.95))
 		else:
 			_draw_stick(t, d, base, lit, edge)
 			_draw_jump(t, d, font, base, lit, edge)

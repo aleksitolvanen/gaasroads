@@ -258,6 +258,11 @@ func _check_game():
 	await _tap(_tc.buttons().pause.rect.get_center())
 	_check(paused, "the pause button pauses the game")
 	_check(_tc.buttons().has("restart") and _tc.buttons().has("menu") and _tc.buttons().has("resume"), "the pause panel offers resume, restart and menu")
+	_check(not _tc.buttons().has("screen"), "no screen button where the browser cannot do it")
+	var sm = root.get_node("ScreenMode")
+	sm.mode = "fullscreen"
+	_check(_tc.buttons().has("screen") and safe.encloses(_tc.buttons().screen.rect), "the pause panel offers the screen button inside the safe area")
+	sm.mode = ""
 	await _tap(_tc.buttons().resume.rect.get_center())
 	_check(not paused, "resume continues the game")
 

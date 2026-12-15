@@ -199,11 +199,13 @@ func _ready():
 	resized.connect(_layout)
 	StatusOverlay.text_changed.connect(_layout)
 	GameState.touch_active_changed.connect(_on_touch_active_changed)
+	ScreenMode.changed.connect(_layout)
 	_layout()
 
 func _exit_tree():
 	StatusOverlay.text_changed.disconnect(_layout)
 	GameState.touch_active_changed.disconnect(_on_touch_active_changed)
+	ScreenMode.changed.disconnect(_layout)
 	StatusOverlay.reset_size()
 	StatusOverlay.set_hidden(false)
 
@@ -249,7 +251,7 @@ func _build():
 		n.font = ThemeDB.fallback_font
 		add_child(n)
 		_home_names.append(n)
-	for id in ["back", "start", "music", "sound"]:
+	for id in ["back", "start", "music", "sound", "screen"]:
 		var b := _label("", Color.WHITE)
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(1, 1, 1, 0.12)
@@ -383,6 +385,8 @@ func _fit_height(f: Fit, h: float):
 		f.bar_h = TOUCH_ROW * pixel_ratio
 		f.bar_y = size.y - f.bar_h - 10.0 * pixel_ratio
 		hint_height = size.y - f.bar_y + 6.0 * pixel_ratio
+		if _hint.text != "":
+			hint_height += f.note * 1.5
 	var pad := maxf(34.0 * f.scale, 8.0 * pixel_ratio)
 	f.show_title = true
 	f.show_tag = true
@@ -444,7 +448,8 @@ func _font(l: Label, px: int):
 func _set_hint(f: Fit):
 	var long := size.x > 620.0 * pixel_ratio
 	if f.touch:
-		_hint.text = ""
+		# On a window this low the line would cost the list a name; the pause screen has it
+		_hint.text = ScreenMode.tip() if ScreenMode.button_shown() and size.y >= 340.0 * pixel_ratio else ""
 		return
 	match _screen:
 		SCREEN_HOME:
@@ -581,7 +586,8 @@ func _place_rows(opened: bool, replaced: bool):
 	_more.position = Vector2(f.x2, top_y + fit * step)
 
 func _bar_key() -> String:
-	return "%d|%d|%d|%s" % [_screen, int(Music.enabled), int(GameState.sfx_enabled), _fit.bar_y]
+	return "%d|%d|%d|%s|%s|%s" % [_screen, int(Music.enabled), int(GameState.sfx_enabled), _fit.bar_y,
+			ScreenMode.button_label(), ScreenMode.button_shown()]
 
 # The touch buttons along the bottom: back and start on the left, music and
 # sound on the right
@@ -593,19 +599,33 @@ func _place_bar():
 		"back": "Back", "start": "Start",
 		"music": "Music on" if Music.enabled else "Music off",
 		"sound": "Sound on" if GameState.sfx_enabled else "Sound off",
+		"screen": ScreenMode.button_label(),
 	}
 	var shown := {"back": _screen != SCREEN_HOME, "start": _screen == SCREEN_SETTINGS,
-			"music": true, "sound": true}
+			"music": true, "sound": true, "screen": ScreenMode.button_shown()}
 	var gap := 8.0 * d
 	var widths := {}
 	var total := -gap
-	for id in _buttons:
-		_buttons[id].visible = f.touch and shown[id]
-		if _buttons[id].visible:
-			_font(_buttons[id], f.row)
-			_buttons[id].text = texts[id]
-			widths[id] = _text_width(texts[id], f.row) + 20.0 * d
-			total += widths[id] + gap
+	var pad := 20.0 * d
+	for pass_no in 3:
+		widths.clear()
+		total = -gap
+		for id in _buttons:
+			_buttons[id].visible = f.touch and shown[id]
+			if _buttons[id].visible:
+				_font(_buttons[id], f.row)
+				_buttons[id].text = texts[id]
+				widths[id] = _text_width(texts[id], f.row) + pad
+				total += widths[id] + gap
+		# A narrow phone gets the short word on the screen button
+		if total + 28.0 * d <= size.x:
+			break
+		texts["screen"] = ScreenMode.button_label(true)
+		pad = 12.0 * d
+		if pass_no == 1:
+			# Off still shows dimmed, as it always has
+			texts["music"] = "Music"
+			texts["sound"] = "Sound"
 	var margin := f.x if total + 2.0 * f.x <= size.x else 14.0 * d
 	var left := margin
 	var right := size.x - margin
@@ -614,14 +634,14 @@ func _place_bar():
 			_buttons[id].position = Vector2(left, f.bar_y)
 			_buttons[id].size = Vector2(widths[id], f.bar_h)
 			left += widths[id] + gap
-	for id in ["sound", "music"]:
+	for id in ["screen", "sound", "music"]:
 		if _buttons[id].visible:
 			right -= widths[id]
 			_buttons[id].position = Vector2(right, f.bar_y)
 			_buttons[id].size = Vector2(widths[id], f.bar_h)
 			right -= gap
-			var dim := Color(0.72, 0.72, 0.78) if (Music.enabled if id == "music" else GameState.sfx_enabled) \
-					else Color(0.55, 0.55, 0.6)
+			var lit: bool = Music.enabled if id == "music" else (GameState.sfx_enabled if id == "sound" else true)
+			var dim := Color(0.72, 0.72, 0.78) if lit else Color(0.55, 0.55, 0.6)
 			_buttons[id].add_theme_color_override("font_color", dim)
 
 func _row_value(i: int) -> String:
@@ -670,17 +690,17 @@ func _input_touch(event):
 			_finger = event.index
 			_dragging = false
 			_drag_acc = 0.0
-			_press_pos = event.position
-			_press_in_rows = _rows_rect.has_point(event.position)
+			_press_pos = ScreenMode.map_position(event.position)
+			_press_in_rows = _rows_rect.has_point(_press_pos)
 		elif _pressed and event.index == _finger:
 			if not _dragging:
 				_tap(_press_pos)
 			_pressed = false
 	elif _pressed and event.index == _finger:
-		if not _dragging and event.position.distance_to(_press_pos) > TAP_SLOP * pixel_ratio:
+		if not _dragging and ScreenMode.map_position(event.position).distance_to(_press_pos) > TAP_SLOP * pixel_ratio:
 			_dragging = true
 		if _dragging:
-			_drag(event.relative.y)
+			_drag(ScreenMode.map_relative(event.relative).y)
 
 func _drag(dy: float):
 	var rows := _press_in_rows
@@ -727,6 +747,8 @@ func _press_button(id: String):
 			Music.toggle()
 		"sound":
 			GameState.sfx_enabled = not GameState.sfx_enabled
+		"screen":
+			ScreenMode.toggle()
 	_place_bar()
 
 func _input_home(event):
