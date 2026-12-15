@@ -6,6 +6,17 @@ extends Control
 # never reused for another level.
 const GROUPS := [
 	{
+		"name": "THE GRID",
+		"sub": "narrow lanes",
+		"color": Color(0.25, 0.95, 1.0),
+		"prefix": "grid", "theme": 4, "kind": "tracks",
+		"tracks": [
+			{"id": "bootstrap", "name": "Bootstrap"},
+			{"id": "bitstream", "name": "Bitstream"},
+			{"id": "overclock", "name": "Overclock"},
+		],
+	},
+	{
 		"name": "NEBULA RUN",
 		"sub": "ethereal skies",
 		"color": Color(0.7, 0.4, 0.9),
@@ -36,17 +47,6 @@ const GROUPS := [
 			{"id": "accretion", "name": "Accretion"},
 			{"id": "photon_ring", "name": "Photon Ring"},
 			{"id": "event_horizon", "name": "Event Horizon"},
-		],
-	},
-	{
-		"name": "THE GRID",
-		"sub": "narrow lanes",
-		"color": Color(0.25, 0.95, 1.0),
-		"prefix": "grid", "theme": 4, "kind": "tracks",
-		"tracks": [
-			{"id": "bootstrap", "name": "Bootstrap"},
-			{"id": "bitstream", "name": "Bitstream"},
-			{"id": "overclock", "name": "Overclock"},
 		],
 	},
 	{
@@ -226,6 +226,12 @@ func _ready():
 			_sel = g
 		_grow.append(0.0)
 	_grow[_sel] = 1.0
+	# Back from a level of a world's list: that world is open on it. Taken once, so a
+	# pasted or loaded track, which is in no list, comes back to the worlds.
+	if GameState.menu_track >= 0:
+		_track = GameState.menu_track
+		_screen = _sub_screen(_sel)
+		GameState.menu_track = -1
 	_redraw = Timer.new()
 	_redraw.one_shot = true
 	_redraw.wait_time = REDRAW_WAIT
@@ -885,9 +891,12 @@ func _open_group(g: int):
 	GameState.menu_group = groups[g]["prefix"]
 	_track = 0
 	_rows_first = -1
-	_screen = SCREEN_SETTINGS if groups[g]["kind"] == "settings" else SCREEN_TRACKS
+	_screen = _sub_screen(g)
 	_build_rows()
 	_place()
+
+func _sub_screen(g: int) -> int:
+	return SCREEN_SETTINGS if groups[g]["kind"] == "settings" else SCREEN_TRACKS
 
 func _close_sub():
 	_screen = SCREEN_HOME
@@ -900,6 +909,7 @@ func _start_game():
 	GameState.generated_content = ""
 	GameState.endless_params = {}
 	GameState.gen_params = {}
+	GameState.menu_track = _track
 
 	var info: Dictionary = groups[_sel]
 	# Custom-settings tracks have no stable identity to record against

@@ -13,8 +13,8 @@ https://tolvanen.dev/gaasroads/
 
 ## Features
 
-- 18 authored tracks, three in each of 6 themed groups (Nebula Run, Solar
-  Burn, Dark Matter, The Grid, The Graveyard, The Bloom), easiest first: a
+- 18 authored tracks, three in each of 6 themed groups (The Grid, Nebula
+  Run, Solar Burn, Dark Matter, The Graveyard, The Bloom), easiest first: a
   short, easy one of 225 to 262 rows, a medium one of 435 to 500 rows and a
   long, hard one of 858 to 975 rows
 - Procedural presets, custom track settings and endless mode
@@ -44,7 +44,7 @@ https://tolvanen.dev/gaasroads/
   where it starts off and the Glow button in the menu or the pause panel turns
   it on; the status line at the bottom right shows it. Switching it for the first time in a world can pause the
   game for a moment while the browser builds the other set of shaders
-- Escape or Q: back to menu
+- Escape or Q: back to menu, with the level just left chosen in its world's list
 - Touch, phone held sideways: a stick under the left thumb steers (sideways)
   and gives gas or brake (up or down); the whole right half of the screen
   jumps, and holding it acts as holding Space. The pause button opens resume,
