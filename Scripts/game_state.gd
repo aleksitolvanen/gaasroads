@@ -24,6 +24,8 @@ var ship_style := 0
 # check for showing touch controls, touch-sized text and the lighter page.
 var touch_active := false
 signal touch_active_changed
+# Full-screen glow in the six worlds (G). On at the start of every session.
+var glow_enabled := true
 # Only menu-launched tracks may record completions/best times; imported or
 # file-loaded tracks have no menu identity to record against.
 var run_records := false

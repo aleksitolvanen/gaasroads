@@ -2,8 +2,10 @@
 # draw, so anything a level shows that GET READY did not draw freezes the game
 # mid-round. For every theme and for endless: loads a level (the Worm theme
 # comes as a generated track, as the custom settings build it), lets it play, sets
-# off the late effects (lasers, portal flash, finish warp) and checks that each
-# material on screen was warmed, for instanced drawing where it is instanced.
+# off the late effects (lasers, portal flash, the finish with its gate hit and
+# warp, then the crash effects) and checks that each material on screen was
+# warmed, for instanced drawing where it is instanced and for an omni light's
+# reach where one of the level's omni lights can reach its node.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/smoke_warmup.gd
 # Pass: "WARMUP SMOKE OK".
@@ -34,7 +36,7 @@ func _process(_delta) -> bool:
 		return false
 	if _warmed.is_empty() and game._warmup:
 		for entry in game._warmup.queue:
-			_warmed[[entry[0], entry[1]]] = true
+			_warmed[entry] = true
 	if not game._level_ready:
 		return false
 	if _t_ready == 0:
@@ -42,12 +44,18 @@ func _process(_delta) -> bool:
 	if Time.get_ticks_msec() < _t_ready + PLAY_MSEC:
 		return false
 
-	game._create_warp_streaks()
-	game._ship.start_warp()
-	var missed := _unwarmed(game)
-	if _warmed.is_empty() or not missed.is_empty():
-		printerr("FAIL: %s draws materials the warmup did not: %s" % [_name(), ", ".join(missed)])
+	game._start_finish()
+	if _fail_unwarmed(game, "finish"):
+		return true
+	# The ship's own signal, not start_explosion(): a ship that is warping
+	# out refuses to crash, and a crashed one rebuilds its hull with new
+	# material objects
+	game._ship.crashed.emit()
+	if game._fx.crash_effects_left() == 0:
+		printerr("FAIL: %s showed no crash effects" % _name())
 		quit(1)
+		return true
+	if _fail_unwarmed(game, "crash"):
 		return true
 	print("%s: %d warmed uses cover the level" % [_name(), _warmed.size()])
 	_case += 1
@@ -55,6 +63,14 @@ func _process(_delta) -> bool:
 	unload_current_scene()
 	if _case > LEVELS.size() + 1:
 		print("WARMUP SMOKE OK")
+		return true
+	return false
+
+func _fail_unwarmed(game: Node, moment: String) -> bool:
+	var missed := _unwarmed(game)
+	if _warmed.is_empty() or not missed.is_empty():
+		printerr("FAIL: %s draws materials at its %s the warmup did not: %s" % [_name(), moment, ", ".join(missed)])
+		quit(1)
 		return true
 	return false
 
@@ -87,10 +103,14 @@ func _start():
 	change_scene_to_file("res://Scenes/Game.tscn")
 
 func _unwarmed(game: Node) -> Array:
+	var warmup: Node = root.get_node("ShaderWarmup")
+	var omni_reach := 0
+	for omni: OmniLight3D in game.find_children("*", "OmniLight3D", true, false):
+		if not _in_rig(omni):
+			omni_reach |= omni.light_cull_mask
 	var missed := {}
 	for node in game.find_children("*", "GeometryInstance3D", true, false):
-		# The rig's own quads
-		if node.get_parent().get_script() and node.get_parent().get("queue") != null:
+		if _in_rig(node):
 			continue
 		var mesh: Mesh = null
 		var instanced := false
@@ -110,6 +130,16 @@ func _unwarmed(game: Node) -> Array:
 				mat = node.get_active_material(i)
 			if mat == null:
 				mat = mesh.surface_get_material(i)
-			if mat != null and not _warmed.has([mat, instanced]):
+			if mat == null:
+				continue
+			var warmed := _warmed.has([mat, instanced, warmup.LAYER_PLAIN])
+			if warmed and node.layers & omni_reach != 0:
+				warmed = _warmed.has([mat, instanced, warmup.LAYER_OMNI])
+			if not warmed:
 				missed["%s (%s)" % [node.get_class(), node.get_parent().name]] = true
 	return missed.keys()
+
+# The rig's own quads and light
+func _in_rig(node: Node) -> bool:
+	var parent := node.get_parent()
+	return parent.get_script() != null and parent.get("queue") != null

@@ -281,6 +281,7 @@ func _check_layout(menu):
 	root.get_node("Music").enabled = false
 	var gs = root.get_node("GameState")
 	gs.sfx_enabled = false
+	gs.glow_enabled = false
 	gs.classical_mode = true
 	gs.autopilot = true
 	var names: Array = load("res://Scripts/ship_designs.gd").STYLE_NAMES

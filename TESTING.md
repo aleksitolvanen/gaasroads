@@ -40,8 +40,9 @@ export defaults, so constant drift fails this test instead of hiding.
 ### 3. Gameplay smokes — `tests/smoke_*.gd`
 
 End-to-end scene tests: build pipeline, GET READY gating, music playback,
-endless chunking/cleanup/death-reset, the ship's hull and effects, and that
-the shader warmup draws every material each theme shows.
+endless chunking/cleanup/death-reset, the ship's hull and effects, the level
+effects (finish gate, crash, glow key), and that the shader warmup draws
+every material each theme shows.
 
     godot --headless --path . -s tests/smoke_music.gd
     godot --headless --path . -s tests/smoke_dark.gd
@@ -49,6 +50,7 @@ the shader warmup draws every material each theme shows.
     godot --headless --path . -s tests/smoke_menu.gd
     godot --headless --path . -s tests/smoke_ship.gd
     godot --headless --path . -s tests/smoke_warmup.gd
+    godot --headless --path . -s tests/smoke_effects.gd
 
 Each prints `... SMOKE OK` on success.
 
@@ -66,6 +68,22 @@ presses the buttons. On touch, a window too short for eight names 44 points
 apart scrolls them instead. About 20 seconds. It
 writes a throwaway save file, never `completed.cfg`. Headless runs draw nothing,
 so look at the menu in a window after changing `Scripts/menu_text.gdshader`.
+
+`smoke_warmup.gd` loads one level of each theme, a generated Worm-theme track
+and an endless run, sets off the finish and then the crash effects, and fails
+if anything on screen uses a material the GET READY warmup did not draw, or
+did not draw within an omni light's reach although one of the level's omni
+lights can reach it. A headless run compiles no shaders, so it proves the
+list, not the compile: a new effect material also needs one look at a real
+browser run with an empty cache.
+
+`smoke_effects.gd` checks where the finish gate stands (4 m past the last
+row, centred on that row's tiles, on its top, no collision body, none in
+endless), that the gate hit fires at the finish line and not before, that
+a crash's effects are gone when the ship resets, also when the wait is
+skipped, and its camera shake stays within 0.2 m and 0.35 s, and that G
+switches glow at once, shows it in the status line and warms the other glow
+state's shaders once, within three frames of the first press.
 
 `smoke_ship.gd` flies a generated Worm-theme track (seed 4, the custom
 settings' Worm theme) on autopilot through a twin-bore jump, a

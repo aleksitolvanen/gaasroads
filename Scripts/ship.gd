@@ -1,6 +1,8 @@
 extends CharacterBody3D
 
 signal warped
+# The moment a crash begins; exploded follows when the ship is ready to reset
+signal crashed
 signal exploded
 
 enum State { NORMAL, WARPING, EXPLODING }
@@ -368,6 +370,7 @@ func start_explosion():
 		return
 	_state = State.EXPLODING
 	PerfMonitor.mark("explosion")
+	crashed.emit()
 	velocity = Vector3.ZERO
 	if _exhaust:
 		_exhaust.shut_down()
