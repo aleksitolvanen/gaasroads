@@ -47,6 +47,10 @@ func _process(_delta):
 	_label.text = "Music: %s | Sounds: %s | Mode: %s%s%s" % [music_str, sfx_str, mode_str, ap_str, ship_str]
 	text_changed.emit()
 
+# The line lists keyboard toggles, so a touch game in play hides it
+func set_hidden(hidden: bool):
+	_label.visible = not hidden
+
 func line_width(font_size: int) -> float:
 	return ThemeDB.fallback_font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 

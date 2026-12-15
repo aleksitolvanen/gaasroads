@@ -34,6 +34,11 @@ https://tolvanen.dev/gaasroads/
 - C: share track — V (in menu): paste a shared track, L: load a track file
 - M: mute or unmute the music
 - Escape or Q: back to menu
+- Touch, phone held sideways: a stick under the left thumb steers (sideways)
+  and gives gas or brake (up or down); the whole right half of the screen
+  jumps, and holding it acts as holding Space. The pause button opens resume,
+  restart and menu; GO ON skips the wait after a crash. The controls show once
+  the screen is touched and hide on a key press. The menu is not tappable yet.
 
 ## Web build
 

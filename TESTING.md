@@ -72,6 +72,19 @@ wingtip ribbon ever spans more than its 0.11 s of flight (a streak across a
 jump, crash or restart), if a crash leaves the hull in one piece, or if an
 older hull banks or carries lights.
 
+### 3b. Touch controls — `tests/test_touch_controls.gd`
+
+Real touch events on the real ship and Game scene at 844 x 390 points and 3
+dots per point: the stick's dead zones and the slanted-push rule, the right
+half jumping and holding like Space, several fingers lifting independently,
+pause/restart/menu/go-on, the turn-your-phone hint, and speed and timer text of
+at least 14 points inside a notch's safe area. Also checks that the keyboard
+HUD keeps its old sizes and places.
+
+    godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
+
+Pass: `TOUCH CONTROLS OK`. About 2 seconds of fixed-step time per run.
+
 ### 4. Save/session state — `tests/test_save_state.gd`
 
 Save-file round-trip (completions, best-time ordering, custom settings,

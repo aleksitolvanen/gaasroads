@@ -26,6 +26,9 @@ var _ship: CharacterBody3D
 var _bg_quad: MeshInstance3D
 var _speed_gauge: ProgressBar
 var _speed_label: Label
+var _gauge_container: Control
+var _speed_title: Label
+var _share_hint: Label
 var _hud_canvas: CanvasLayer
 var _level_end_z := -1000.0
 var _env_end_z := -1000.0
@@ -222,6 +225,7 @@ func _create_hud():
 		canvas.add_child(cockpit_rect)
 
 	var gauge_container := Control.new()
+	_gauge_container = gauge_container
 	gauge_container.anchor_left = 0.5
 	gauge_container.anchor_right = 0.5
 	gauge_container.anchor_top = 1
@@ -233,6 +237,7 @@ func _create_hud():
 	canvas.add_child(gauge_container)
 
 	var speed_title := Label.new()
+	_speed_title = speed_title
 	speed_title.text = "SPEED"
 	speed_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speed_title.anchor_right = 1
@@ -278,6 +283,7 @@ func _create_hud():
 
 	# Share hint
 	var share_hint := Label.new()
+	_share_hint = share_hint
 	share_hint.text = "C: share track | P: autopilot"
 	share_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	share_hint.anchor_left = 0
@@ -336,6 +342,53 @@ func _create_hud():
 	_warm_bar.add_theme_stylebox_override("fill", warm_fill)
 	_warm_bar.visible = false
 	canvas.add_child(_warm_bar)
+	GameState.touch_active_changed.connect(_layout_hud)
+	_layout_hud()
+
+func _exit_tree():
+	StatusOverlay.set_hidden(false)
+
+# Speed, timer and hints at their keyboard sizes, or on a touch screen at no
+# less than 14 points and clear of the notch and home bar. Offsets are the
+# keyboard ones times dots per point, so with touch off nothing moves.
+func _layout_hud():
+	var touch: bool = GameState.touch_active
+	var d: float = TouchControls.dots() if touch else 1.0
+	var m: Vector4 = TouchControls.margins() if touch else Vector4.ZERO
+	var big := touch and d > 1.0
+	var fs := func(px: int) -> int: return TouchControls.text_px(float(px)) if big else px
+	_speed_title.add_theme_font_size_override("font_size", fs.call(12))
+	_speed_label.add_theme_font_size_override("font_size", fs.call(14))
+	_timer_label.add_theme_font_size_override("font_size", fs.call(14))
+	# Big text makes its rows as tall as it needs; at keyboard size they keep the old 18, 14, 18 and 17
+	var title_h := 18.0 * d
+	var label_h := 18.0 * d
+	var timer_h := 17.0 * d
+	if big:
+		title_h = maxf(title_h, _speed_title.get_minimum_size().y)
+		label_h = maxf(label_h, _speed_label.get_minimum_size().y)
+		timer_h = maxf(timer_h, _timer_label.get_minimum_size().y)
+	var content_h := title_h + 14.0 * d + label_h
+	# The speed number ends 5 above the bottom edge, or above the home bar
+	var top := -maxf(5.0 * d, m.w) - content_h
+	_gauge_container.offset_left = -80 * d
+	_gauge_container.offset_right = 80 * d
+	_gauge_container.offset_top = top
+	_gauge_container.offset_bottom = top + 40 * d
+	_speed_title.offset_bottom = title_h
+	_speed_gauge.offset_top = title_h
+	_speed_gauge.offset_bottom = title_h + 14 * d
+	_speed_label.offset_top = title_h + 14 * d
+	_speed_label.offset_bottom = content_h
+	_timer_label.offset_left = -60 * d
+	_timer_label.offset_right = 60 * d
+	_timer_label.offset_top = top - timer_h
+	_timer_label.offset_bottom = top
+	# The key hints mean nothing without a keyboard
+	_share_hint.visible = not touch
+	_share_hint.offset_left = maxf(10.0 * d, m.x)
+	_share_hint.offset_top = maxf(10.0 * d, m.y)
+	StatusOverlay.set_hidden(touch)
 
 func _create_space_environment():
 	# Endless tracks keep extending, so give them a deep decoration horizon

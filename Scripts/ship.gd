@@ -30,6 +30,8 @@ var _jumped := false  # no floor contact since the last jump
 var _autopilot_can_jump := true
 var _start_position: Vector3
 var _state := State.NORMAL
+var _warp_tween: Tween
+var _wait_serial := 0
 var _warp_trail: MeshInstance3D
 var _warp_trail_mesh: BoxMesh
 var _land_player: AudioStreamPlayer3D
@@ -63,6 +65,7 @@ const LAND_SOUND_VARIANTS := 5
 static var _land_sounds: Array[AudioStreamWAV] = []
 
 func _ready():
+	add_to_group("ship")
 	_start_position = global_position
 	_visual = Node3D.new()
 	add_child(_visual)
@@ -345,6 +348,7 @@ func start_warp():
 	add_child(_warp_trail)
 
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_warp_tween = tween
 	# Phase 1: Engine powers up - trail grows bright
 	tween.tween_property(_warp_trail, "scale:z", 20.0, 0.8)
 	tween.parallel().tween_property(_warp_trail, "position:z", 6.0, 0.8)
@@ -409,8 +413,30 @@ func start_explosion():
 		tween.tween_property(part, "scale", Vector3.ZERO, 0.4).set_delay(0.8)
 
 	visible = false
+	_wait_serial += 1
+	var serial := _wait_serial
 	var timer := get_tree().create_timer(1.5)
-	timer.timeout.connect(func(): exploded.emit())
+	timer.timeout.connect(func(): _end_explosion(serial))
+
+# The crash or finish is playing out and the ship takes no input
+func is_waiting() -> bool:
+	return _state != State.NORMAL
+
+# Ends the crash or finish wait now instead of when its timer runs out
+func skip_wait():
+	if _state == State.EXPLODING:
+		_end_explosion(_wait_serial)
+	elif _state == State.WARPING and _warp_tween and _warp_tween.is_valid():
+		_warp_tween.kill()
+		_warp_tween = null
+		warped.emit()
+
+# A timer from a crash that was already skipped or reset must not end the next one
+func _end_explosion(serial: int):
+	if serial != _wait_serial or _state != State.EXPLODING:
+		return
+	_wait_serial += 1
+	exploded.emit()
 
 func reset_ship():
 	PerfMonitor.mark("ship_reset")
