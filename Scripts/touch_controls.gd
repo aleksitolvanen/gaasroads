@@ -244,7 +244,7 @@ func buttons() -> Dictionary:
 	if _paused:
 		var pb := PANEL_BUTTON * dots()
 		var gap := px(12.0)
-		var list := [["resume", "RESUME"], ["restart", "RESTART"], ["menu", "MENU"]]
+		var list := [["resume", "RESUME"], ["restart", "RESTART"], ["glow", "GLOW ON" if GameState.glow_enabled else "GLOW OFF"], ["menu", "MENU"]]
 		if ScreenMode.button_shown():
 			list.append(["screen", ScreenMode.button_label().to_upper()])
 		var y := size.y * 0.5 - (pb.y * list.size() + gap * (list.size() - 1)) * 0.5
@@ -275,6 +275,8 @@ func _activate(name: String):
 			_release_all()
 		"resume":
 			_paused = false
+		"glow":
+			GameState.glow_enabled = not GameState.glow_enabled
 		"restart":
 			_paused = false
 			_release_all()

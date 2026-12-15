@@ -21,6 +21,9 @@ if (-not $SkipExport) {
 }
 if (-not (Test-Path "Builds/GaasRoads.html")) { throw "No web build in Builds/" }
 
+# The page's own files: the song, its script, the app manifest and icons
+Copy-Item "web/GaasRoads.*" "Builds"
+
 # Never publish a pack that carries anything but the game's own files
 & $Godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
 if ($LASTEXITCODE -ne 0) { throw "Pack check failed ($LASTEXITCODE)" }

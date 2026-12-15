@@ -95,6 +95,21 @@ wingtip ribbon ever spans more than its 0.11 s of flight (a streak across a
 jump, crash or restart), if a crash leaves the hull in one piece, or if an
 older hull banks or carries lights.
 
+### 3a. Lighter web page — `tests/test_web_page.gd`, `tests/test_publish_web.py`
+
+    godot --headless --audio-driver Dummy --path . -s tests/test_web_page.gd
+    python tests/test_publish_web.py
+
+The first checks that a session starts with glow off on a touch screen and on
+on a computer, and that on the web a landing thud 100 ms after another is
+dropped while one 300 ms after plays (the computer keeps every thud). The
+second checks that `publish_web.py` refuses a page folder without the song, with
+a song that is not an MP4 audio file, a page that does not load the script or
+manifest, or a manifest that opens with browser bars or names an unpublished
+icon. The page's own script, the audio player and the 1.5 dots per point cap run
+only in a browser; they were checked in Chrome at 844 x 390 points with three
+dots per point (see the pull request).
+
 ### 3b. Touch controls — `tests/test_touch_controls.gd`
 
 Real touch events on the real ship and Game scene at 844 x 390 points and 3

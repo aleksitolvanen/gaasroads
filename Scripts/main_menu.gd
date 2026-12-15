@@ -127,7 +127,7 @@ var _grow: Array[float] = []
 var _sub_labels: Array[Label] = []
 var _values: Array[Label] = []
 var _redraw: Timer
-# Touch: buttons by id (back, start, music, sound), what the lists show and
+# Touch: buttons by id (back, start, music, sound, glow), what the lists show and
 # where a finger lands. A first row of -1 follows the chosen row.
 var _buttons := {}
 var _bar_state := ""
@@ -251,7 +251,7 @@ func _build():
 		n.font = ThemeDB.fallback_font
 		add_child(n)
 		_home_names.append(n)
-	for id in ["back", "start", "music", "sound", "screen"]:
+	for id in ["back", "start", "music", "sound", "glow", "screen"]:
 		var b := _label("", Color.WHITE)
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(1, 1, 1, 0.12)
@@ -586,11 +586,11 @@ func _place_rows(opened: bool, replaced: bool):
 	_more.position = Vector2(f.x2, top_y + fit * step)
 
 func _bar_key() -> String:
-	return "%d|%d|%d|%s|%s|%s" % [_screen, int(Music.enabled), int(GameState.sfx_enabled), _fit.bar_y,
-			ScreenMode.button_label(), ScreenMode.button_shown()]
+	return "%d|%d|%d|%d|%s|%s|%s" % [_screen, int(Music.enabled), int(GameState.sfx_enabled), int(GameState.glow_enabled),
+			_fit.bar_y, ScreenMode.button_label(), ScreenMode.button_shown()]
 
-# The touch buttons along the bottom: back and start on the left, music and
-# sound on the right
+# The touch buttons along the bottom: back and start on the left, music, sound
+# and glow on the right
 func _place_bar():
 	var f := _fit
 	_bar_state = _bar_key()
@@ -599,15 +599,16 @@ func _place_bar():
 		"back": "Back", "start": "Start",
 		"music": "Music on" if Music.enabled else "Music off",
 		"sound": "Sound on" if GameState.sfx_enabled else "Sound off",
+		"glow": "Glow on" if GameState.glow_enabled else "Glow off",
 		"screen": ScreenMode.button_label(),
 	}
 	var shown := {"back": _screen != SCREEN_HOME, "start": _screen == SCREEN_SETTINGS,
-			"music": true, "sound": true, "screen": ScreenMode.button_shown()}
+			"music": true, "sound": true, "glow": true, "screen": ScreenMode.button_shown()}
 	var gap := 8.0 * d
+	var pad := 20.0 * d
 	var widths := {}
 	var total := -gap
-	var pad := 20.0 * d
-	for pass_no in 3:
+	for pass_no in 4:
 		widths.clear()
 		total = -gap
 		for id in _buttons:
@@ -626,6 +627,10 @@ func _place_bar():
 			# Off still shows dimmed, as it always has
 			texts["music"] = "Music"
 			texts["sound"] = "Sound"
+			texts["glow"] = "Glow"
+		elif pass_no == 2:
+			gap = 4.0 * d
+			pad = 8.0 * d
 	var margin := f.x if total + 2.0 * f.x <= size.x else 14.0 * d
 	var left := margin
 	var right := size.x - margin
@@ -634,14 +639,14 @@ func _place_bar():
 			_buttons[id].position = Vector2(left, f.bar_y)
 			_buttons[id].size = Vector2(widths[id], f.bar_h)
 			left += widths[id] + gap
-	for id in ["screen", "sound", "music"]:
+	var on := {"music": Music.enabled, "sound": GameState.sfx_enabled, "glow": GameState.glow_enabled, "screen": true}
+	for id in ["screen", "glow", "sound", "music"]:
 		if _buttons[id].visible:
 			right -= widths[id]
 			_buttons[id].position = Vector2(right, f.bar_y)
 			_buttons[id].size = Vector2(widths[id], f.bar_h)
 			right -= gap
-			var lit: bool = Music.enabled if id == "music" else (GameState.sfx_enabled if id == "sound" else true)
-			var dim := Color(0.72, 0.72, 0.78) if lit else Color(0.55, 0.55, 0.6)
+			var dim := Color(0.72, 0.72, 0.78) if on[id] else Color(0.55, 0.55, 0.6)
 			_buttons[id].add_theme_color_override("font_color", dim)
 
 func _row_value(i: int) -> String:
@@ -749,6 +754,8 @@ func _press_button(id: String):
 			GameState.sfx_enabled = not GameState.sfx_enabled
 		"screen":
 			ScreenMode.toggle()
+		"glow":
+			GameState.glow_enabled = not GameState.glow_enabled
 	_place_bar()
 
 func _input_home(event):

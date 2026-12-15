@@ -36,14 +36,15 @@ https://tolvanen.dev/gaasroads/
   landing bounce jumps; holding Space jumps again on every landing
 - C: share track — V (in menu): paste a shared track, L: load a track file
 - M: mute or unmute the music
-- G: glow on/off. It is on when the game starts; the status line at the bottom
-  right shows it. Switching it for the first time in a world can pause the
+- G: glow on/off. It is on when the game starts, except on a touch screen,
+  where it starts off and the Glow button in the menu or the pause panel turns
+  it on; the status line at the bottom right shows it. Switching it for the first time in a world can pause the
   game for a moment while the browser builds the other set of shaders
 - Escape or Q: back to menu
 - Touch, phone held sideways: a stick under the left thumb steers (sideways)
   and gives gas or brake (up or down); the whole right half of the screen
   jumps, and holding it acts as holding Space. The pause button opens resume,
-  restart and menu; GO ON skips the wait after a crash. The controls show once
+  restart, glow and menu; GO ON skips the wait after a crash. The controls show once
   the screen is touched and hide on a key press.
 - On a touch screen the menu works by touch: tap a world, tap a track to start
   it, drag a long list to scroll, and use the Back, Music and Sound buttons.
@@ -60,8 +61,21 @@ https://tolvanen.dev/gaasroads/
 The Web export preset is single-threaded (`variant/thread_support=false`), so
 the page needs no cross-origin isolation headers. A threaded build needs them,
 and itch.io's header is not supported by Safari, so the threaded build could
-not start there. Music and effects play as Web Audio samples, which stay low
-latency without threads.
+not start there. Effects play as Web Audio samples, which stay low latency
+without threads. The song does not: decoded as a sample it took about 250 MB,
+so the page plays it from its own file in an audio player instead.
+
+Files in `web/` belong beside the exported page and are not part of the pack:
+`GaasRoads.page.js` (the audio player for the song, started at the first key
+press or tap, repeating, switched by M or the Music button; `navigator.audioSession`
+set to `playback` so Safari plays with the silent switch on; and, on a touch
+screen, the canvas drawn at no more than 1.5 dots per point),
+`GaasRoads.song.m4a` (the song as AAC in an MP4 file, which Safari plays),
+and `GaasRoads.webmanifest` with two icons, which let a phone add the page to
+the home screen and open it without browser bars. The export preset's head
+include loads them. On the web a landing thud is also spaced at least 250 ms
+from the one before, as repeated sample playback closed an iPhone page in
+Godot issue 116750.
 
 - Release: `.\release-web.ps1` — exports the `Web` preset headless and pushes
   it to itch.io with [butler](https://itch.io/docs/butler/) (one-time
@@ -70,21 +84,28 @@ latency without threads.
   exports the same preset, writes the `gaasroads/` folder of that checkout and
   pushes its `master`, which publishes it. The site's host refuses files over
   25 MiB, so the engine file is cut into parts and a small loader in the page
-  joins them. Without `--push` the folder is only written. Godot comes from
+  joins them. It also copies `web/` into the folder and stops if the song is
+  not an MP4 audio file, a file is missing or the page does not load them.
+  Without `--push` the folder is only written. Godot comes from
   `--godot`, `$GODOT` or PATH
-- The pack holds only the game's own files: the preset leaves out `tests/` and
-  `Builds/` and takes level text from `Levels/` alone. Both publish scripts stop
-  before publishing if `tests/check_pack.gd` finds anything else in the pack;
+- The pack holds only the game's own files: the preset leaves out `tests/`,
+  `Builds/`, `web/` and the song in `Music/`, and takes level text from `Levels/`
+  alone. Both publish scripts stop before publishing if `tests/check_pack.gd`
+  finds anything else in the pack, the song included;
   a new game folder or root file has to be added to its list
 - Manual fallback: export the `Web` preset into `Builds/`, package with
-  `package-web.ps1`, upload the zip by hand
-- Test locally with `python serve_web.py` (any static server works)
+  `package-web.ps1` (or `package-web.sh`), which copy `web/` in, and upload the
+  zip by hand
+- Test locally with `python serve_web.py`, which serves `web/` for files
+  `Builds/` lacks (any other static server needs them copied into `Builds/`)
 
 ## Music
 
 One song, `Music/pointless_return.ogg`, plays on repeat from the lobby on and
 carries on between tracks. Browsers hold sound back until the first key press or
-click on the page, so in the web build the song starts then.
+click on the page, so in the web build the song starts then. The web build plays
+`web/GaasRoads.song.m4a` instead, made from the same song:
+`ffmpeg -i Music/pointless_return.ogg -c:a aac -b:a 128k -movflags +faststart web/GaasRoads.song.m4a`.
 
 ## Testing
 

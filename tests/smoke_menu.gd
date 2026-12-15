@@ -252,6 +252,12 @@ func _check_touch(menu):
 	_check(music.enabled != was_music, "the music button toggles music")
 	await _tap(menu, buttons["sound"].get_global_rect().get_center())
 	_check(gs.sfx_enabled != was_sound, "the sound button toggles sounds")
+	# Glow is off on a touch screen until its button turns it on, and the button says which
+	var was_glow: bool = gs.glow_enabled
+	await _tap(menu, buttons["glow"].get_global_rect().get_center())
+	_check(gs.glow_enabled != was_glow, "the glow button toggles glow")
+	_check(buttons["glow"].text == ("Glow on" if gs.glow_enabled else "Glow off"), "the glow button names its state")
+	gs.glow_enabled = was_glow
 	music.enabled = was_music
 	music._player.stream_paused = not was_music
 	gs.sfx_enabled = was_sound
@@ -384,7 +390,7 @@ func _check_touch_state(menu, ratio: int, problems: Array[String]):
 	var allowed: String = sm.tip() if sm.button_shown() and menu.size.y >= 340.0 * ratio else ""
 	if menu._hint.text != allowed:
 		problems.append("a key hint shows on touch")
-	for id in ["music", "sound"]:
+	for id in ["music", "sound", "glow"]:
 		var b: Label = menu._buttons[id]
 		if not b.visible or b.size.y < 44.0 * ratio - 1.0 or b.size.x < 44.0 * ratio - 1.0:
 			problems.append("the %s button is missing or under 44 points" % id)

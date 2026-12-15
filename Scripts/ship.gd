@@ -65,6 +65,12 @@ const JUMP_BUFFER_TICKS := 9
 
 const LAND_SOUND_VARIANTS := 5
 static var _land_sounds: Array[AudioStreamWAV] = []
+# On the web every play() of a sample adds to what the browser mixes, and a
+# phone's page that kept doing so for minutes was closed by the browser (Godot
+# issue 116750). A landing thud lasts 150 ms, so spacing them by this much
+# drops only what would have been heard as one.
+const WEB_SFX_GAP_MSEC := 250
+var _last_land_msec := -WEB_SFX_GAP_MSEC
 
 func _ready():
 	add_to_group("ship")
@@ -79,6 +85,15 @@ func _ready():
 		for i in LAND_SOUND_VARIANTS:
 			var freq := lerpf(60.0, 120.0, float(i) / float(LAND_SOUND_VARIANTS - 1))
 			_land_sounds.append(_generate_sound(freq, freq * 0.25, 0.15))
+
+# True when a landing thud may play now; the web build also keeps a gap between them
+func land_sound_due(web := OS.has_feature("web"), now := Time.get_ticks_msec()) -> bool:
+	if not web:
+		return true
+	if now - _last_land_msec < WEB_SFX_GAP_MSEC:
+		return false
+	_last_land_msec = now
+	return true
 
 func _create_sfx_player() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
@@ -221,7 +236,7 @@ func _physics_process(delta):
 			_can_jump = true
 			_bouncing = true
 			# Bongo-like landing thud — only for significant impacts
-			if impact > 2.0 and GameState.sfx_enabled:
+			if impact > 2.0 and GameState.sfx_enabled and land_sound_due():
 				PerfMonitor.mark("land_sfx")
 				var t := clampf(impact / 15.0, 0.0, 1.0)
 				var vol := clampf(impact / 12.0, 0.3, 0.8)

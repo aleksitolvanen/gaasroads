@@ -263,6 +263,10 @@ func _check_game():
 	sm.mode = "fullscreen"
 	_check(_tc.buttons().has("screen") and safe.encloses(_tc.buttons().screen.rect), "the pause panel offers the screen button inside the safe area")
 	sm.mode = ""
+	var glow_before: bool = gs.glow_enabled
+	await _tap(_tc.buttons().glow.rect.get_center())
+	_check(gs.glow_enabled != glow_before and paused, "the pause panel's glow button flips glow and keeps the pause")
+	gs.glow_enabled = glow_before
 	await _tap(_tc.buttons().resume.rect.get_center())
 	_check(not paused, "resume continues the game")
 
