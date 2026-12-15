@@ -161,7 +161,7 @@ func _check_return_by_keys(size: Vector2i, ratio: float, finish: bool):
 	if finish:
 		while not current_scene._level_ready:
 			await process_frame
-		# Just past the finish line, 5 m behind the last row
+		# Just past the finish line, which is 5 m past the last row
 		current_scene._ship.global_position.z = current_scene._level_end_z - 5.5
 	else:
 		await _press(KEY_ESCAPE)
