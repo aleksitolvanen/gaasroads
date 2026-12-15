@@ -122,8 +122,6 @@ func _ready():
 		if GROUPS[g]["save_id"] == GameState.menu_group:
 			_sel = g
 	_update_home()
-	if Music.current_group < 0:
-		Music.play_for_group(1)
 
 func _key(event, keycode) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == keycode
