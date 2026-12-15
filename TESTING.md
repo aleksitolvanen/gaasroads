@@ -70,9 +70,12 @@ presses the buttons. On touch, a window too short for eight names 44 points
 apart scrolls them instead. Every world's description must take one line at all
 these sizes, so keep a new one to a few words. A longer text, which the test puts
 in itself, must wrap when the menu opens on its world and when a resize leaves no
-room for one line. About 20 seconds. It writes a throwaway save file, never
-`completed.cfg`. Headless runs draw nothing, so look at the menu in a window after
-changing `Scripts/menu_text.gdshader`.
+room for one line. It also starts a level and leaves it by Escape (at 1280 x 720
+and both phone sizes), by the finish gate and by the touch pause button, and
+requires the menu to come back with that level chosen in its world's list, where
+Up and Down move between the levels at once. About 25 seconds. It writes a
+throwaway save file, never `completed.cfg`. Headless runs draw nothing, so look
+at the menu in a window after changing `Scripts/menu_text.gdshader`.
 
 `smoke_warmup.gd` loads one level of each theme, a generated Worm-theme track
 and an endless run, sets off the finish and then the crash effects, and fails
@@ -186,8 +189,9 @@ reports its real length (`PERF MONITOR OK`).
 ### 4a. Level catalog — `tests/test_level_catalog.gd`
 
 The menu's list and `Levels/` hold the same levels: every listed level has its
-file, every file is listed, no two entries share a name to save under, and
-each world lists three levels.
+file, every file is listed, no two entries share a name to save under, each
+world lists three levels, and the worlds stand in the order asked for, The Grid
+first.
 
     godot --headless --path . -s tests/test_level_catalog.gd
 
@@ -460,10 +464,10 @@ numbers, so a new world takes the next free number and no number moves.
    tracks as well, add it to the Theme row of `CUSTOM_OPTIONS` and
    `CUSTOM_DISPLAY`.
 4. Levels: three, each by the checklist above.
-5. Tests: its name in `WORLDS` of `tests/test_jump_window.gd`, a case of
-   its own in `tests/smoke_warmup.gd`, which loads one level of each theme,
-   and, if it has a tile shader, its row in `WORLDS` of
-   `tests/test_tile_materials.gd`.
+5. Tests: its name in `WORLDS` of `tests/test_jump_window.gd` and, at its place
+   in the menu, in `WORLDS` of `tests/test_level_catalog.gd`, a case of its own
+   in `tests/smoke_warmup.gd`, which loads one level of each theme, and, if it
+   has a tile shader, its row in `WORLDS` of `tests/test_tile_materials.gd`.
    `tests/gen_constraints.gd` and the catalog test pick it up from the tables.
 6. Run everything under "When game mechanics change" below, then look at the
    menu and one level of the world in a window, and in a browser with an

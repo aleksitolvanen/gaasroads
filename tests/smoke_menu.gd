@@ -24,6 +24,12 @@
 # world and when a resize takes the room away. It once ran past its column and off
 # the side of an upright phone until another world was chosen.
 #
+# Coming back, from the owner's ask: The Grid is chosen when the game opens, and
+# after a level the menu has that level's world open with the level chosen, so Up and
+# Down move between its levels with no key before them. Escape then shows the worlds.
+# Checked with real key and touch events after leaving by Escape, by the finish gate
+# and by the touch pause button, at a computer's size and both ways of holding a phone.
+#
 # Run:  godot --headless --path . -s tests/smoke_menu.gd
 # Pass: "MENU SMOKE OK". Uses a throwaway save file, never completed.cfg.
 extends SceneTree
@@ -55,6 +61,7 @@ func _run():
 	var menu = current_scene
 
 	_check(menu._home_names.size() == menu.GROUPS.size(), "one home entry per group")
+	_check(_chosen_world() == "THE GRID" and _chosen_row() == "", "the game opens on the worlds with The Grid chosen, not %s" % _chosen_world())
 	var settings := -1
 	for g in menu.GROUPS.size():
 		if menu.GROUPS[g]["kind"] == "settings":
@@ -75,7 +82,7 @@ func _run():
 	await _check_touch(menu)
 
 	root.size = Vector2i(1280, 720)
-	menu._open_group(0)
+	menu._open_group(_world(menu, "nebula"))
 	menu._track = 1
 	menu._start_game()
 	while not current_scene is Node3D:
@@ -87,32 +94,15 @@ func _run():
 	_check(status.get_theme_font_size("font_size") == 11 and status.autowrap_mode == TextServer.AUTOWRAP_OFF,
 			"the status line in a level is 11 px on one line")
 
-	# A tap on a world and then on a track starts that track
-	gs.set_touch_active(true)
-	change_scene_to_file("res://Scenes/MainMenu.tscn")
-	await process_frame
-	while not current_scene is Control:
-		await process_frame
-	menu = current_scene
-	menu.pixel_ratio = 3.0
-	root.size = Vector2i(844, 390) * 3
-	await process_frame
-	await process_frame
-	await _tap(menu, menu._name_bands[3].get_center())
-	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == 3, "a tap on a world opens it")
-	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
-	while not current_scene is Node3D:
-		await process_frame
-	_check(gs.selected_level == "res://Levels/grid_bitstream.txt", "a tap on a track starts it: %s" % gs.selected_level)
+	await _press(KEY_ESCAPE)
+	await _menu_opens(1.0)
+	await _press(KEY_ESCAPE)
+	await _check_return_by_keys(Vector2i(1280, 720), 1.0, false)
+	await _check_return_by_keys(Vector2i(1280, 720), 1.0, true)
+	await _check_return_by_keys(Vector2i(844, 390) * 3, 3.0, false)
+	await _check_return_by_keys(Vector2i(390, 844) * 3, 3.0, false)
+	await _check_return_by_touch()
 
-	# The Grid, as a world the menu does not open on by itself
-	change_scene_to_file("res://Scenes/MainMenu.tscn")
-	await process_frame
-	while not current_scene is Control:
-		await process_frame
-	_check(current_scene._sel == 3, "the menu comes back to the world a track was started from, chose %d" % current_scene._sel)
-
-	gs.set_touch_active(false)
 	await _check_long_subtitle(Vector2i(1280, 720))
 	await _check_long_subtitle(Vector2i(360, 640))
 	menu = current_scene
@@ -135,12 +125,99 @@ func _run():
 	printerr("MENU SMOKE FAILED: %d failures, %d window states" % [_failures.size(), _failed_states])
 	quit(1)
 
-# The menu as it opens after a run on The Grid, before any key or touch, with a
-# long text under that world
+func _world(menu, prefix: String) -> int:
+	return menu.groups.find_custom(func(info): return info["prefix"] == prefix)
+
+func _chosen_world() -> String:
+	return current_scene._home_names[current_scene._sel].text
+
+# The level marked on screen as the one Enter starts, or "" while the worlds are active
+func _chosen_row() -> String:
+	for label in current_scene._sub_labels:
+		if label.is_visible_in_tree() and label.text.begins_with("> "):
+			return label.text.trim_prefix("> ")
+	return ""
+
+func _menu_opens(ratio: float):
+	while not current_scene is Control:
+		await process_frame
+	current_scene.pixel_ratio = ratio
+	current_scene._layout()
+	await process_frame
+
+# From the list of worlds into Solar Burn's second level, out of it, and back to the worlds
+func _check_return_by_keys(size: Vector2i, ratio: float, finish: bool):
+	root.size = size
+	await _menu_opens(ratio)
+	for i in current_scene.groups.size():
+		if _chosen_world() == "SOLAR BURN":
+			break
+		await _press(KEY_DOWN)
+	for key in [KEY_ENTER, KEY_DOWN, KEY_ENTER]:
+		await _press(key)
+	while not current_scene is Node3D:
+		await process_frame
+	_check(root.get_node("GameState").selected_level == "res://Levels/solar_transit.txt", "the keys start Transit")
+	if finish:
+		while not current_scene._level_ready:
+			await process_frame
+		# Just past the finish line, which is 5 m past the last row
+		current_scene._ship.global_position.z = current_scene._level_end_z - 5.5
+	else:
+		await _press(KEY_ESCAPE)
+	await _menu_opens(ratio)
+	await _check_back_on("SOLAR BURN", ["Aphelion", "Transit", "Perihelion"], "DARK MATTER",
+			"after %s at %d x %d" % ["the finish" if finish else "Escape", size.x, size.y])
+
+# A tap on a world and then on a track starts that track; the pause button leaves it
+func _check_return_by_touch():
+	var gs = root.get_node("GameState")
+	var controls = root.get_node("TouchControls")
+	controls.scale_override = 3.0
+	gs.set_touch_active(true)
+	root.size = Vector2i(844, 390) * 3
+	await _menu_opens(3.0)
+	var menu = current_scene
+	var grid := _world(menu, "grid")
+	# The worlds scroll on a screen this low
+	await _drag(menu, menu._name_bands[menu._sel].get_center(), Vector2(0, menu._names_step * menu.groups.size()))
+	await _tap(menu, menu._name_bands[grid].get_center())
+	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == grid, "a tap on a world opens it")
+	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
+	while not current_scene is Node3D:
+		await process_frame
+	_check(gs.selected_level == "res://Levels/grid_bitstream.txt", "a tap on a track starts it: %s" % gs.selected_level)
+	await process_frame
+	for button in ["pause", "menu"]:
+		var at: Vector2 = controls.buttons()[button].rect.get_center()
+		for pressed in [true, false]:
+			Input.parse_input_event(_event(0, pressed, at))
+			await process_frame
+	await _menu_opens(3.0)
+	_check(gs.touch_active, "the menu is in touch mode after the pause button")
+	await _check_back_on("THE GRID", ["Bootstrap", "Bitstream", "Overclock"], "NEBULA RUN", "after the pause button")
+	controls.scale_override = 0.0
+
+# The menu as it stands after the second of a world's three levels, before any key
+func _check_back_on(world: String, levels: Array, next_world: String, when: String):
+	_check(_chosen_world() == world and _chosen_row() == levels[1],
+			"%s the menu is on %s, %s, not %s, '%s'" % [when, world, levels[1], _chosen_world(), _chosen_row()])
+	await _press(KEY_DOWN)
+	_check(_chosen_row() == levels[2], "%s Down chooses %s, not '%s'" % [when, levels[2], _chosen_row()])
+	await _press(KEY_UP)
+	await _press(KEY_UP)
+	_check(_chosen_row() == levels[0], "%s Up chooses %s, not '%s'" % [when, levels[0], _chosen_row()])
+	await _press(KEY_ESCAPE)
+	_check(_chosen_world() == world and _chosen_row() == "", "%s Escape shows the worlds with %s chosen" % [when, world])
+	await _press(KEY_DOWN)
+	_check(_chosen_world() == next_world, "%s and Escape, Down chooses %s, not %s" % [when, next_world, _chosen_world()])
+
+# The menu as it opens with The Grid chosen, before any key or touch, with a long
+# text under that world
 func _check_long_subtitle(size: Vector2i):
 	root.size = size
 	var menu = load("res://Scenes/MainMenu.tscn").instantiate()
-	menu.groups[3]["sub"] = LONG_SUB
+	menu.groups[_world(menu, "grid")]["sub"] = LONG_SUB
 	current_scene.free()
 	root.add_child(menu)
 	current_scene = menu
@@ -168,11 +245,12 @@ func _wait(seconds: float):
 	await create_timer(seconds).timeout
 
 func _press(key: Key):
-	var event := InputEventKey.new()
-	event.keycode = key
-	event.pressed = true
-	Input.parse_input_event(event)
-	await process_frame
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
 	await process_frame
 
 func _check_motion(menu):

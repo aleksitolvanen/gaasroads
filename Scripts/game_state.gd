@@ -18,7 +18,9 @@ var sfx_enabled := true
 var classical_mode := true
 var autopilot := false
 # Prefix of the world the menu opens on
-var menu_group := "nebula"
+var menu_group := "grid"
+# Row of that world's list the menu opens on, -1 to open on the list of worlds
+var menu_track := -1
 var ship_style := 0
 # True from the first screen touch until the next key press. The one shared
 # check for showing touch controls, touch-sized text and the lighter page.
