@@ -34,6 +34,11 @@ var _best_times: Dictionary = {}
 
 func _ready():
 	_load()
+	# A phone or tablet starts in touch mode, so the first tap already lands on the menu
+	if OS.has_feature("web"):
+		touch_active = bool(JavaScriptBridge.eval("window.matchMedia('(pointer: coarse)').matches"))
+	else:
+		touch_active = DisplayServer.is_touchscreen_available()
 
 func set_touch_active(on: bool):
 	if touch_active == on:

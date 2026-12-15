@@ -11,6 +11,13 @@
 # once a level starts. From the same plan: with reduced motion nothing animates,
 # and the names are drawn again only once a resize has rested.
 #
+# Touch, from the ask to make the menu playable on a phone: with
+# GameState.touch_active, tapping a world opens it, tapping a track starts it,
+# dragging scrolls long lists, and back, music and sound are buttons. Rows are
+# 44 points apart, no key hint shows, and no two texts overlap or leave the
+# window at 844 x 390 and 390 x 844 points with three pixels per point, and at
+# two more phone sizes. A computer's menu has no touch buttons and keeps its hint.
+#
 # Run:  godot --headless --path . -s tests/smoke_menu.gd
 # Pass: "MENU SMOKE OK". Uses a throwaway save file, never completed.cfg.
 extends SceneTree
@@ -57,6 +64,7 @@ func _run():
 	await _check_motion(menu)
 	await _check_resize_wait(menu)
 	await _check_layout(menu)
+	await _check_touch(menu)
 
 	root.size = Vector2i(1280, 720)
 	menu._open_group(0)
@@ -70,6 +78,26 @@ func _run():
 	var status: Label = root.get_node("StatusOverlay")._label
 	_check(status.get_theme_font_size("font_size") == 11 and status.autowrap_mode == TextServer.AUTOWRAP_OFF,
 			"the status line in a level is 11 px on one line")
+
+	# A tap on a world and then on a track starts that track
+	gs.set_touch_active(true)
+	change_scene_to_file("res://Scenes/MainMenu.tscn")
+	await process_frame
+	while not current_scene is Control:
+		await process_frame
+	menu = current_scene
+	menu.pixel_ratio = 3.0
+	root.size = Vector2i(844, 390) * 3
+	await process_frame
+	await process_frame
+	await _tap(menu, menu._name_bands[3].get_center())
+	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == 3, "a tap on a world opens it")
+	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
+	while not current_scene is Node3D:
+		await process_frame
+	_check(gs.selected_level == "res://Levels/grid_2.txt", "a tap on a track starts it: %s" % gs.selected_level)
+	_check(status.is_visible_in_tree() and status.get_theme_font_size("font_size") == 11,
+			"the status line is back in a level after touch")
 
 	DirAccess.remove_absolute(TEST_SAVE)
 	if _failures.is_empty():
@@ -130,6 +158,109 @@ func _check_motion(menu):
 	_check(still._mat.get_shader_parameter("t") == still_t, "the other names keep still")
 	menu.reduce_motion = was
 
+func _event(index: int, pressed: bool, at: Vector2) -> InputEventScreenTouch:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.pressed = pressed
+	event.position = at
+	return event
+
+func _tap(menu, at: Vector2):
+	menu._input(_event(0, true, at))
+	await process_frame
+	menu._input(_event(0, false, at))
+	await process_frame
+
+# A finger down at `at`, moved by `by` in steps, then lifted
+func _drag(menu, at: Vector2, by: Vector2):
+	menu._input(_event(0, true, at))
+	var pos := at
+	for i in 10:
+		var move := InputEventScreenDrag.new()
+		move.index = 0
+		move.relative = by / 10.0
+		pos += move.relative
+		move.position = pos
+		menu._input(move)
+		await process_frame
+	menu._input(_event(0, false, pos))
+	await process_frame
+
+func _check_touch(menu):
+	var gs = root.get_node("GameState")
+	var music = root.get_node("Music")
+	gs.set_touch_active(false)
+	menu.pixel_ratio = 1.0
+	root.size = Vector2i(1280, 720)
+	await process_frame
+	await process_frame
+	_check(menu._hint.text != "", "a computer's menu keeps its key hint")
+	_check(not menu._buttons["music"].visible and not menu._buttons["back"].visible, "a computer's menu has no touch buttons")
+
+	gs.set_touch_active(true)
+	await process_frame
+	menu.pixel_ratio = 3.0
+	for size in [Vector2i(844, 390), Vector2i(390, 844)]:
+		await _check_size(menu, size * 3, 3)
+	menu.pixel_ratio = 2.0
+	await _check_size(menu, Vector2i(360, 640) * 2, 2)
+	menu.pixel_ratio = 1.0
+	await _check_size(menu, Vector2i(1024, 768), 1)
+
+	menu.pixel_ratio = 3.0
+	root.size = Vector2i(844, 390) * 3
+	await process_frame
+	await process_frame
+	menu._sel = 0
+	menu._update_home()
+	menu._close_sub()
+	var buttons: Dictionary = menu._buttons
+	# Back appears once a world is open and brings the worlds back
+	await _tap(menu, menu._name_bands[menu._names_top + 1].get_center())
+	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == menu._names_top + 1, "a tap on a world opens it")
+	await _tap(menu, buttons["back"].get_global_rect().get_center())
+	_check(menu._screen == menu.SCREEN_HOME, "Back closes the world")
+	# Music and sound buttons flip their settings
+	var was_music: bool = music.enabled
+	var was_sound: bool = gs.sfx_enabled
+	await _tap(menu, buttons["music"].get_global_rect().get_center())
+	_check(music.enabled != was_music, "the music button toggles music")
+	await _tap(menu, buttons["sound"].get_global_rect().get_center())
+	_check(gs.sfx_enabled != was_sound, "the sound button toggles sounds")
+	music.enabled = was_music
+	music._player.stream_paused = not was_music
+	gs.sfx_enabled = was_sound
+	# A drag scrolls the world list and taps nothing
+	_check(menu._fit.shown < menu.groups.size(), "the worlds need scrolling at 844 x 390")
+	var top: int = menu._names_top
+	await _drag(menu, menu._name_bands[top].get_center(), Vector2(0, -menu._names_step * 1.2))
+	_check(menu._names_top == top + 1 and menu._screen == menu.SCREEN_HOME, "dragging up moves the world list one row")
+	await _drag(menu, menu._name_bands[menu._names_top].get_center(), Vector2(0, menu._names_step * 1.2))
+	_check(menu._names_top == top, "dragging down moves it back")
+	# A 12-track list scrolls under the finger and starts nothing
+	menu._open_group(0)
+	await process_frame
+	_check(menu._rows_top == 0 and menu._sub_labels[0].visible, "the list opens at its first row")
+	var rows: Rect2 = menu._rows_rect
+	await _drag(menu, rows.get_center(), Vector2(0, -menu._row_step * 2.3))
+	_check(menu._rows_top == 2 and menu._screen == menu.SCREEN_TRACKS, "dragging up moves the track list two rows")
+	_check(not menu._sub_labels[0].visible and menu._sub_labels[2].visible, "the rows follow the drag")
+	# Settings rows change on a tap and Start launches
+	var settings: int = menu.groups.size() - 1
+	menu._open_group(settings)
+	await process_frame
+	var before: int = menu._cidx(0)
+	await _tap(menu, menu._sub_labels[0].get_global_rect().get_center())
+	_check(menu._cidx(0) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a setting changes it")
+	gs.custom_idx[0] = before
+	_check(buttons["start"].visible, "Start shows on the settings screen")
+	menu._close_sub()
+	menu.pixel_ratio = 1.0
+	gs.set_touch_active(false)
+	root.size = Vector2i(1280, 720)
+	await process_frame
+	await process_frame
+
 func _check_resize_wait(menu):
 	root.size = Vector2i(1280, 720)
 	await _wait(0.4)
@@ -186,7 +317,7 @@ func _check_size(menu, size: Vector2i, ratio: int):
 		for name_node in menu._home_names:
 			shown += int(name_node.is_visible_in_tree())
 		_check_state(menu, size, ratio, "%d chosen" % g,
-				"" if shown == worlds else "only %d of %d names show" % [shown, worlds])
+				"" if shown == worlds or _scrolls(menu, shown) else "only %d of %d names show" % [shown, worlds])
 	for g in worlds:
 		menu._open_group(g)
 		# The last row, so that a long list has to scroll to it
@@ -197,10 +328,16 @@ func _check_size(menu, size: Vector2i, ratio: int):
 		_check_state(menu, size, ratio, "%d opened" % g, missing)
 		menu._close_sub()
 
+# On touch a short window keeps names 44 points apart and scrolls the rest
+func _scrolls(menu, shown: int) -> bool:
+	return root.get_node("GameState").touch_active and shown == menu._fit.shown and shown >= 5
+
 func _check_state(menu, size: Vector2i, ratio: int, state: String, problem: String):
 	var problems: Array[String] = []
 	if problem != "":
 		problems.append(problem)
+	if root.get_node("GameState").touch_active:
+		_check_touch_state(menu, ratio, problems)
 	var texts := _texts(menu)
 	for i in texts.size():
 		var box: Rect2 = texts[i].box
@@ -215,6 +352,21 @@ func _check_state(menu, size: Vector2i, ratio: int, state: String, problem: Stri
 	if not problems.is_empty():
 		_failed_states += 1
 		_failures.append("%dx%d @%d, %s: %s" % [size.x, size.y, ratio, state, ", ".join(problems.slice(0, 3))])
+
+func _check_touch_state(menu, ratio: int, problems: Array[String]):
+	if menu._hint.text != "":
+		problems.append("a key hint shows on touch")
+	for id in ["music", "sound"]:
+		var b: Label = menu._buttons[id]
+		if not b.visible or b.size.y < 44.0 * ratio - 1.0 or b.size.x < 44.0 * ratio - 1.0:
+			problems.append("the %s button is missing or under 44 points" % id)
+	var last := -1.0
+	for label in menu._sub_labels:
+		if label.visible:
+			if last >= 0.0 and absf(label.position.y - last - 44.0 * ratio) > 1.0:
+				problems.append("rows are not 44 points apart")
+				break
+			last = label.position.y
 
 # Every text on screen with the box its ink takes
 func _texts(menu) -> Array:
@@ -235,6 +387,8 @@ func _texts(menu) -> Array:
 		elif label in menu._sub_labels or label in menu._values:
 			kind = "row"
 		var y := rect.position.y
+		if label.vertical_alignment == VERTICAL_ALIGNMENT_CENTER:
+			y += (rect.size.y - _font.get_height(px) * _lines(label, px).size()) * 0.5
 		for line in _lines(label, px):
 			var width := _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 			var x := rect.position.x

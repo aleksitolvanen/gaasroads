@@ -98,6 +98,10 @@ const FX := {"nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5, "bloom":
 const GROW_TIME := 0.14
 # Seconds after the last window size change before the names are drawn again
 const REDRAW_WAIT := 0.2
+# Touch: points from one row to the next, and the height of a button
+const TOUCH_ROW := 44.0
+# Touch: a finger that moves this many points is scrolling, not tapping
+const TAP_SLOP := 10.0
 
 # GROUPS is read-only; the menu reads this copy, so a test can lengthen a track list
 var groups: Array = GROUPS.duplicate(true)
@@ -123,6 +127,25 @@ var _grow: Array[float] = []
 var _sub_labels: Array[Label] = []
 var _values: Array[Label] = []
 var _redraw: Timer
+# Touch: buttons by id (back, start, music, sound), what the lists show and
+# where a finger lands. A first row of -1 follows the chosen row.
+var _buttons := {}
+var _bar_state := ""
+var _names_first := -1
+var _names_top := 0
+var _names_step := 1.0
+var _name_bands: Array[Rect2] = []
+var _rows_first := -1
+var _rows_top := 0
+var _row_step := 1.0
+var _rows_rect := Rect2()
+var _touch_frame := -1
+var _pressed := false
+var _finger := 0
+var _press_pos := Vector2.ZERO
+var _press_in_rows := false
+var _dragging := false
+var _drag_acc := 0.0
 
 # Sizes and places for the current window, in pixels
 class Fit:
@@ -152,6 +175,9 @@ class Fit:
 	var y_list: float
 	var list_height: float
 	var y_hint: float
+	var touch: bool
+	var bar_y: float   # top of the touch buttons
+	var bar_h: float
 
 func _ready():
 	if OS.has_feature("web"):
@@ -172,11 +198,18 @@ func _ready():
 	add_child(_redraw)
 	resized.connect(_layout)
 	StatusOverlay.text_changed.connect(_layout)
+	GameState.touch_active_changed.connect(_on_touch_active_changed)
 	_layout()
 
 func _exit_tree():
 	StatusOverlay.text_changed.disconnect(_layout)
+	GameState.touch_active_changed.disconnect(_on_touch_active_changed)
 	StatusOverlay.reset_size()
+	StatusOverlay.show_line(true)
+
+func _on_touch_active_changed():
+	_touch_frame = Engine.get_process_frames()
+	_layout()
 
 func _build():
 	if GameState.background_texture:
@@ -216,6 +249,16 @@ func _build():
 		n.font = ThemeDB.fallback_font
 		add_child(n)
 		_home_names.append(n)
+	for id in ["back", "start", "music", "sound"]:
+		var b := _label("", Color.WHITE)
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(1, 1, 1, 0.12)
+		box.set_corner_radius_all(6)
+		b.add_theme_stylebox_override("normal", box)
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		b.visible = false
+		_buttons[id] = b
 
 func _label(text: String, color: Color) -> Label:
 	var l := Label.new()
@@ -238,6 +281,8 @@ func _process(delta: float):
 			_home_names[i].set_time(_clock + i * 3.7)
 	if moved:
 		_place()
+	elif _fit and GameState.touch_active and _bar_state != _bar_key():
+		_place_bar()
 
 # ---------------- layout ----------------
 # One scale for the whole block, from the window's height and width. Text never
@@ -278,6 +323,7 @@ func _layout():
 	f.title = at.call(64.0, 26.0)
 	f.row = at.call(23.0, 14.0)
 	f.status = at.call(11.5, 11.0)
+	f.touch = GameState.touch_active
 
 	f.x = maxf(margin * f.scale * (1.0 if w > h else 0.6), 14.0 * d)
 	if not f.beside and w > h * 1.2:
@@ -297,6 +343,8 @@ func _layout():
 
 	f.status_lines = 1 if StatusOverlay.line_width(f.status) < w - 2.0 * f.status else 2
 	StatusOverlay.fit(f.status, f.status_lines, w)
+	# The buttons show the music and sound state, so the line has no job here
+	StatusOverlay.show_line(not f.touch)
 	_fit_height(f, h)
 	_fit = f
 
@@ -318,6 +366,8 @@ func _layout():
 func _fit_height(f: Fit, h: float):
 	var font := ThemeDB.fallback_font
 	f.pitch = maxf(45.0 * f.scale, f.small * 1.34)
+	if f.touch:
+		f.pitch = maxf(f.pitch, TOUCH_ROW * pixel_ratio)
 	f.chosen = f.big * 1.2 + f.sub * 1.5 + f.pitch * 0.3
 	# Any world's subtitle may take two lines; reserve for it so nothing above moves
 	var wraps := range(groups.size()).any(func(g): return _text_width(_group_subtitle(g), f.sub) > f.sub_width)
@@ -329,6 +379,10 @@ func _fit_height(f: Fit, h: float):
 	var status_height := f.status * (0.6 + 1.4 * f.status_lines)
 	var hint_height := maxf(f.note * 1.5 + status_height * 0.5, status_height) if apart \
 			else f.note * 1.45 + status_height
+	if f.touch:
+		f.bar_h = TOUCH_ROW * pixel_ratio
+		f.bar_y = size.y - f.bar_h - 10.0 * pixel_ratio
+		hint_height = size.y - f.bar_y + 6.0 * pixel_ratio
 	var pad := maxf(34.0 * f.scale, 8.0 * pixel_ratio)
 	f.show_title = true
 	f.show_tag = true
@@ -344,7 +398,7 @@ func _fit_height(f: Fit, h: float):
 	if f.pitch * others + f.tall > left:
 		f.show_tag = false
 		left = room.call()
-	if f.pitch * others + f.tall > left:
+	if f.pitch * others + f.tall > left and not f.touch:
 		f.pitch = maxf(f.small * 1.15, (left - f.tall) / others)
 	if f.pitch * others + f.tall > left:
 		f.show_title = false
@@ -389,6 +443,9 @@ func _font(l: Label, px: int):
 
 func _set_hint(f: Fit):
 	var long := size.x > 620.0 * pixel_ratio
+	if f.touch:
+		_hint.text = ""
+		return
 	match _screen:
 		SCREEN_HOME:
 			_hint.text = "Enter: select   |   V: paste track   |   L: load track file" if long \
@@ -429,6 +486,14 @@ func _place():
 	_sub.text = _group_subtitle(_sel)
 	var y := f.y_list
 	var first := clampi(_sel - f.shown / 2, 0, groups.size() - f.shown)
+	if _names_first >= 0:
+		first = clampi(_names_first, 0, groups.size() - f.shown)
+		_names_first = first
+	_names_top = first
+	_names_step = f.pitch
+	var band_right := f.x2 - 22.0 * f.scale if f.beside else size.x
+	_name_bands.clear()
+	_name_bands.resize(groups.size())
 	for i in _home_names.size():
 		var n := _home_names[i]
 		n.visible = i >= first and i < first + f.shown and (not replaced or i == _sel)
@@ -450,9 +515,12 @@ func _place():
 			_sub.size = Vector2(f.sub_width if two_lines else 0.0, 0.0)
 			# Only once the list has opened room for it, so it never crosses a name
 			_sub.modulate.a = clampf(grown * 4.0 - 3.0, 0.0, 1.0)
-		y += lerpf(f.pitch, f.tall if two_lines else f.chosen, grown)
+		var band := lerpf(f.pitch, f.tall if two_lines else f.chosen, grown)
+		_name_bands[i] = Rect2(0.0, y, band_right, band)
+		y += band
 
 	_place_rows(opened, replaced)
+	_place_bar()
 	_set_hint(f)
 	_hint.position = Vector2(f.x, f.y_hint)
 	_hint.size = Vector2.ZERO
@@ -468,10 +536,18 @@ func _place_rows(opened: bool, replaced: bool):
 	var height := (f.y_list + f.list_height if f.beside else f.y_hint) - top_y
 	var count := names.size()
 	var step := clampf(height / maxi(1, count), f.row * 1.35, f.row * 1.75)
+	if f.touch:
+		step = TOUCH_ROW * pixel_ratio
 	var more_height := f.note * 1.6 if step * count > height + 1.0 else 0.0
 	var fit := clampi(int((height - more_height) / step), 1, count)
 	var current := _track if opened else 0
 	var top := clampi(current - fit / 2, 0, count - fit)
+	if _rows_first >= 0:
+		top = clampi(_rows_first, 0, count - fit)
+		_rows_first = top
+	_rows_top = top
+	_row_step = step
+	_rows_rect = Rect2(f.x2 - 12.0 * pixel_ratio, top_y, f.rows_width + 24.0 * pixel_ratio, step * fit) if shown else Rect2()
 
 	_rule.visible = f.beside
 	_rule.color = Color(info["color"], 0.9 if opened else 0.35)
@@ -490,7 +566,9 @@ func _place_rows(opened: bool, replaced: bool):
 		if info.get("endless_track", -1) == i:
 			color = Color(1.0, 0.5, 0.47) if chosen else Color(0.9, 0.52, 0.5)
 		label.text = ("> %s" if chosen else "%s") % names[i]
-		label.position = Vector2(f.x2, top_y + (i - top) * step)
+		# On touch each row is a band, its text in the middle
+		var lift := (step - ThemeDB.fallback_font.get_height(f.row)) * 0.5 if f.touch else 0.0
+		label.position = Vector2(f.x2, top_y + (i - top) * step + lift)
 		value.text = _row_value(i)
 		value.size = Vector2(f.rows_width, 0.0)
 		value.position = label.position
@@ -501,6 +579,50 @@ func _place_rows(opened: bool, replaced: bool):
 	_more.text = "%d of %d  -  more below" % [current + 1, count] if top + fit < count \
 			else "%d of %d" % [current + 1, count]
 	_more.position = Vector2(f.x2, top_y + fit * step)
+
+func _bar_key() -> String:
+	return "%d|%d|%d|%s" % [_screen, int(Music.enabled), int(GameState.sfx_enabled), _fit.bar_y]
+
+# The touch buttons along the bottom: back and start on the left, music and
+# sound on the right
+func _place_bar():
+	var f := _fit
+	_bar_state = _bar_key()
+	var d := pixel_ratio
+	var texts := {
+		"back": "Back", "start": "Start",
+		"music": "Music on" if Music.enabled else "Music off",
+		"sound": "Sound on" if GameState.sfx_enabled else "Sound off",
+	}
+	var shown := {"back": _screen != SCREEN_HOME, "start": _screen == SCREEN_SETTINGS,
+			"music": true, "sound": true}
+	var gap := 8.0 * d
+	var widths := {}
+	var total := -gap
+	for id in _buttons:
+		_buttons[id].visible = f.touch and shown[id]
+		if _buttons[id].visible:
+			_font(_buttons[id], f.row)
+			_buttons[id].text = texts[id]
+			widths[id] = _text_width(texts[id], f.row) + 20.0 * d
+			total += widths[id] + gap
+	var margin := f.x if total + 2.0 * f.x <= size.x else 14.0 * d
+	var left := margin
+	var right := size.x - margin
+	for id in ["back", "start"]:
+		if _buttons[id].visible:
+			_buttons[id].position = Vector2(left, f.bar_y)
+			_buttons[id].size = Vector2(widths[id], f.bar_h)
+			left += widths[id] + gap
+	for id in ["sound", "music"]:
+		if _buttons[id].visible:
+			right -= widths[id]
+			_buttons[id].position = Vector2(right, f.bar_y)
+			_buttons[id].size = Vector2(widths[id], f.bar_h)
+			right -= gap
+			var dim := Color(0.72, 0.72, 0.78) if (Music.enabled if id == "music" else GameState.sfx_enabled) \
+					else Color(0.55, 0.55, 0.6)
+			_buttons[id].add_theme_color_override("font_color", dim)
 
 func _row_value(i: int) -> String:
 	var info: Dictionary = groups[_sel]
@@ -517,6 +639,12 @@ func _key(event, keycode) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == keycode
 
 func _input(event):
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_input_touch(event)
+		return
+	if event is InputEventKey and event.pressed:
+		_names_first = -1
+		_rows_first = -1
 	match _screen:
 		SCREEN_HOME:
 			_input_home(event)
@@ -524,6 +652,82 @@ func _input(event):
 			_input_tracks(event)
 		SCREEN_SETTINGS:
 			_input_settings(event)
+
+# A finger that stays put taps; one that moves scrolls the list it started on
+func _input_touch(event):
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if _pressed:
+				return  # a second finger
+
+			if not GameState.touch_active:
+				# The first touch only brings up the touch controls
+				GameState.set_touch_active(true)
+				return
+			if _touch_frame == Engine.get_process_frames():
+				return
+			_pressed = true
+			_finger = event.index
+			_dragging = false
+			_drag_acc = 0.0
+			_press_pos = event.position
+			_press_in_rows = _rows_rect.has_point(event.position)
+		elif _pressed and event.index == _finger:
+			if not _dragging:
+				_tap(_press_pos)
+			_pressed = false
+	elif _pressed and event.index == _finger:
+		if not _dragging and event.position.distance_to(_press_pos) > TAP_SLOP * pixel_ratio:
+			_dragging = true
+		if _dragging:
+			_drag(event.relative.y)
+
+func _drag(dy: float):
+	var rows := _press_in_rows
+	if not rows and _screen != SCREEN_HOME and not _fit.beside:
+		return
+	var unit := _row_step if rows else _names_step
+	# The list follows the finger one whole row at a time
+	_drag_acc -= dy
+	while absf(_drag_acc) >= unit:
+		var dir := 1 if _drag_acc > 0.0 else -1
+		_drag_acc -= dir * unit
+		if rows:
+			_rows_first = _rows_top + dir
+		else:
+			_names_first = _names_top + dir
+		_place()
+
+func _tap(at: Vector2):
+	for id in _buttons:
+		var b: Label = _buttons[id]
+		if b.visible and Rect2(b.position, b.size).has_point(at):
+			_press_button(id)
+			return
+	if _rows_rect.has_point(at):
+		_track = _rows_top + int((at.y - _rows_rect.position.y) / _row_step)
+		if groups[_sel]["kind"] == "settings":
+			_adjust_custom(1)
+		else:
+			_start_game()
+		return
+	for i in _name_bands.size():
+		if _name_bands[i].has_point(at):
+			if _screen == SCREEN_HOME or i != _sel:
+				_open_group(i)
+			return
+
+func _press_button(id: String):
+	match id:
+		"back":
+			_close_sub()
+		"start":
+			_start_game()
+		"music":
+			Music.toggle()
+		"sound":
+			GameState.sfx_enabled = not GameState.sfx_enabled
+	_place_bar()
 
 func _input_home(event):
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
@@ -606,6 +810,7 @@ func _open_group(g: int):
 	_sel = g
 	GameState.menu_group = groups[g]["save_id"]
 	_track = 0
+	_rows_first = -1
 	_screen = SCREEN_SETTINGS if groups[g]["kind"] == "settings" else SCREEN_TRACKS
 	_build_rows()
 	_place()

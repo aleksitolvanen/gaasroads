@@ -58,7 +58,12 @@ pixels per point), with each world chosen and opened, 12 tracks in a world and
 the longest status line: no two texts overlap or leave the window, all eight
 names show, the chosen row is in view and no text is under its smallest size. It
 also checks that only the chosen name moves, that reduced motion holds it still,
-and that names are redrawn only once a resize has rested. About 20 seconds. It
+and that names are redrawn only once a resize has rested. With
+`GameState.touch_active` it repeats the layout checks at 844 x 390 and 390 x 844
+points (three pixels per point) and two more sizes, requiring rows 44 points
+apart, no key hint and 44-point music and sound buttons, and it taps, drags and
+presses the buttons. On touch, a window too short for eight names 44 points
+apart scrolls them instead. About 20 seconds. It
 writes a throwaway save file, never `completed.cfg`. Headless runs draw nothing,
 so look at the menu in a window after changing `Scripts/menu_text.gdshader`.
 
