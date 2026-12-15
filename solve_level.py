@@ -15,6 +15,12 @@ both modes the whole landing bounce, down to 0.05 below the landing height,
 also allows a jump. Pass
 --normal for the free-steering dev mode.
 
+A level of more than 500 rows is searched with a decision every 15 ticks
+(250 ms) and a 300 s budget unless --k or --budget says otherwise: at the
+usual 3 ticks the search of a level that long runs out of its limits before
+the goal. A tape found at 15 ticks is also a run at 3, since each of its
+inputs is five 3-tick inputs in a row.
+
 Usage:
   python solve_level.py                    # all Levels/*.txt
   python solve_level.py Levels/nebula_1.txt --budget 120
@@ -46,6 +52,12 @@ TUNNEL_CEIL = 1.1
 GROUP_GRAVITY = [20.0, 20.0, 12.0, 8.0, 16.0, 24.0, 7.0, 14.0]
 GROUP_JUMP = [8.0, 8.0, 10.0, 7.8, 8.5, 9.5, 7.0, 9.0]
 THEMES = {"cosmic": 0, "nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5, "bloom": 6, "wormhole": 7}
+
+# Search defaults by level length (rows in the file, runway not counted):
+# ticks each input is held, wall-clock seconds
+LONG_LEVEL_ROWS = 500
+DEFAULT_K, DEFAULT_BUDGET = 3, 60.0
+LONG_K, LONG_BUDGET = 15, 300.0
 
 # thr, lat, jump
 INPUTS = [(t, l, j) for t in (1, 0, -1) for l in (0, -1, 1) for j in (False, True)]
@@ -381,8 +393,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="*")
     ap.add_argument("--theme", type=int, default=None)
-    ap.add_argument("--budget", type=float, default=60.0)
-    ap.add_argument("--k", type=int, default=3)
+    ap.add_argument("--budget", type=float, default=None,
+                    help="wall-clock seconds per level (default 60; 300 for a level of more than 500 rows)")
+    ap.add_argument("--k", type=int, default=None,
+                    help="ticks each input is held (default 3; 15 for a level of more than 500 rows)")
     ap.add_argument("--tape", default=None)
     ap.add_argument("--dump-trace", default=None,
                     help="write the winning tape's per-entry trajectory (debug aid for tape replay)")
@@ -409,11 +423,14 @@ def main():
             print(f"{Path(f).name:<15} unreadable: {e}", file=sys.stderr)
             any_fail = True
             continue
+        long_level = len(tops) - 24 > LONG_LEVEL_ROWS
+        k = args.k if args.k is not None else (LONG_K if long_level else DEFAULT_K)
+        budget = args.budget if args.budget is not None else (LONG_BUDGET if long_level else DEFAULT_BUDGET)
         t0 = time.monotonic()
         swaps = find_portal_swaps(tops, tun) if theme == 7 else None
         verdict, u, states, tape = solve(
-            tops, tun, GROUP_GRAVITY[theme], GROUP_JUMP[theme], args.budget,
-            args.k, strict=not args.exploits, stall_limit=args.stall,
+            tops, tun, GROUP_GRAVITY[theme], GROUP_JUMP[theme], budget,
+            k, strict=not args.exploits, stall_limit=args.stall,
             classical=not args.normal, trace_path=args.dump_trace,
             portal_swaps=swaps
         )
@@ -421,7 +438,7 @@ def main():
         row = u / 2.0 - 24  # file-relative row reached
         extra = ""
         if verdict == "COMPLETABLE":
-            extra = f"tape {len(tape)} inputs ({len(tape) * args.k / 60.0:.1f}s)"
+            extra = f"tape {len(tape)} inputs ({len(tape) * k / 60.0:.1f}s)"
             if args.tape:
                 keys = {1: "W", 0: ".", -1: "S"}
                 lines = [

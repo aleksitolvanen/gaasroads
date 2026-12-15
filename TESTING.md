@@ -102,22 +102,33 @@ Flags:
 | Flag | Meaning |
 |---|---|
 | `--theme N` | 0 Cosmic, 1 Nebula, 2 Solar, 3 Dark, 4 Grid, 5 Graveyard, 6 Bloom, 7 Wormhole (default: from filename prefix) |
-| `--budget S` | wall-clock seconds per level (default 60) |
-| `--k N` | ticks each input is held; 3 = 20 Hz decisions (lower = superhuman precision) |
+| `--budget S` | wall-clock seconds per level (default 60; 300 for a level of more than 500 rows) |
+| `--k N` | ticks each input is held; 3 = 20 Hz decisions (lower = superhuman precision). Default 3; 15 for a level of more than 500 rows |
 | `--stall N` | expansions without frontier progress before giving up (default 400k) |
 | `--exploits` | allow the banked air-jump (pre-fix shipped physics; the game now expires it with the coyote window) |
 | `--normal` | simulate normal mode (free air steering) instead of classical |
 | `--tape F` | write the winning input tape (`W/S` + `A/D` + `J` per line) |
 | `--dump-trace F` | write the winning tape's per-entry trajectory (reference for the tape-replay harness) |
 
-Expected: all 20 authored levels report `COMPLETABLE`, most within a few
-seconds. The slowest is `bloom_2` at about 30 s; the other hand-made level,
-`wreck_2`, takes a few seconds.
+Expected: all 26 authored levels report `COMPLETABLE`, and the whole run
+takes about four minutes. The 20 levels of up to 428 rows mostly take a few
+seconds each; the slowest of them is `bloom_2` at about 30 s.
+
+**Long levels**: the last track of each group is 850 to 975 rows long. A
+level of more than 500 rows is searched with a decision every 250 ms and a
+300 s budget, the same as `--k 15 --budget 300`; either flag still sets its
+own half. At 50 ms decisions and 60 s the search runs out of its limits
+before the goal on five of the six. A tape found at 15 ticks per input is
+also a run at 3 ticks, since each of its inputs is five 3-tick inputs in a
+row. Search times: `nebula_6` about 2 s, `solar_6` 14 s, `dark_6` 80 s,
+`grid_2` 6 s, `wreck_3` 7 s and `bloom_3` 55 s.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
 jumps) can hide behind millions of states — before trusting a "no" on a
 suspicious level, retry with `--stall 5000000 --budget 600`. State bucketing
-can in principle cause a false "no", never a false "yes".
+can in principle cause a false "no", never a false "yes". On a level of more
+than 500 rows a "no" is also relative to the coarse default decisions: retry
+with `--k 5` or `--k 3` as well.
 
 ### 6. Track texture analyzer — `analyze_levels.py`
 
@@ -142,16 +153,39 @@ Authored sets are regenerated reproducibly with fixed seeds:
 then re-verify with the solver (step 5) — every regenerated level must be
 `COMPLETABLE`. Originals live in `raw/levels_original/`.
 
-`regen_levels.gd` writes only the nebula, solar and dark sets. Two levels
-are drawn by hand and have no seed, so nothing regenerates them — edit the
-text files directly and never overwrite them with generator output:
+`regen_levels.gd` writes only tracks 1 to 5 of the nebula, solar and dark
+sets. Eight levels are drawn by hand and have no seed, so nothing regenerates
+them — edit the text files directly and never overwrite them with generator
+output:
 
 | File | Track | What it asks of the player |
 |---|---|---|
 | `Levels/wreck_2.txt` | The Graveyard 2, Dead Reckoning | speed control: a walled bend that punishes full throttle, a choice between a slow trench and a climb, then three gaps between short wrecks that are comfortable at around two thirds speed |
 | `Levels/bloom_2.txt` | The Bloom 2, Thistledown | long low-gravity glides whose length is set with the throttle in the air, including two pads that each stand higher than the last and a long drop from the top |
+| `Levels/nebula_6.txt` | Nebula Run 6, Cadence | rhythm: held Space jumps on every landing, so the pads set the beat and the throttle keeps it while the gaps shrink, grow, change sides and climb |
+| `Levels/solar_6.txt` | Solar Burn 6, Perihelion | height as timing: walls up to eight tiles tall want an early jump, and every drop ends in a bounce to jump from |
+| `Levels/dark_6.txt` | Dark Matter 6, Event Horizon | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
+| `Levels/grid_2.txt` | The Grid 2, Overclock | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at |
+| `Levels/wreck_3.txt` | The Graveyard 3, Breaker's Yard | braking and winning speed back under heavy gravity: slotted walls and walled bends want braking, the gaps after them want full speed |
+| `Levels/bloom_3.txt` | The Bloom 3, Dandelion Clock | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
+
+The last six are the long levels, each the last track of its group. Each
+builds one idea over six to eight sections, has one fork whose two ways both
+lead on, and has landings as short as four rows in its last section.
 
 After editing one, rerun the solver on it and the tape replay (step 8).
+
+For a long level the tape replay says less. At 15 ticks per input its 50
+compared entries span 12.5 s instead of 2.5 s, far enough for the open-loop
+drift step 8 describes. It passes on `nebula_6` and `solar_6` and fails on
+`dark_6`, `grid_2`, `wreck_3` and `bloom_3`, where the solver's run leans on
+moves the game does not repeat without correction, such as riding the
+outermost centimetres of a plate's side or stopping to hop at the road's
+edge. Those four failures come from the solver's run, not from the level.
+When the long levels were added, each was flown from the menu to the finish
+in the real game by a scripted pilot that corrects speed and line toward a
+planned run. That pilot is not part of this repository, so after editing a
+long level, play it.
 
 ### 7. Adversarial probes — `tests/make_adversarial.py`
 
@@ -200,10 +234,11 @@ Pass: `TAPE REPLAY OK`, exit code 0. The level's group, and so its gravity
 and jump, comes from the filename prefix (all eight are known: cosmic,
 nebula, solar, dark, grid, wreck, bloom, wormhole). Run at least one level
 per group after any physics change (non-default `--k` goes as a fourth
-argument). Full-tape survival is deliberately not required: engine contact
-resolution differs from the analytic port by millimetres per touch, which
-accumulates into open-loop desync deep into a level — expected, and not
-what this guards.
+argument; the tape of a level of more than 500 rows holds each input for 15
+ticks unless `--k` said otherwise). Full-tape survival is deliberately not
+required: engine contact resolution differs from the analytic port by
+millimetres per touch, which accumulates into open-loop desync deep into a
+level — expected, and not what this guards.
 
 ### 9. Jump after landing — `tests/test_jump_window.gd`
 
