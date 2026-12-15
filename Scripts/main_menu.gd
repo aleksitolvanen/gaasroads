@@ -845,10 +845,13 @@ func _drag(dy: float):
 	while absf(_drag_acc) >= unit:
 		var dir := 1 if _drag_acc > 0.0 else -1
 		_drag_acc -= dir * unit
+		var first := (_rows_top if rows else _names_top) + dir
+		if first < 0:
+			continue  # stored, -1 would send the list back to the chosen row
 		if rows:
-			_rows_first = _rows_top + dir
+			_rows_first = first
 		else:
-			_names_first = _names_top + dir
+			_names_first = first
 		_place()
 
 func _tap(at: Vector2):

@@ -32,6 +32,8 @@
 # From a bug: a drag that takes the chosen world out of the list hides its
 # description too, and dragging it back brings both. The description once stayed
 # behind under another world's name.
+# From a bug: the worlds and the rows beside them, dragged past their first one, stay
+# there. With a later one chosen they once jumped back down to it.
 #
 # Coming back, from the owner's ask: The Grid is chosen when the game opens, and
 # after a level the menu has that level's world open with the level chosen, so Up and
@@ -406,6 +408,13 @@ func _check_description_scrolls(menu, world: String, away: Vector2):
 	await _drag(menu, menu._name_bands[menu._names_top].get_center(), -away)
 	_check(_described_world(menu) == world, "dragged back, %s has its description under it, not '%s'" % [world, _described_world(menu)])
 
+# The text of the topmost of a list's names or rows on screen
+func _first_shown(list: Array) -> String:
+	for entry in list:
+		if entry.is_visible_in_tree():
+			return entry.text
+	return ""
+
 func _check_touch(menu):
 	var gs = root.get_node("GameState")
 	var music = root.get_node("Music")
@@ -496,6 +505,9 @@ func _check_touch(menu):
 	await _tap(menu, menu._name_bands[_world(menu, "gen")].get_center())
 	await _tap(menu, buttons["back"].get_global_rect().get_center())
 	await _check_description_scrolls(menu, "PROCEDURAL", two_rows)
+	await _drag(menu, menu._name_bands[menu._names_top].get_center(), Vector2(0, menu._names_step * (menu._names_top + 1.3)))
+	_check(_first_shown(menu._home_names) == "THE GRID",
+			"dragged one row past the first, the worlds start at THE GRID, not %s" % _first_shown(menu._home_names))
 	# A 12-track list scrolls under the finger and starts nothing
 	menu._open_group(0)
 	await process_frame
@@ -518,6 +530,14 @@ func _check_touch(menu):
 	await _tap(menu, menu._sub_labels[4].get_global_rect().get_center())
 	_check(menu._cidx(0) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a custom track's row changes it")
 	gs.custom_idx[0] = before
+	var sharpness: int = menu._cidx(7)
+	await _drag(menu, menu._rows_rect.get_center(), Vector2(0, -menu._row_step * menu._sub_labels.size()))
+	await _tap(menu, menu._sub_labels.back().get_global_rect().get_center())
+	_check(_chosen_row() == "Sharpness", "a tap chooses the last of the settings, not '%s'" % _chosen_row())
+	gs.custom_idx[7] = sharpness
+	await _drag(menu, menu._rows_rect.get_center(), Vector2(0, menu._row_step * (menu._rows_top + 1.3)))
+	_check(_first_shown(menu._sub_labels) == "Controls",
+			"dragged one row past the first, the settings start at Controls, not %s" % _first_shown(menu._sub_labels))
 	_check(buttons["start"].visible, "Start shows on the settings screen")
 	menu._close_sub()
 	# After Back the rows stand beside the worlds and still take a tap
