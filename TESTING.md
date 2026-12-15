@@ -197,7 +197,7 @@ moves the game does not repeat without correction, such as riding the
 outermost centimetres of a plate's side or stopping to hop at the road's
 edge. Those three failures come from the solver's run, not from the level.
 When the long levels were added, and again when Cadence, Overclock and
-Breaker's Yard were redrawn, each was flown from the menu to the finish in
+Breaker's Yard were changed, each was flown from the menu to the finish in
 the real game by a scripted pilot that corrects speed and line toward a
 planned run. That pilot is not part of this repository, so after editing a
 long level, play it.
