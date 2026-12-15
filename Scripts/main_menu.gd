@@ -87,7 +87,7 @@ const GROUPS := [
 	},
 	{
 		"name": "SETTINGS",
-		"sub": "build your own track",
+		"sub": "sound, glow, your own track",
 		"color": Color(0.6, 0.6, 0.68),
 		"prefix": "custom", "theme": -1, "kind": "settings",
 		"tracks": [],
@@ -102,6 +102,11 @@ const GEN_PRESETS := [
 	{"length": 500, "max_height": 6, "tunnel_weight": 20, "narrow_weight": 25, "gap_weight": 15, "tunnel_lane_weight": 15, "sharpness": 0.08, "theme": 2},
 	{"length": 0, "max_height": 5, "tunnel_weight": 15, "narrow_weight": 20, "gap_weight": 12, "tunnel_lane_weight": 10, "sharpness": 0.10, "theme": 3, "endless": true},
 ]
+
+# The on/off rows at the top of the settings, by the id of the touch button that
+# flips the same state
+const SWITCHES := ["music", "sound", "glow"]
+const SWITCH_NAMES := ["Music", "Sounds", "Glow"]
 
 const CUSTOM_NAMES := ["Length", "Max Height", "Tunnels", "Narrow", "Theme", "Gaps", "Lane Tunnels", "Sharpness"]
 const CUSTOM_OPTIONS := [
@@ -157,6 +162,7 @@ var _sub: Label
 var _hint: Label
 var _more: Label
 var _rule: ColorRect
+var _split: ColorRect  # between the on/off rows and the custom track's
 var _home_names: Array[MenuName] = []
 var _grow: Array[float] = []
 var _sub_labels: Array[Label] = []
@@ -284,6 +290,9 @@ func _build():
 	_more = _label("", Color(0.68, 0.68, 0.74))
 	_rule = ColorRect.new()
 	add_child(_rule)
+	_split = ColorRect.new()
+	_split.color = Color(1, 1, 1, 0.22)
+	add_child(_split)
 	for info in groups:
 		var n := MenuName.new()
 		n.text = info["name"]
@@ -417,8 +426,12 @@ func _fit_height(f: Fit, h: float):
 	f.tall = f.chosen + (font.get_height(f.sub) if wraps else 0.0)
 
 	_set_hint(f)
-	# The hint and the status line share the bottom row when both fit on it
-	var apart := _text_width(_hint.text, f.note) + StatusOverlay.line_width(f.status) + f.x + 30.0 * pixel_ratio < size.x
+	# The hint and the status line share the bottom row when both fit on it. Another
+	# screen or row changes the hint without a new layout, so the widest one counts.
+	var hint_width := 0.0
+	for hint in _key_hints():
+		hint_width = maxf(hint_width, _text_width(hint, f.note))
+	var apart := hint_width + StatusOverlay.line_width(f.status) + f.x + 30.0 * pixel_ratio < size.x
 	var status_height := f.status * (0.6 + 1.4 * f.status_lines)
 	var hint_height := maxf(f.note * 1.5 + status_height * 0.5, status_height) if apart \
 			else f.note * 1.45 + status_height
@@ -486,25 +499,28 @@ func _text_width(text: String, px: int) -> float:
 func _font(l: Label, px: int):
 	l.add_theme_font_size_override("font_size", px)
 
+# The key hint of each screen in the SCREEN_ order, then the one for an on/off row
+func _key_hints() -> Array[String]:
+	if size.x > 620.0 * pixel_ratio:
+		return ["Enter: select   |   V: paste track   |   L: load track file",
+				"Enter: launch   |   Esc: back",
+				"A/D or Z/X: adjust   |   Enter: launch   |   Esc: back",
+				"A/D or Enter: switch   |   Esc: back"]
+	return ["Enter: select  |  V: paste  |  L: load",
+			"Enter: launch   |   Esc: back",
+			"A/D: adjust  |  Enter: launch  |  Esc: back",
+			"A/D or Enter: switch  |  Esc: back"]
+
 func _set_hint(f: Fit):
-	var long := size.x > 620.0 * pixel_ratio
 	if f.touch:
 		# On a window this low the line would cost the list a name; the pause screen has it
 		_hint.text = ScreenMode.tip() if ScreenMode.button_shown() and size.y >= 340.0 * pixel_ratio else ""
 		return
-	match _screen:
-		SCREEN_HOME:
-			_hint.text = "Enter: select   |   V: paste track   |   L: load track file" if long \
-					else "Enter: select  |  V: paste  |  L: load"
-		SCREEN_SETTINGS:
-			_hint.text = "A/D or Z/X: adjust   |   Enter: launch   |   Esc: back" if long \
-					else "A/D: adjust  |  Enter: launch  |  Esc: back"
-		SCREEN_TRACKS:
-			_hint.text = "Enter: launch   |   Esc: back"
+	_hint.text = _key_hints()[3 if _on_switch() else _screen]
 
 func _rows() -> Array:
 	if groups[_sel]["kind"] == "settings":
-		return CUSTOM_NAMES
+		return SWITCH_NAMES + CUSTOM_NAMES
 	return groups[_sel]["tracks"].map(func(track): return track["name"])
 
 func _level_key(info: Dictionary, track: int) -> String:
@@ -588,7 +604,10 @@ func _place_rows(opened: bool, replaced: bool):
 	var names := _rows()
 	var shown := f.beside or replaced
 	var top_y := f.y_list if f.beside else f.y_list + f.tall + f.row * 0.5
-	var height := (f.y_list + f.list_height if f.beside else f.y_hint) - top_y
+	var bottom := f.y_list + f.list_height if f.beside else f.y_hint
+	if replaced and not f.touch:
+		bottom -= f.note * 0.7  # the last row stands clear of the key hint
+	var height := bottom - top_y
 	var count := names.size()
 	var step := clampf(height / maxi(1, count), f.row * 1.35, f.row * 1.75)
 	if f.touch:
@@ -608,6 +627,10 @@ func _place_rows(opened: bool, replaced: bool):
 	_rule.color = Color(info["color"], 0.9 if opened else 0.35)
 	_rule.position = Vector2(f.x2 - 22.0 * f.scale, top_y)
 	_rule.size = Vector2(maxf(2.0, 2.0 * f.scale), step * fit)
+	var above := SWITCHES.size() - top
+	_split.visible = shown and info["kind"] == "settings" and above > 0 and above < fit
+	_split.position = Vector2(f.x2, top_y + above * step)
+	_split.size = Vector2(f.rows_width, maxf(1.0, pixel_ratio))
 
 	for i in count:
 		var label := _sub_labels[i]
@@ -702,7 +725,10 @@ func _place_bar():
 func _row_value(i: int) -> String:
 	var info: Dictionary = groups[_sel]
 	if info["kind"] == "settings":
-		return CUSTOM_DISPLAY[i][_cidx(i)]
+		if i < SWITCHES.size():
+			return "On" if _is_on(SWITCHES[i]) else "Off"
+		var row := i - SWITCHES.size()
+		return CUSTOM_DISPLAY[row][_cidx(row)]
 	if info.get("endless_track", -1) == i:
 		return "%dm" % int(GameState.endless_best_dist) if GameState.endless_best_dist > 0.0 else ""
 	var key := _level_key(info, i)
@@ -783,7 +809,7 @@ func _tap(at: Vector2):
 	if _rows_rect.has_point(at):
 		_track = _rows_top + int((at.y - _rows_rect.position.y) / _row_step)
 		if groups[_sel]["kind"] == "settings":
-			_adjust_custom(1)
+			_adjust_setting(1)
 		else:
 			_start_game()
 		return
@@ -799,15 +825,28 @@ func _press_button(id: String):
 			_close_sub()
 		"start":
 			_start_game()
+		"screen":
+			ScreenMode.toggle()
+		_:
+			_flip(id)
+	_place_bar()
+
+func _is_on(id: String) -> bool:
+	match id:
+		"music":
+			return Music.enabled
+		"sound":
+			return GameState.sfx_enabled
+	return GameState.glow_enabled
+
+func _flip(id: String):
+	match id:
 		"music":
 			Music.toggle()
 		"sound":
 			GameState.sfx_enabled = not GameState.sfx_enabled
-		"screen":
-			ScreenMode.toggle()
 		"glow":
 			GameState.glow_enabled = not GameState.glow_enabled
-	_place_bar()
 
 func _input_home(event):
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
@@ -837,7 +876,7 @@ func _input_tracks(event):
 		_close_sub()
 
 func _input_settings(event):
-	var rows := CUSTOM_NAMES.size()
+	var rows := _rows().size()
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
 		_track = (_track + 1) % rows
 		_place()
@@ -845,18 +884,29 @@ func _input_settings(event):
 		_track = (_track - 1 + rows) % rows
 		_place()
 	elif event.is_action_pressed("ui_right") or _key(event, KEY_D) or _key(event, KEY_X):
-		_adjust_custom(1)
+		_adjust_setting(1)
 	elif event.is_action_pressed("ui_left") or _key(event, KEY_A) or _key(event, KEY_Z):
-		_adjust_custom(-1)
+		_adjust_setting(-1)
 	elif event.is_action_pressed("ui_accept"):
-		_start_game()
+		if _on_switch():
+			_adjust_setting(1)
+		else:
+			_start_game()
 	elif event.is_action_pressed("ui_cancel") or _key(event, KEY_Q):
 		_close_sub()
 
-func _adjust_custom(dir: int):
-	var opts: int = CUSTOM_OPTIONS[_track].size()
-	GameState.custom_idx[_track] = (_cidx(_track) + dir + opts) % opts
-	GameState.save_custom_idx()
+func _on_switch() -> bool:
+	return _screen == SCREEN_SETTINGS and _track < SWITCHES.size()
+
+func _adjust_setting(dir: int):
+	# Not _on_switch(): on touch the rows also take a tap while the worlds are in charge
+	if _track < SWITCHES.size():
+		_flip(SWITCHES[_track])
+	else:
+		var row := _track - SWITCHES.size()
+		var opts: int = CUSTOM_OPTIONS[row].size()
+		GameState.custom_idx[row] = (_cidx(row) + dir + opts) % opts
+		GameState.save_custom_idx()
 	_place()
 
 func _cidx(row: int) -> int:

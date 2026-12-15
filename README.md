@@ -39,11 +39,13 @@ https://tolvanen.dev/gaasroads/
 - Space: jump. A tap up to 150 ms before landing or any time during the
   landing bounce jumps; holding Space jumps again on every landing
 - C: share track — V (in menu): paste a shared track, L: load a track file
-- M: mute or unmute the music
-- G: glow on/off. It is on when the game starts, except on a touch screen,
-  where it starts off and the Glow button in the menu or the pause panel turns
-  it on; the status line at the bottom right shows it. Switching it for the first time in a world can pause the
-  game for a moment while the browser builds the other set of shaders
+- M: music on/off — N: sounds on/off — G: glow on/off. The status line at the
+  bottom right shows all three with their keys, and Settings in the menu has a
+  row for each: A/D or Enter switches it, or a tap
+- Glow is on when the game starts, except on a touch screen, where it starts
+  off and the Glow button in the menu or the pause panel, or its row in
+  Settings, turns it on. Switching it for the first time in a world can pause
+  the game for a moment while the browser builds the other set of shaders
 - Escape or Q: back to menu, with the level just left chosen in its world's list
 - Touch, phone held sideways: a stick under the left thumb steers (sideways)
   and gives gas or brake (up or down); the whole right half of the screen
@@ -51,7 +53,8 @@ https://tolvanen.dev/gaasroads/
   restart, glow and menu; GO ON skips the wait after a crash. The controls show once
   the screen is touched and hide on a key press.
 - On a touch screen the menu works by touch: tap a world, tap a track to start
-  it, drag a long list to scroll, and use the Back, Music and Sound buttons.
+  it, drag a long list to scroll, and use the Back, Music, Sound and Glow
+  buttons.
 - A full-screen button sits beside them in the menu and in a level's pause
   screen, on touch screens only. Where the browser can do it (Android), it
   takes the page full screen and locks the screen sideways; leaving full screen

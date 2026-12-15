@@ -15,6 +15,8 @@ var elapsed_time := 0.0
 var endless_best_dist := 0.0
 var custom_idx := [2, 2, 1, 1, 0, 2, 1, 2]
 var sfx_enabled := true
+# The only mode players get: no key, setting or saved value turns it off. The
+# free-steering code in ship.gd stays, and tests reach it through this flag.
 var classical_mode := true
 var autopilot := false
 # Prefix of the world the menu opens on

@@ -100,20 +100,20 @@ func _run():
 	await process_frame
 	var status: Label = root.get_node("StatusOverlay")._label
 	_check(game._env.glow_enabled, "Nebula Run must start with glow on")
-	_check(status.text.contains("Glow: ON"), "status line must say Glow: ON, says: " + status.text)
+	_check(status.text.contains("Glow (G): ON"), "status line must say Glow (G): ON, says: " + status.text)
 	_check(game._warmup == null, "no warmup may run once the level is ready")
 	var warmup: Node = root.get_node("ShaderWarmup")
 	_check(warmup.is_warm(1, true) and not warmup.is_warm(1, false), "GET READY must have warmed glow on and not glow off")
 	var kept_on: Array = warmup._kept[[1, true]]
 	await _press_g()
 	_check(not gs.glow_enabled and not game._env.glow_enabled, "G must switch glow off at once")
-	_check(status.text.contains("Glow: OFF"), "status line must say Glow: OFF, says: " + status.text)
+	_check(status.text.contains("Glow (G): OFF"), "status line must say Glow (G): OFF, says: " + status.text)
 	_check(game._camera.cull_mask == 0xFFFFF, "a warmup during play must leave the world in view")
 	await process_frame
 	_check(warmup.is_warm(1, false) and game._warmup == null, "the first switch to glow off must warm that state within three frames of the key press")
 	await _press_g()
 	_check(gs.glow_enabled and game._env.glow_enabled, "G must switch glow back on at once")
-	_check(status.text.contains("Glow: ON"), "status line must say Glow: ON again, says: " + status.text)
+	_check(status.text.contains("Glow (G): ON"), "status line must say Glow (G): ON again, says: " + status.text)
 	await process_frame
 	_check(is_same(warmup._kept[[1, true]], kept_on) and game._warmup == null, "glow on was warmed behind GET READY: switching back must start no warmup")
 
