@@ -100,6 +100,20 @@ wingtip ribbon ever spans more than its 0.11 s of flight (a streak across a
 jump, crash or restart), if a crash leaves the hull in one piece, or if an
 older hull banks or carries lights.
 
+### 3-1. Track tile materials — `tests/test_tile_materials.gd`
+
+Loads the short level of each of the six worlds and checks that every block
+is drawn with that world's tile shader (`Scripts/fx/tile_*.gdshader`), that a
+block's material carries the block's own height, which the shader draws the
+line under a side's top edge from, and that a tunnel's arch keeps its plain
+wall material. A generated Worm-theme track must keep its plain tiles.
+
+    godot --headless --audio-driver Dummy --path . -s tests/test_tile_materials.gd
+
+Pass: `TILE MATERIALS OK`, exit code 0. A headless run draws nothing, so after
+changing a tile shader look at its world in a window, and check that a block's
+edges still stand out against its side and the sky.
+
 ### 3a. Lighter web page — `tests/test_web_page.gd`, `tests/test_publish_web.py`
 
     godot --headless --audio-driver Dummy --path . -s tests/test_web_page.gd
@@ -438,14 +452,18 @@ numbers, so a new world takes the next free number and no number moves.
    `tests/test_tape_replay.gd`.
 2. Look: its sky, scenery, lights and tile colour where `Scripts/game.gd`
    reads `GameState.selected_group`, and its sky and glow in `WORLDS` of
-   `Scripts/fx/level_fx.gd`.
+   `Scripts/fx/level_fx.gd`. Its tiles are plain unless it gets a tile shader
+   of its own: a `Scripts/fx/tile_<world>.gdshader` named in `TILE_SHADERS`
+   and given its colours in `tile_material`, both in `level_fx.gd`.
 3. Menu: its entry in `GROUPS` (`Scripts/main_menu.gd`) with name, subtitle,
    colour, prefix, theme, kind `tracks` and its tracks. To offer it to custom
    tracks as well, add it to the Theme row of `CUSTOM_OPTIONS` and
    `CUSTOM_DISPLAY`.
 4. Levels: three, each by the checklist above.
-5. Tests: its name in `WORLDS` of `tests/test_jump_window.gd`, and a case of
-   its own in `tests/smoke_warmup.gd`, which loads one level of each theme.
+5. Tests: its name in `WORLDS` of `tests/test_jump_window.gd`, a case of
+   its own in `tests/smoke_warmup.gd`, which loads one level of each theme,
+   and, if it has a tile shader, its row in `WORLDS` of
+   `tests/test_tile_materials.gd`.
    `tests/gen_constraints.gd` and the catalog test pick it up from the tables.
 6. Run everything under "When game mechanics change" below, then look at the
    menu and one level of the world in a window, and in a browser with an

@@ -1525,9 +1525,10 @@ func _build_arch_job(level_node: Node3D, job: Array):
 		_spawned_track.append([arch_body, end_z])
 		_spawned_track.append([roof_body, end_z])
 
-# Panel texture shared by all track materials: dark border frame, bevel
-# ring, faint noise. World-triplanar mapping repeats it once per 2u tile,
-# so merged tile runs still read as individual tiles - the SkyRoads grid.
+# Panel texture of the plain track materials and the tunnel walls: dark
+# border frame, bevel ring, faint noise. World-triplanar mapping repeats it
+# once per 2u tile, so merged tile runs still read as individual tiles - the
+# SkyRoads grid.
 func _make_tile_texture() -> ImageTexture:
 	var size := 64
 	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
@@ -1545,35 +1546,6 @@ func _make_tile_texture() -> ImageTexture:
 				v = 0.88
 			v -= rng.randf() * 0.05
 			img.set_pixel(x, y, Color(v, v, v))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-# Frost-bordered cell for the ice theme: bright rimed edges and faint
-# internal crack lines - triplanar-tiled per 2u like the panel texture, so
-# merged tile runs still read as individual ice blocks
-func _make_ice_texture() -> ImageTexture:
-	var size := 64
-	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 13
-	for y in size:
-		for x in size:
-			var edge := mini(mini(x, size - 1 - x), mini(y, size - 1 - y))
-			var v := 0.7 + rng.randf() * 0.06
-			if edge == 0:
-				v = 1.0
-			elif edge == 1:
-				v = 0.93
-			elif edge <= 3:
-				v = 0.82
-			img.set_pixel(x, y, Color(v, v, v * 1.02))
-	for _i in 6:
-		var x := rng.randi_range(8, size - 9)
-		var y := rng.randi_range(8, size - 9)
-		for _j in rng.randi_range(8, 20):
-			img.set_pixel(clampi(x, 5, size - 6), clampi(y, 5, size - 6), Color(0.9, 0.94, 1.0))
-			x += rng.randi_range(-2, 2)
-			y += rng.randi_range(-1, 2)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
@@ -1602,59 +1574,21 @@ func _init_track_materials():
 
 	# Dark Matter stays murky: weakest self-glow of all themes
 	var glow := 0.28 if GameState.selected_group == 3 else 0.4
-	var ice_tex: ImageTexture
-	var ice_normal: NoiseTexture2D
-	if GameState.selected_group == 1:
-		ice_tex = _make_ice_texture()
-		var noise := FastNoiseLite.new()
-		noise.seed = 11
-		noise.frequency = 0.12
-		ice_normal = NoiseTexture2D.new()
-		ice_normal.width = 128
-		ice_normal.height = 128
-		ice_normal.noise = noise
-		ice_normal.as_normal_map = true
-		ice_normal.bump_strength = 6.0
 	for h in range(1, 10):
-		var mat := StandardMaterial3D.new()
-		var brightness := 1.2 + (h - 1) * 0.1
-		if GameState.selected_group == 1:
-			# Nebula: solid translucent ice blocks. Backfaces render so a
-			# tile reads as a filled cube, rim approximates the fresnel
-			# frost of real ice, and the noise normal map gives the
-			# surface its uneven glints; frost borders mark each 2u cell
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mat.albedo_color = Color(0.76, 0.72, 1.0) * (0.9 + (h - 1) * 0.04)
-			mat.albedo_color.a = 0.62
-			mat.metallic = 0.0
-			mat.metallic_specular = 0.8
-			mat.roughness = 0.05
-			mat.rim_enabled = true
-			mat.rim = 0.5
-			mat.rim_tint = 0.3
-			mat.normal_enabled = true
-			mat.normal_texture = ice_normal
-			mat.normal_scale = 0.6
-			mat.emission_enabled = true
-			mat.emission = Color(0.45, 0.32, 0.78) * 0.3
-			mat.emission_energy_multiplier = glow
-			_apply_tile_texture(mat, ice_tex)
-		elif GameState.selected_group == 4:
-			mat = _make_grid_tile(h, glow, tile_tex)
-		elif GameState.selected_group == 5:
-			mat = _make_wreck_tile(h, glow, tile_tex)
-		elif GameState.selected_group == 6:
-			mat = _make_bloom_tile(h, glow, tile_tex)
-		elif GameState.selected_group == 7:
+		# The six worlds' tiles are shader-drawn; the other themes keep a
+		# plain material
+		var mat: Material = LevelFx.tile_material(GameState.selected_group, h, glow)
+		if mat == null and GameState.selected_group == 7:
 			mat = _make_wormhole_tile(h, glow, tile_tex)
-		else:
-			mat.albedo_color = base_color * brightness
-			mat.albedo_color.a = 1.0
-			mat.emission_enabled = true
-			mat.emission = base_color * 0.3
-			mat.emission_energy_multiplier = glow
-			_apply_tile_texture(mat, tile_tex)
+		elif mat == null:
+			var plain := StandardMaterial3D.new()
+			plain.albedo_color = base_color * (1.2 + (h - 1) * 0.1)
+			plain.albedo_color.a = 1.0
+			plain.emission_enabled = true
+			plain.emission = base_color * 0.3
+			plain.emission_energy_multiplier = glow
+			_apply_tile_texture(plain, tile_tex)
+			mat = plain
 		_height_materials[h] = mat
 
 	_tunnel_wall_mat = StandardMaterial3D.new()
@@ -1950,7 +1884,7 @@ func _reset_endless_track():
 	params["length"] = 300
 	_start_track(LevelGenerator.generate(params))
 
-func _create_merged_tile(tiles_wide: int, tiles_deep: int, height: float, material: StandardMaterial3D) -> StaticBody3D:
+func _create_merged_tile(tiles_wide: int, tiles_deep: int, height: float, material: Material) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var size_x := tiles_wide * TILE_SIZE
 	var size_z := tiles_deep * TILE_SIZE
@@ -1971,72 +1905,6 @@ func _create_merged_tile(tiles_wide: int, tiles_deep: int, height: float, materi
 	return body
 
 # ---------------- The Grid (theme 4) ----------------
-
-static var _grid_circuit_tex: ImageTexture
-
-func _get_grid_circuit_texture() -> ImageTexture:
-	if _grid_circuit_tex != null:
-		return _grid_circuit_tex
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 0xCAFE
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.16, 0.16, 0.16))
-	var edge := Color(0.9, 0.9, 0.9)
-	var edge_dim := Color(0.42, 0.42, 0.42)
-	for i in 64:
-		img.set_pixel(i, 0, edge)
-		img.set_pixel(0, i, edge)
-		img.set_pixel(i, 63, edge)
-		img.set_pixel(63, i, edge)
-		img.set_pixel(i, 1, edge_dim)
-		img.set_pixel(1, i, edge_dim)
-		img.set_pixel(i, 62, edge_dim)
-		img.set_pixel(62, i, edge_dim)
-	var trace := Color(0.72, 0.72, 0.72)
-	var pad := Color(1.0, 1.0, 1.0)
-	for _n in 9:
-		var cx := rng.randi_range(10, 53)
-		var cy := rng.randi_range(10, 53)
-		var horiz := rng.randf() < 0.5
-		var d1 := -1 if rng.randf() < 0.5 else 1
-		var d2 := -1 if rng.randf() < 0.5 else 1
-		for px in range(cx - 1, cx + 2):
-			for py in range(cy - 1, cy + 2):
-				img.set_pixel(clampi(px, 3, 60), clampi(py, 3, 60), pad)
-		for _s in rng.randi_range(8, 18):
-			if horiz:
-				cx = clampi(cx + d1, 4, 59)
-			else:
-				cy = clampi(cy + d1, 4, 59)
-			img.set_pixel(cx, cy, trace)
-		for _s in rng.randi_range(6, 14):
-			if horiz:
-				cy = clampi(cy + d2, 4, 59)
-			else:
-				cx = clampi(cx + d2, 4, 59)
-			img.set_pixel(cx, cy, trace)
-		for px in range(cx - 1, cx + 2):
-			for py in range(cy - 1, cy + 2):
-				img.set_pixel(clampi(px, 3, 60), clampi(py, 3, 60), pad)
-	img.generate_mipmaps()
-	_grid_circuit_tex = ImageTexture.create_from_image(img)
-	return _grid_circuit_tex
-
-@warning_ignore("unused_parameter")
-func _make_grid_tile(h: int, glow: float, tile_tex: ImageTexture) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	var t := clampf((h - 1) / 8.0, 0.0, 1.0)
-	var trace_col := Color(0.12, 0.85, 1.0).lerp(Color(0.75, 0.3, 1.0), t * 0.5)
-	mat.albedo_color = Color(0.05, 0.09, 0.13).lerp(Color(0.09, 0.06, 0.14), t)
-	mat.metallic = 0.65
-	mat.roughness = 0.32
-	mat.emission_enabled = true
-	mat.emission = trace_col
-	mat.emission_energy_multiplier = glow * (0.85 + 0.55 * t)
-	var tex := _get_grid_circuit_texture()
-	_apply_tile_texture(mat, tex)
-	mat.emission_texture = tex
-	return mat
 
 func _create_grid_background():
 	var rng := RandomNumberGenerator.new()
@@ -2201,62 +2069,6 @@ func _create_grid_background():
 	add_child(beams)
 
 # ---------------- The Graveyard (theme 5) ----------------
-
-static var _wreck_plate_tex: ImageTexture
-
-func _wreck_plate_texture() -> ImageTexture:
-	if _wreck_plate_tex != null:
-		return _wreck_plate_tex
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 0xDEAD5A17
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	for y in 64:
-		for x in 64:
-			var v := 0.58 + rng.randf_range(-0.05, 0.05)
-			if y == 21 or y == 42:
-				v -= 0.16
-			if (y < 21 and x == 40) or (y >= 21 and y < 42 and x == 14) or (y >= 42 and x == 50):
-				v -= 0.14
-			var edge := mini(mini(x, 63 - x), mini(y, 63 - y))
-			var c := Color(v, v * 0.94, v * 0.87)
-			if edge < 2:
-				var w := 0.92 - 0.1 * edge + rng.randf_range(-0.04, 0.04)
-				c = Color(w, w * 0.97, w * 0.9)
-			elif edge == 2:
-				c = c.darkened(0.4)
-			img.set_pixel(x, y, c)
-	for ry in [6, 21, 42, 57]:
-		for rx in [6, 57]:
-			img.set_pixel(rx, ry, Color(0.9, 0.87, 0.8))
-			img.set_pixel(rx + 1, ry + 1, Color(0.18, 0.16, 0.14))
-	for s in 6:
-		var sx := rng.randi_range(6, 50)
-		var sy := rng.randi_range(6, 50)
-		var dy := -1 if rng.randf() < 0.5 else 1
-		for k in rng.randi_range(7, 15):
-			var px := sx + k
-			var py := sy + k * dy
-			if px > 2 and px < 61 and py > 2 and py < 61:
-				img.set_pixel(px, py, img.get_pixel(px, py).lightened(0.35))
-	for e in 4:
-		img.set_pixel(rng.randi_range(8, 55), rng.randi_range(8, 55), Color(0.75, 0.4, 0.18))
-	img.generate_mipmaps()
-	_wreck_plate_tex = ImageTexture.create_from_image(img)
-	return _wreck_plate_tex
-
-@warning_ignore("unused_parameter")
-func _make_wreck_tile(h: int, glow: float, tile_tex: ImageTexture) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	var t := clampf((h - 1) / 8.0, 0.0, 1.0)
-	mat.albedo_color = Color(0.4, 0.31, 0.25).lerp(Color(0.55, 0.51, 0.46), t)
-	mat.metallic = 0.6
-	mat.metallic_specular = 0.45
-	mat.roughness = 0.82 - 0.14 * t
-	_apply_tile_texture(mat, _wreck_plate_texture())
-	mat.emission_enabled = true
-	mat.emission = Color(0.62, 0.24, 0.08).lerp(Color(0.5, 0.34, 0.18), t)
-	mat.emission_energy_multiplier = glow * (0.55 + 0.05 * h)
-	return mat
 
 func _create_wreck_background():
 	var rng := RandomNumberGenerator.new()
@@ -2490,86 +2302,6 @@ func _create_wreck_background():
 	flicker.tween_interval(3.6)
 
 # ---------------- The Bloom (theme 6) ----------------
-
-static var _bloom_moss_tex: ImageTexture
-
-@warning_ignore("unused_parameter")
-func _make_bloom_tile(h: int, glow: float, tile_tex: ImageTexture) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	var t := (h - 1) / 8.0
-	mat.albedo_color = Color(0.82 + 0.14 * t, 0.9 - 0.05 * t, 0.86 - 0.12 * t)
-	mat.roughness = 0.85
-	mat.metallic = 0.0
-	var moss := _get_bloom_moss_texture()
-	_apply_tile_texture(mat, moss)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.45, 0.62).lerp(Color(1.0, 0.78, 0.38), t)
-	mat.emission_energy_multiplier = glow * (0.85 + 0.06 * h)
-	mat.emission_texture = moss
-	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	return mat
-
-func _get_bloom_moss_texture() -> ImageTexture:
-	if _bloom_moss_tex:
-		return _bloom_moss_tex
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 0xB100D
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var n := rng.randf()
-			var base := Color(0.16, 0.30, 0.24).lerp(Color(0.24, 0.40, 0.28), n)
-			if rng.randf() < 0.04:
-				base = base.lerp(Color(0.55, 0.72, 0.50), 0.6)
-			img.set_pixel(x, y, base)
-	for i in 7:
-		var edge := rng.randi_range(0, 3)
-		var px := 0.0
-		var py := 0.0
-		var ang := 0.0
-		match edge:
-			0:
-				px = rng.randf_range(4.0, 60.0)
-				py = 1.0
-				ang = PI * 0.5
-			1:
-				px = rng.randf_range(4.0, 60.0)
-				py = 62.0
-				ang = -PI * 0.5
-			2:
-				px = 1.0
-				py = rng.randf_range(4.0, 60.0)
-				ang = 0.0
-			_:
-				px = 62.0
-				py = rng.randf_range(4.0, 60.0)
-				ang = PI
-		var steps := rng.randi_range(14, 26)
-		for s in steps:
-			var fade := 1.0 - float(s) / float(steps)
-			_bloom_vein_dot(img, int(px), int(py), fade)
-			ang += rng.randf_range(-0.6, 0.6)
-			px = clampf(px + cos(ang), 1.0, 62.0)
-			py = clampf(py + sin(ang), 1.0, 62.0)
-	for k in 64:
-		for b in 2:
-			for p in [Vector2i(k, b), Vector2i(k, 63 - b), Vector2i(b, k), Vector2i(63 - b, k)]:
-				var c := img.get_pixel(p.x, p.y)
-				img.set_pixel(p.x, p.y, Color(c.r * 0.35, c.g * 0.35, c.b * 0.35))
-	img.generate_mipmaps()
-	_bloom_moss_tex = ImageTexture.create_from_image(img)
-	return _bloom_moss_tex
-
-func _bloom_vein_dot(img: Image, x: int, y: int, fade: float) -> void:
-	var vein := Color(0.95, 0.42, 0.58)
-	for oy in range(-1, 2):
-		for ox in range(-1, 2):
-			var qx := x + ox
-			var qy := y + oy
-			if qx < 0 or qx > 63 or qy < 0 or qy > 63:
-				continue
-			var w := (0.9 * fade) if (ox == 0 and oy == 0) else (0.3 * fade)
-			img.set_pixel(qx, qy, img.get_pixel(qx, qy).lerp(vein, w))
 
 func _create_bloom_background():
 	var rng := RandomNumberGenerator.new()
