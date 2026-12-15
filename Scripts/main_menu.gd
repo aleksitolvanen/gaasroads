@@ -557,6 +557,10 @@ func _place():
 		if i == _sel:
 			_sub.position = Vector2(f.x, y + f.big * 1.2)
 			_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if two_lines else TextServer.AUTOWRAP_OFF
+			# Setting the font or the position caches the label's least width, and a new
+			# wrapping mode does not clear it: the size below would stay as wide as the
+			# unwrapped text
+			_sub.update_minimum_size()
 			_sub.size = Vector2(f.sub_width if two_lines else 0.0, 0.0)
 			# Only once the list has opened room for it, so it never crosses a name
 			_sub.modulate.a = clampf(grown * 4.0 - 3.0, 0.0, 1.0)
