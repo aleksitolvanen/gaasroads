@@ -27,14 +27,15 @@ vec4 fx(sampler2D m, vec2 uv, vec2 p) {
 	vec3 c = col;
 	vec3 add = vec3(0.0);
 	if (mode == 1) { // Nebula Run: gas clouds drift through the letters
-		float n = fbm(p * 1.3 + vec2(-t * 0.22, t * 0.05) + fbm(p * 1.1 + t * 0.07) * 1.6);
-		c = mix(vec3(0.5, 0.27, 0.98), vec3(1.0, 0.45, 0.86), smoothstep(0.3, 0.58, n));
+		float n = fbm(p * 1.3 + vec2(-t * 0.36, t * 0.08) + fbm(p * 1.1 + t * 0.12) * 1.6);
+		c = mix(vec3(0.25, 0.62, 1.0), vec3(0.55, 0.27, 1.0), smoothstep(0.28, 0.42, n));
+		c = mix(c, vec3(1.0, 0.4, 0.82), smoothstep(0.4, 0.58, n));
 		c = mix(c, vec3(1.0, 0.86, 0.72), smoothstep(0.56, 0.8, n));
 		vec2 g = p * 5.0; vec2 gi = floor(g);
 		float s = h1(gi + 3.0);
 		float tw = pow(0.5 + 0.5 * sin(t * (1.0 + 2.0 * s) + s * 40.0), 6.0) * step(0.8, s);
 		c += vec3(1.0) * tw * smoothstep(0.35, 0.0, length(fract(g) - 0.5)) * live;
-		float smoke = fbm(p * 0.9 + vec2(-t * 0.18, -t * 0.04));
+		float smoke = fbm(p * 0.9 + vec2(-t * 0.3, -t * 0.07));
 		add = mix(vec3(0.4, 0.14, 0.85), vec3(0.95, 0.3, 0.6), smoke) * k.b * (0.35 + 1.5 * smoke);
 	} else if (mode == 2) { // Solar Burn: white-hot feet, flames off the top
 		float n = fbm(vec2(p.x * 2.4, p.y * 1.7 - t * 1.1));
