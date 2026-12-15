@@ -57,6 +57,7 @@ var _flash: ColorRect
 # Untyped: it holds freed nodes until the next count
 var _crash_nodes: Array = []
 var _crash_light: OmniLight3D
+var _crash_light_tween: Tween
 var _shake_until_msec := 0
 var _shake_rng := RandomNumberGenerator.new()
 
@@ -247,7 +248,7 @@ func late_uses() -> Array:
 
 # Flash, fireball that turns to smoke, sparks, shock ring, a light flash and
 # a camera shake. All of it is over before the ship resets 1.5 s after the
-# crash.
+# crash; a reset that comes sooner ends it through end_crash.
 func crash(at: Vector3):
 	_shake_until_msec = Time.get_ticks_msec() + int(CRASH_SHAKE_SEC * 1000.0)
 	for k in 2:
@@ -301,9 +302,22 @@ func crash(at: Vector3):
 	_crash_light.position = at + Vector3(0, 1.0, 0)
 	_crash_light.light_energy = 6.0
 	_crash_light.visible = true
-	var lt := _crash_light.create_tween()
-	lt.tween_property(_crash_light, "light_energy", 0.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	lt.tween_callback(_crash_light.hide)
+	_crash_light_tween = _crash_light.create_tween()
+	_crash_light_tween.tween_property(_crash_light, "light_energy", 0.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_crash_light_tween.tween_callback(_crash_light.hide)
+
+# The ship resets: whatever is left of the crash goes with it, as the hull's
+# debris does. The light's tween is killed so it cannot hide the next crash's.
+func end_crash():
+	for node in _crash_nodes:
+		if is_instance_valid(node):
+			node.queue_free()
+	_crash_nodes.clear()
+	if _crash_light_tween and _crash_light_tween.is_valid():
+		_crash_light_tween.kill()
+	_crash_light_tween = null
+	_crash_light.visible = false
+	_shake_until_msec = 0
 
 func _add_crash_node(node: GeometryInstance3D):
 	add_child(unlit(node))

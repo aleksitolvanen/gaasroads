@@ -5,8 +5,9 @@
 #   its top; has no collision body; endless runs get none.
 # - Gate hit: fires at the finish line (5 m past the last row), not before;
 #   the screen flash is over in 0.3 s and the gate is gone within 0.67 s.
-# - Crash: its effects appear at the crash and are gone when the ship resets;
-#   the camera shake stays within 0.2 m and ends within 0.35 s.
+# - Crash: its effects appear at the crash and are gone when the ship resets,
+#   also when the wait is skipped (the touch GO ON button) and the reset comes
+#   early; the camera shake stays within 0.2 m and ends within 0.35 s.
 # - Glow: on at the start of a session in the six worlds, G switches it at
 #   once, the status line says which, and a state the theme has not drawn yet
 #   has its shaders warmed within the frames of the key press, so a crash
@@ -137,6 +138,15 @@ func _run():
 	_check(shake_max > 0.0 and shake_max <= 0.2001, "the crash shake must move the camera by at most 0.2 m, moved %.3f" % shake_max)
 	_check(shake_late == 0.0, "the crash shake must end within 0.35 s")
 	_check(game._fx.crash_effects_left() == 0, "crash effects must be gone when the ship resets, %d left" % game._fx.crash_effects_left())
+
+	# --- Crash with the wait skipped at once, while every effect still shows
+	ship.start_explosion()
+	_check(game._fx.crash_effects_left() == 5 and game._fx.shake_offset() != Vector3.ZERO, "a second crash must show its effects and shake")
+	reset[0] = false
+	ship.skip_wait()
+	_check(reset[0], "skipping the crash wait must reset the ship at once")
+	_check(game._fx.crash_effects_left() == 0, "crash effects must be gone when a skipped wait resets the ship, %d left" % game._fx.crash_effects_left())
+	_check(game._fx.shake_offset() == Vector3.ZERO, "the crash shake must stop when a skipped wait resets the ship")
 
 	# --- Gate hit: fly the flat track through its finish line at z = -71
 	# (24 + 10 rows of 2 m, the line 5 m past the last row)

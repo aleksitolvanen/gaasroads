@@ -1928,6 +1928,7 @@ func _on_ship_crashed():
 	_fx.crash(_ship.global_position)
 
 func _on_ship_exploded():
+	_fx.end_crash()
 	if GameState.is_endless and not GameState.autopilot:
 		var dist := absf(_ship.global_position.z)
 		GameState.save_endless_best(dist)
