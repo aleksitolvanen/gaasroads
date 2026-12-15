@@ -832,6 +832,7 @@ func _create_dark_matter_background():
 		var side := 1.0 if fi % 2 == 0 else -1.0
 		var turn := Vector3(rng.randf_range(-5, 8), rng.randf_range(-35, -15), rng.randf_range(-10, 10))
 		var ship_root := Node3D.new()
+		ship_root.name = "Fleet%d" % fi
 		ship_root.position = Vector3(9.0 + side * (74.0 + (fleet_x + 50.0) * 0.22), 2.0 + (fleet_y - 15.0) * 1.2, fleet_z)
 		ship_root.rotation_degrees = Vector3(turn.x * 0.5, side * (-turn.y - 5.0) * 0.75, side * (13.0 + turn.z * 0.5))
 		add_child(ship_root)

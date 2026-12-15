@@ -477,10 +477,12 @@ static func mesh(kind: String) -> ArrayMesh:
 
 # Stands the whole garden under root. z_min is the far end of the scenery.
 # Returns the mother bloom's node, which the caller makes breathe.
-static func build(root: Node3D, z_min: float, bloom_pos: Vector3) -> Node3D:
+# Where every plant, island and arch of a garden reaching to z_min stands:
+# [kind, chunk] -> [[transform, custom colour], ...], a chunk being CHUNK
+# metres of the road. The same garden every time.
+static func layout(z_min: float) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0xB100
-	# [kind, chunk] -> [[transform, custom colour], ...]
 	var placed := {}
 	var total := 0
 	for g in GIANTS:
@@ -526,7 +528,12 @@ static func build(root: Node3D, z_min: float, bloom_pos: Vector3) -> Node3D:
 		var at := Transform3D(basis, Vector3(9.0 + rng.randf_range(-4.0, 4.0), -8.0, az))
 		_add(placed, "arch", at, PETALS[rng.randi() % PETALS.size()], rng)
 		az -= rng.randf_range(190.0, 250.0)
+	return placed
 
+# Plants the garden under root and returns the mother bloom, standing at
+# bloom_pos
+static func build(root: Node3D, z_min: float, bloom_pos: Vector3) -> Node3D:
+	var placed := layout(z_min)
 	for key: Array in placed:
 		var list: Array = placed[key]
 		root.add_child(_instances(key[0], list, 8.0, SEE))
