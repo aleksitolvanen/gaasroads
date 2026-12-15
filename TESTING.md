@@ -67,11 +67,12 @@ and that names are redrawn only once a resize has rested. With
 points (three pixels per point) and two more sizes, requiring rows 44 points
 apart, no key hint and 44-point music and sound buttons, and it taps, drags and
 presses the buttons. On touch, a window too short for eight names 44 points
-apart scrolls them instead. Back from a track on The Grid, and when a resize
-leaves no room for one line, that world's long subtitle must take two lines.
-About 20 seconds. It writes a throwaway save file, never `completed.cfg`.
-Headless runs draw nothing, so look at the menu in a window after changing
-`Scripts/menu_text.gdshader`.
+apart scrolls them instead. Every world's description must take one line at all
+these sizes, so keep a new one to a few words. A longer text, which the test puts
+in itself, must wrap when the menu opens on its world and when a resize leaves no
+room for one line. About 20 seconds. It writes a throwaway save file, never
+`completed.cfg`. Headless runs draw nothing, so look at the menu in a window after
+changing `Scripts/menu_text.gdshader`.
 
 `smoke_warmup.gd` loads one level of each theme, a generated Worm-theme track
 and an endless run, sets off the finish and then the crash effects, and fails
