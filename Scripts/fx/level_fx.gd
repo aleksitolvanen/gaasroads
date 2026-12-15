@@ -34,8 +34,8 @@ const WORLDS := {
 		"glow": Color(0.02, 0.13, 0.2), "toward": Vector3(-49, 52, -240), "haze": Color(0.0, 0.05, 0.09), "offset": Vector2(0.25, 0.15)},
 	5: {"deep": Color(0.01, 0.008, 0.006), "cloud_a": Color(0.1, 0.07, 0.05), "cloud_b": Color(0.26, 0.12, 0.06),
 		"glow": Color(0.3, 0.2, 0.12), "toward": Vector3(131, 22, -900), "haze": Color(0.06, 0.045, 0.035), "offset": Vector2(0.55, 0.0)},
-	6: {"deep": Color(0.0, 0.015, 0.015), "cloud_a": Color(0.04, 0.15, 0.12), "cloud_b": Color(0.45, 0.16, 0.26),
-		"glow": Color(0.4, 0.14, 0.15), "toward": Vector3(-24, 19, -600), "haze": Color(0.05, 0.09, 0.08), "offset": Vector2(0.85, 0.2)},
+	6: {"deep": Color(0.0, 0.02, 0.05), "cloud_a": Color(0.04, 0.24, 0.3), "cloud_b": Color(0.62, 0.18, 0.46),
+		"glow": Color(0.6, 0.3, 0.16), "toward": Vector3(-24, 19, -600), "haze": Color(0.05, 0.09, 0.08), "offset": Vector2(0.85, 0.2)},
 }
 
 # theme -> the shader that draws its track tiles. The other themes keep a
