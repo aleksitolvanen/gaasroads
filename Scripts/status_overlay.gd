@@ -25,6 +25,7 @@ func _ready():
 	_label.anchor_bottom = 1
 	reset_size()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_label.add_theme_color_override("font_color", Color(0.68, 0.68, 0.74))
 	layer.add_child(_label)
 
 func _process(_delta):
@@ -58,7 +59,6 @@ func line_width(font_size: int) -> float:
 # the window is narrower than the line.
 func fit(font_size: int, lines: int, window_width: float):
 	_label.add_theme_font_size_override("font_size", font_size)
-	_label.add_theme_color_override("font_color", Color(0.68, 0.68, 0.74))
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if lines > 1 else TextServer.AUTOWRAP_OFF
 	_label.offset_left = -minf(60.0 * font_size, window_width - 0.7 * font_size)
 	_label.offset_right = -0.7 * font_size
@@ -67,10 +67,9 @@ func fit(font_size: int, lines: int, window_width: float):
 # The size it has everywhere but the menu
 func reset_size():
 	_label.add_theme_font_size_override("font_size", 11)
-	_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55, 0.7))
 	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_label.offset_left = -520
-	_label.offset_right = 0
+	_label.offset_right = -8
 	_label.offset_top = -24
 	_label.offset_bottom = 0
 
