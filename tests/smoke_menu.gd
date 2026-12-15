@@ -74,7 +74,6 @@ func _run():
 		await process_frame
 	_check(gs.selected_group == 1, "nebula group expected, got %d" % gs.selected_group)
 	_check(gs.selected_level == "res://Levels/nebula_interlude.txt", "wrong level: %s" % gs.selected_level)
-	_check(gs.menu_group == "nebula", "the menu comes back to the world a track was started from, not %s" % gs.menu_group)
 	_check(gs.record_key == "nebula_interlude", "the run is saved under its level's name, not %s" % gs.record_key)
 	var status: Label = root.get_node("StatusOverlay")._label
 	_check(status.get_theme_font_size("font_size") == 11 and status.autowrap_mode == TextServer.AUTOWRAP_OFF,
@@ -97,6 +96,13 @@ func _run():
 	while not current_scene is Node3D:
 		await process_frame
 	_check(gs.selected_level == "res://Levels/grid_bitstream.txt", "a tap on a track starts it: %s" % gs.selected_level)
+
+	# The Grid, as a world the menu does not open on by itself
+	change_scene_to_file("res://Scenes/MainMenu.tscn")
+	await process_frame
+	while not current_scene is Control:
+		await process_frame
+	_check(current_scene._sel == 3, "the menu comes back to the world a track was started from, chose %d" % current_scene._sel)
 
 	DirAccess.remove_absolute(TEST_SAVE)
 	if _failures.is_empty():
