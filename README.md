@@ -47,6 +47,13 @@ https://tolvanen.dev/gaasroads/
   the screen is touched and hide on a key press.
 - On a touch screen the menu works by touch: tap a world, tap a track to start
   it, drag a long list to scroll, and use the Back, Music and Sound buttons.
+- A full-screen button sits beside them in the menu and in a level's pause
+  screen, on touch screens only. Where the browser can do it (Android), it
+  takes the page full screen and locks the screen sideways; leaving full screen
+  ends both. iPhone Safari offers a page neither, so while the phone is held
+  upright the button turns the game's own picture a quarter turn instead,
+  with touches mapped to match; adding the page to the home screen removes
+  Safari's bars. Held sideways, the iPhone shows no button.
 
 ## Web build
 

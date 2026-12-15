@@ -108,6 +108,20 @@ HUD keeps its old sizes and places.
 
 Pass: `TOUCH CONTROLS OK`. About 2 seconds of fixed-step time per run.
 
+### 3c. Full-screen button — `tests/test_screen_mode.gd`
+
+The turned picture an iPhone gets instead of full screen: touches on it land
+where they are drawn (stick, jump half), safe-area insets turn with it, and the
+button shows only where it can do something. The page script (full screen plus
+sideways lock on Android, the quarter turn on iPhone) runs only in a browser:
+export the web build, serve it with `serve_web.py` and open it with touch
+emulation at 844 x 390 and 390 x 844.
+
+    godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_screen_mode.gd
+
+Pass: `SCREEN MODE OK`. `smoke_menu.gd` also lays the menu out with the button
+at six phone sizes.
+
 ### 4. Save/session state — `tests/test_save_state.gd`
 
 Save-file round-trip (completions, best-time ordering, custom settings,
