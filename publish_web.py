@@ -11,6 +11,7 @@ Without --push the folder is only written, for a local check. The Godot binary
 comes from --godot, $GODOT or PATH.
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -19,8 +20,21 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent
 BUILDS = PROJECT / "Builds"
+WEB = PROJECT / "web"
 NAME = "GaasRoads"
 FOLDER = "gaasroads"
+
+# Files the page needs beside the engine: the song for the page's own audio
+# player, the script that starts it and caps the phone's drawing size, the
+# home-screen app manifest and its icons. The export does not make them; they
+# come from web/ and the page's head include names them.
+PAGE_FILES = [
+    f"{NAME}.page.js",
+    f"{NAME}.song.m4a",
+    f"{NAME}.webmanifest",
+    f"{NAME}.icon-192.png",
+    f"{NAME}.icon-512.png",
+]
 
 # Cloudflare Pages refuses files over 25 MiB, and one such file fails the whole
 # deploy, every other page on the site included.
@@ -80,6 +94,36 @@ def export(godot):
     run(godot, "--headless", "--path", ".", "--export-release", "Web", f"Builds/{NAME}.html")
 
 
+def check_page_files(page, files):
+    """What is wrong with the page's own files, as a list of sentences; empty when all is well."""
+    problems = []
+    for name in PAGE_FILES:
+        if not files.get(name):
+            problems.append(f"{name} is missing or empty")
+    if problems:
+        return problems
+    for name in (f"{NAME}.page.js", f"{NAME}.webmanifest"):
+        if f'"{name}"' not in page:
+            problems.append(f"the exported page does not load {name}")
+    # An MP4 audio file opens with a box size and then the word ftyp; Safari plays it, an Ogg file it may not
+    if files[f"{NAME}.song.m4a"][4:8] != b"ftyp":
+        problems.append(f"{NAME}.song.m4a is not an MP4 audio file, the one format every phone browser plays")
+    if f"{NAME}.song.m4a" not in files[f"{NAME}.page.js"].decode("utf-8"):
+        problems.append(f"{NAME}.page.js does not play {NAME}.song.m4a")
+    try:
+        manifest = json.loads(files[f"{NAME}.webmanifest"])
+    except ValueError as error:
+        return problems + [f"{NAME}.webmanifest is not JSON: {error}"]
+    if manifest.get("display") not in ("fullscreen", "standalone"):
+        problems.append(f"{NAME}.webmanifest opens the page with browser bars")
+    for icon in manifest.get("icons", []):
+        if icon["src"] not in files:
+            problems.append(f"{NAME}.webmanifest names {icon['src']}, which is not published")
+    if not manifest.get("icons"):
+        problems.append(f"{NAME}.webmanifest has no icons")
+    return problems
+
+
 def build_folder():
     """The folder's files as {name: bytes}, built whole before anything is written."""
     page = (BUILDS / f"{NAME}.html").read_text(encoding="utf-8")
@@ -90,6 +134,12 @@ def build_folder():
     for source in sorted(BUILDS.glob(f"{NAME}.*")):
         if source.suffix not in (".html", ".wasm", ".import"):
             files[source.name] = source.read_bytes()
+    for name in PAGE_FILES:
+        source = WEB / name
+        files[name] = source.read_bytes() if source.exists() else b""
+    problems = check_page_files(page, files)
+    if problems:
+        sys.exit("publish: " + "; ".join(problems))
 
     engine = (BUILDS / f"{NAME}.wasm").read_bytes()
     parts = []

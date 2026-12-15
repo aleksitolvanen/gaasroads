@@ -24,7 +24,8 @@ var ship_style := 0
 # check for showing touch controls, touch-sized text and the lighter page.
 var touch_active := false
 signal touch_active_changed
-# Full-screen glow in the six worlds (G). On at the start of every session.
+# Full-screen glow in the six worlds (G, or a button on touch). On at the start
+# of a session on a computer, off on a touch screen, where it costs speed.
 var glow_enabled := true
 # Only menu-launched tracks may record completions/best times; imported or
 # file-loaded tracks have no menu identity to record against.
@@ -38,9 +39,14 @@ func _ready():
 	_load()
 	# A phone or tablet starts in touch mode, so the first tap already lands on the menu
 	if OS.has_feature("web"):
-		touch_active = bool(JavaScriptBridge.eval("window.matchMedia('(pointer: coarse)').matches"))
+		start_on_device(bool(JavaScriptBridge.eval("window.matchMedia('(pointer: coarse)').matches")))
 	else:
-		touch_active = DisplayServer.is_touchscreen_available()
+		start_on_device(DisplayServer.is_touchscreen_available())
+
+# What a session starts with on a touch screen or not
+func start_on_device(touch: bool):
+	touch_active = touch
+	glow_enabled = not touch
 
 func set_touch_active(on: bool):
 	if touch_active == on:

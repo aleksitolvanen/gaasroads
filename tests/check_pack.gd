@@ -2,7 +2,9 @@
 #   godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
 extends SceneTree
 
-const FOLDERS := [".godot/", "Levels/", "Music/", "Scenes/", "Scripts/"]
+const FOLDERS := [".godot/", "Levels/", "Scenes/", "Scripts/"]
+# The web page plays the song from its own file; in the pack the engine would decode it whole, about 250 MB on a phone
+const KEPT_OUT := "pointless_return"
 const ROOT_FILES := ["project.binary", "background.png.import", "cockpit.png.import", "icon.svg", "icon.svg.import"]
 
 func _init():
@@ -16,6 +18,10 @@ func _init():
 		return not (p in ROOT_FILES or FOLDERS.any(func(f: String) -> bool: return p.begins_with(f))))
 	for p in stray:
 		printerr("outside the game's folders: %s" % p)
+	for p in paths:
+		if KEPT_OUT in p and p not in stray:
+			printerr("the song is in the pack: %s" % p)
+			stray.append(p)
 	if stray.is_empty():
 		print("PACK OK: %d files" % paths.size())
 	else:

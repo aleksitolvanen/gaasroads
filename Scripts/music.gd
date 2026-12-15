@@ -1,19 +1,23 @@
 extends Node
 
-const SONG: AudioStream = preload("res://Music/pointless_return.ogg")
+const SONG_PATH := "res://Music/pointless_return.ogg"
 
 var enabled := true
 var _player: AudioStreamPlayer
 
 func _ready():
+	# On the web the page's own audio player plays the song from its own file
+	# (web/GaasRoads.page.js): the engine's sample playback decoded it whole,
+	# about 250 MB on a phone. The page starts it at the first key or tap, as
+	# browsers hold sound back until then, and the pack leaves the song out.
+	if OS.has_feature("web"):
+		return
 	_player = AudioStreamPlayer.new()
-	_player.stream = SONG
+	_player.stream = load(SONG_PATH)
 	# Git ignores the .import file, where the loop flag would otherwise be set
 	_player.stream.loop = true
 	_player.volume_db = -8
 	add_child(_player)
-	# Browsers hold the sound back until the first key press or click; the song
-	# then starts from its beginning.
 	_player.play()
 
 func _input(event):
@@ -23,4 +27,7 @@ func _input(event):
 
 func toggle():
 	enabled = not enabled
-	_player.stream_paused = not enabled
+	if _player:
+		_player.stream_paused = not enabled
+	else:
+		JavaScriptBridge.eval("window.gaasSong && window.gaasSong.setOn(%s)" % str(enabled).to_lower())
