@@ -104,9 +104,10 @@ Godot issue 116750.
 One song, `Music/pointless_return.mp3`, plays on repeat from the lobby on and
 carries on between tracks. Browsers hold sound back until the first key press or
 click on the page, so in the web build the song starts then. The web build plays
-`web/GaasRoads.song.mp3` instead, the same bytes. Both come from the original
-MP3 with no re-encoding, leaving out its cover picture and text tags:
-`ffmpeg -i "Pointless Return.mp3" -map 0:a -c copy -map_metadata -1 -bitexact Music/pointless_return.mp3`.
+`web/GaasRoads.song.mp3` instead, the same bytes. Both come from the LAME V0
+MP3 made once from the master WAV, with no re-encoding of that file, leaving out
+its cover picture and text tags:
+`ffmpeg -i "Pointless Return (LAME V0).mp3" -map 0:a -c copy -map_metadata -1 -bitexact Music/pointless_return.mp3`.
 The engine mixes at 48 kHz (`audio/driver/mix_rate`), the song's own rate.
 
 ## Testing
