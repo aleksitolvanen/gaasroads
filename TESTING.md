@@ -69,7 +69,12 @@ pixels per point), with each world chosen and opened, 12 tracks in a world and
 the longest status line: no two texts overlap or leave the window, all eight
 names show, the chosen row is in view and no text is under its smallest size. It
 also checks that only the chosen name moves, that reduced motion holds it still,
-and that names are redrawn only once a resize has rested. With
+that names are redrawn only once a resize has rested, that the menu's background
+covers the window unsquashed at every size and holds still with reduced motion
+(it moves otherwise), and that the controls screen draws one copy of it. The
+menu opens on one of four backgrounds picked at random; run the test once with
+each by setting `GAAS_BACKDROP` to `a`, `b`, `c` or `d` (the web page takes
+`?backdrop=`). With
 `GameState.touch_active` it repeats the layout checks at 844 x 390 and 390 x 844
 points (three pixels per point) and two more sizes, requiring rows 44 points
 apart, no key hint and 44-point music and sound buttons, and it taps, drags and

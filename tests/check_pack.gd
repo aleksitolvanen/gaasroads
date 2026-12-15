@@ -2,10 +2,10 @@
 #   godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
 extends SceneTree
 
-const FOLDERS := [".godot/", "Levels/", "Scenes/", "Scripts/"]
+const FOLDERS := [".godot/", "Backdrop/", "Levels/", "Scenes/", "Scripts/"]
 # The web page plays the song from its own file; in the pack the engine would decode it whole, about 250 MB on a phone
 const KEPT_OUT := "pointless_return"
-const ROOT_FILES := ["project.binary", "background.png.import", "cockpit.png.import", "icon.svg", "icon.svg.import"]
+const ROOT_FILES := ["project.binary", "cockpit.png.import", "icon.svg", "icon.svg.import"]
 
 func _init():
 	var args := OS.get_cmdline_user_args()
