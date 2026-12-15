@@ -92,36 +92,426 @@ const CUSTOM_DISPLAY := [
 
 enum { SCREEN_HOME, SCREEN_TRACKS, SCREEN_SETTINGS }
 
+# World prefix -> the look menu_text.gdshader gives that world's name
+const FX := {"nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5, "bloom": 6, "gen": 7, "custom": 8}
+# Seconds the chosen name takes to grow
+const GROW_TIME := 0.14
+# Seconds after the last window size change before the names are drawn again
+const REDRAW_WAIT := 0.2
+
+# GROUPS is read-only; the menu reads this copy, so a test can lengthen a track list
+var groups: Array = GROUPS.duplicate(true)
+# Screen pixels per point: the text floors are set in points
+var pixel_ratio := 1.0
+var reduce_motion := false
+
 var _screen := SCREEN_HOME
 var _sel := 0
 var _track := 0
-var _home_root: Control
-var _sub_root: Control
-var _home_names: Array[Label] = []
-var _home_subs: Array[Label] = []
+var _clock := 0.0
+var _fit: Fit
+var _bg: TextureRect
+var _scrim: TextureRect
+var _title: Label
+var _tag: Label
+var _sub: Label
+var _hint: Label
+var _more: Label
+var _rule: ColorRect
+var _home_names: Array[MenuName] = []
+var _grow: Array[float] = []
 var _sub_labels: Array[Label] = []
+var _values: Array[Label] = []
+var _redraw: Timer
+
+# Sizes and places for the current window, in pixels
+class Fit:
+	var scale: float
+	var beside: bool   # tracks stand beside the list, else they replace it
+	var title: int
+	var big: int       # chosen name
+	var small: int     # other names
+	var sub: int
+	var note: int      # tagline, hint, "more below"
+	var row: int
+	var status: int
+	var status_lines: int
+	var show_title: bool
+	var show_tag: bool
+	var shown: int     # names that fit in the list
+	var pitch: float   # from one name to the next
+	var chosen: float  # room for the chosen name with a one-line subtitle
+	var tall: float    # the same with a two-line subtitle
+	var x: float
+	var x2: float      # left edge of the tracks beside the list
+	var rows_width: float
+	var sub_width: float
+	var y_title: float
+	var title_height: float
+	var tag_height: float
+	var y_list: float
+	var list_height: float
+	var y_hint: float
 
 func _ready():
-	if GameState.background_texture:
-		var bg := TextureRect.new()
-		bg.texture = GameState.background_texture
-		bg.anchor_right = 1
-		bg.anchor_bottom = 1
-		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		bg.stretch_mode = TextureRect.STRETCH_SCALE
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(bg)
-	var overlay := ColorRect.new()
-	overlay.color = Color(0, 0, 0, 0.55)
-	overlay.anchor_right = 1
-	overlay.anchor_bottom = 1
-	add_child(overlay)
-
-	_build_home()
-	for g in GROUPS.size():
-		if GROUPS[g]["save_id"] == GameState.menu_group:
+	if OS.has_feature("web"):
+		pixel_ratio = maxf(1.0, DisplayServer.screen_get_scale())
+		reduce_motion = bool(JavaScriptBridge.eval("window.matchMedia('(prefers-reduced-motion: reduce)').matches"))
+	else:
+		reduce_motion = DisplayServer.accessibility_should_reduce_animation() == 1
+	_build()
+	for g in groups.size():
+		if groups[g]["save_id"] == GameState.menu_group:
 			_sel = g
-	_update_home()
+		_grow.append(0.0)
+	_grow[_sel] = 1.0
+	_redraw = Timer.new()
+	_redraw.one_shot = true
+	_redraw.wait_time = REDRAW_WAIT
+	_redraw.timeout.connect(_redraw_names)
+	add_child(_redraw)
+	resized.connect(_layout)
+	StatusOverlay.text_changed.connect(_layout)
+	_layout()
+
+func _exit_tree():
+	StatusOverlay.text_changed.disconnect(_layout)
+	StatusOverlay.reset_size()
+
+func _build():
+	if GameState.background_texture:
+		_bg = TextureRect.new()
+		_bg.texture = GameState.background_texture
+		_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_bg.stretch_mode = TextureRect.STRETCH_SCALE
+		# Mirrored, the black hole can stand right of the list
+		_bg.flip_h = true
+		_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_bg)
+	var gradient := Gradient.new()
+	gradient.add_point(0.5, Color.BLACK)
+	var shade := GradientTexture2D.new()
+	shade.gradient = gradient
+	shade.width = 256
+	shade.height = 4
+	_scrim = TextureRect.new()
+	_scrim.texture = shade
+	_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_scrim)
+
+	_title = _label("GaasRoads", Color(0.95, 0.82, 0.5))
+	_tag = _label("a skyway racer", Color(0.68, 0.68, 0.74))
+	_sub = _label("", Color(0.86, 0.86, 0.91))
+	_hint = _label("", Color(0.68, 0.68, 0.74))
+	_more = _label("", Color(0.68, 0.68, 0.74))
+	_rule = ColorRect.new()
+	add_child(_rule)
+	for info in groups:
+		var n := MenuName.new()
+		n.text = info["name"]
+		n.mode = FX[info["prefix"]]
+		n.col = info["color"]
+		n.font = ThemeDB.fallback_font
+		add_child(n)
+		_home_names.append(n)
+
+func _label(text: String, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+func _process(delta: float):
+	_clock += delta
+	var moved := false
+	for i in _home_names.size():
+		var goal := 1.0 if i == _sel else 0.0
+		if _grow[i] != goal:
+			_grow[i] = goal if reduce_motion else move_toward(_grow[i], goal, delta / GROW_TIME)
+			moved = true
+		# Only the chosen name moves; with reduced motion the clock stays at 0
+		if _grow[i] > 0.0 and not reduce_motion:
+			_home_names[i].set_time(_clock + i * 3.7)
+	if moved:
+		_place()
+
+# ---------------- layout ----------------
+# One scale for the whole block, from the window's height and width. Text never
+# goes under a floor set in the screen's own points; what no longer fits at the
+# floor is left out in a fixed order, and lists scroll.
+
+func _layout():
+	var w := size.x
+	var h := size.y
+	if w < 2.0 or h < 2.0:
+		return
+	var f := Fit.new()
+	var font := ThemeDB.fallback_font
+	var d := pixel_ratio
+	# Widest name per pixel of font size; the chosen one needs a little air
+	var wide := 0.0
+	for info in groups:
+		wide = maxf(wide, font.get_string_size(info["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0)
+	wide *= 1.06
+
+	# Sizes below are for a window 720 high
+	var margin := 56.0
+	var gap := 70.0
+	var list_width := wide * 50.0
+	var rows_width := 360.0
+	var by_height := h / 720.0
+	var with_rows := minf(by_height, w / (margin * 2.0 + list_width + gap + rows_width))
+	# Beside the list only if names stay readable and the text shrinks little
+	f.beside = with_rows * 29.0 >= 14.5 * d and with_rows > by_height * 0.74
+	f.scale = with_rows if f.beside else minf(by_height, w / (list_width + margin * 1.1))
+	var at := func(at_720: float, floor_points: float) -> int:
+		return roundi(maxf(at_720 * f.scale, floor_points * d))
+	f.small = at.call(29.0, 15.0)
+	f.big = maxi(at.call(50.0, 20.0), int(f.small * 1.25))
+	f.big = mini(f.big, int((w - 24.0 * d) / wide))
+	f.sub = at.call(16.5, 12.0)
+	f.note = at.call(14.0, 12.0)
+	f.title = at.call(64.0, 26.0)
+	f.row = at.call(23.0, 14.0)
+	f.status = at.call(11.5, 11.0)
+
+	f.x = maxf(margin * f.scale * (1.0 if w > h else 0.6), 14.0 * d)
+	if not f.beside and w > h * 1.2:
+		f.x = maxf(f.x, w * 0.09)
+	var left := list_width * f.scale
+	if f.beside:
+		left = maxf(left, f.sub * 23.0)
+		rows_width = minf(maxf(rows_width * f.scale, f.row * 13.0), w - f.x * 2.0 - left - gap * f.scale)
+		f.x = maxf(margin * f.scale, (w - left - gap * f.scale - rows_width) * 0.5)
+		f.x2 = f.x + left + gap * f.scale
+		f.rows_width = rows_width
+		f.sub_width = left + gap * 0.35 * f.scale
+	else:
+		f.x2 = f.x
+		f.rows_width = maxf(minf(w - f.x * 2.0, 420.0 * f.scale), minf(w - f.x * 2.0, f.row * 15.0))
+		f.sub_width = w - f.x * 2.0
+
+	f.status_lines = 1 if StatusOverlay.line_width(f.status) < w - 2.0 * f.status else 2
+	StatusOverlay.fit(f.status, f.status_lines, w)
+	_fit_height(f, h)
+	_fit = f
+
+	_font(_title, f.title)
+	for l in [_tag, _hint, _more]:
+		_font(l, f.note)
+	_font(_sub, f.sub)
+	# The first textures are drawn at once; later sizes wait for the window to rest
+	if _home_names[0].px == 0:
+		_redraw_names()
+	elif _home_names[0].px != f.big:
+		_redraw.start()
+	_place_backdrop()
+	_build_rows()
+	_place()
+
+# What gives way as the window gets lower, in order: the tagline, the space
+# between names, the title, and last the list itself, which then scrolls.
+func _fit_height(f: Fit, h: float):
+	var font := ThemeDB.fallback_font
+	f.pitch = maxf(45.0 * f.scale, f.small * 1.34)
+	f.chosen = f.big * 1.2 + f.sub * 1.5 + f.pitch * 0.3
+	# Any world's subtitle may take two lines; reserve for it so nothing above moves
+	var wraps := range(groups.size()).any(func(g): return _text_width(_group_subtitle(g), f.sub) > f.sub_width)
+	f.tall = f.chosen + (font.get_height(f.sub) if wraps else 0.0)
+
+	_set_hint(f)
+	# The hint and the status line share the bottom row when both fit on it
+	var apart := _text_width(_hint.text, f.note) + StatusOverlay.line_width(f.status) + f.x + 30.0 * pixel_ratio < size.x
+	var status_height := f.status * (0.6 + 1.4 * f.status_lines)
+	var hint_height := maxf(f.note * 1.5 + status_height * 0.5, status_height) if apart \
+			else f.note * 1.45 + status_height
+	var pad := maxf(34.0 * f.scale, 8.0 * pixel_ratio)
+	f.show_title = true
+	f.show_tag = true
+	var room := func() -> float:
+		f.title_height = f.title * 1.12 if f.show_title else 0.0
+		f.tag_height = f.note * 1.5 if f.show_tag else 0.0
+		var under_title := maxf(26.0 * f.scale, 8.0 * pixel_ratio) if f.show_title else 0.0
+		f.y_list = pad + f.title_height + f.tag_height + under_title
+		return h - f.y_list - hint_height - pad * 0.4
+
+	var others := groups.size() - 1
+	var left: float = room.call()
+	if f.pitch * others + f.tall > left:
+		f.show_tag = false
+		left = room.call()
+	if f.pitch * others + f.tall > left:
+		f.pitch = maxf(f.small * 1.15, (left - f.tall) / others)
+	if f.pitch * others + f.tall > left:
+		f.show_title = false
+		left = room.call()
+	f.shown = groups.size()
+	while f.shown > 1 and f.pitch * (f.shown - 1) + f.tall > left:
+		f.shown -= 1
+	var slack := maxf(0.0, left - f.pitch * (f.shown - 1) - f.tall)
+	f.y_title = pad + slack * 0.42
+	f.y_list += slack * 0.42
+	f.list_height = f.pitch * (f.shown - 1) + f.tall
+	f.y_hint = h - hint_height
+
+# Cover the window without squashing the picture, the black hole right of the list
+func _place_backdrop():
+	var wide := size.x > size.y * 1.2
+	if _bg:
+		# The hole's middle, as a share of the mirrored picture
+		var hole := Vector2(0.57, 0.485)
+		var at_x := (0.72 if _fit.beside else 0.74) if wide else 0.5
+		var tex := _bg.texture.get_size()
+		var k := maxf(size.y / tex.y, maxf(size.x * at_x / (tex.x * hole.x), size.x * (1.0 - at_x) / (tex.x * (1.0 - hole.x))))
+		_bg.size = tex * k
+		_bg.position = Vector2(size.x * at_x - _bg.size.x * hole.x,
+				clampf(size.y * 0.46 - _bg.size.y * hole.y, size.y - _bg.size.y, 0.0))
+	_scrim.size = size
+	var gradient: Gradient = (_scrim.texture as GradientTexture2D).gradient
+	var dim := Color(0, 0, 0.01)
+	var reach := (0.8 if _fit.beside else 0.45) if wide else 0.7
+	gradient.offsets = PackedFloat32Array([0.0, reach, 1.0])
+	gradient.colors = PackedColorArray([Color(dim, 0.9), Color(dim, 0.8), Color(dim, 0.35 if wide else 0.7)])
+
+func _redraw_names():
+	for n in _home_names:
+		n.bake(_fit.big)
+
+func _text_width(text: String, px: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+
+func _font(l: Label, px: int):
+	l.add_theme_font_size_override("font_size", px)
+
+func _set_hint(f: Fit):
+	var long := size.x > 620.0 * pixel_ratio
+	match _screen:
+		SCREEN_HOME:
+			_hint.text = "Enter: select   |   V: paste track   |   L: load track file" if long \
+					else "Enter: select  |  V: paste  |  L: load"
+		SCREEN_SETTINGS:
+			_hint.text = "A/D or Z/X: adjust   |   Enter: launch   |   Esc: back" if long \
+					else "A/D: adjust  |  Enter: launch  |  Esc: back"
+		SCREEN_TRACKS:
+			_hint.text = "Enter: launch   |   Esc: back"
+
+func _rows() -> Array:
+	return CUSTOM_NAMES if groups[_sel]["kind"] == "settings" else groups[_sel]["tracks"]
+
+func _build_rows():
+	for l in _sub_labels + _values:
+		l.queue_free()
+	_sub_labels.clear()
+	_values.clear()
+	for i in _rows().size():
+		var label := _label("", Color.WHITE)
+		var value := _label("", Color.WHITE)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_font(label, _fit.row)
+		_font(value, _fit.row)
+		_sub_labels.append(label)
+		_values.append(value)
+
+# Put everything where the current fit, selection and screen say
+func _place():
+	var f := _fit
+	var opened := _screen != SCREEN_HOME
+	var replaced := opened and not f.beside  # no room beside the list: rows take its place
+	_title.visible = f.show_title
+	_tag.visible = f.show_tag
+	_title.position = Vector2(f.x - f.title * 0.04, f.y_title - f.title * 0.18)
+	_tag.position = Vector2(f.x, f.y_title + f.title_height)
+
+	_sub.text = _group_subtitle(_sel)
+	var y := f.y_list
+	var first := clampi(_sel - f.shown / 2, 0, groups.size() - f.shown)
+	for i in _home_names.size():
+		var n := _home_names[i]
+		n.visible = i >= first and i < first + f.shown and (not replaced or i == _sel)
+		if not n.visible:
+			continue
+		var grown := smoothstep(0.0, 1.0, _grow[i])
+		var px := lerpf(f.small, f.big, grown)
+		if replaced:
+			y = f.y_list
+		n.drawn_px = px
+		n.live = grown
+		# A name's position is the foot of its letters
+		n.position = Vector2(f.x, y + lerpf(f.pitch * 0.5 + px * 0.36, px, grown))
+		n.modulate.a = 0.9 if opened and i != _sel else 1.0
+		var two_lines := _text_width(_group_subtitle(i), f.sub) > f.sub_width
+		if i == _sel:
+			_sub.position = Vector2(f.x, y + f.big * 1.2)
+			_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if two_lines else TextServer.AUTOWRAP_OFF
+			_sub.size = Vector2(f.sub_width if two_lines else 0.0, 0.0)
+			# Only once the list has opened room for it, so it never crosses a name
+			_sub.modulate.a = clampf(grown * 4.0 - 3.0, 0.0, 1.0)
+		y += lerpf(f.pitch, f.tall if two_lines else f.chosen, grown)
+
+	_place_rows(opened, replaced)
+	_set_hint(f)
+	_hint.position = Vector2(f.x, f.y_hint)
+	_hint.size = Vector2.ZERO
+
+# The chosen world's tracks or the settings: beside the list, or under the
+# world's name once opened in a narrow window.
+func _place_rows(opened: bool, replaced: bool):
+	var f := _fit
+	var info: Dictionary = groups[_sel]
+	var names := _rows()
+	var shown := f.beside or replaced
+	var top_y := f.y_list if f.beside else f.y_list + f.tall + f.row * 0.5
+	var height := (f.y_list + f.list_height if f.beside else f.y_hint) - top_y
+	var count := names.size()
+	var step := clampf(height / maxi(1, count), f.row * 1.35, f.row * 1.75)
+	var more_height := f.note * 1.6 if step * count > height + 1.0 else 0.0
+	var fit := clampi(int((height - more_height) / step), 1, count)
+	var current := _track if opened else 0
+	var top := clampi(current - fit / 2, 0, count - fit)
+
+	_rule.visible = f.beside
+	_rule.color = Color(info["color"], 0.9 if opened else 0.35)
+	_rule.position = Vector2(f.x2 - 22.0 * f.scale, top_y)
+	_rule.size = Vector2(maxf(2.0, 2.0 * f.scale), step * fit)
+
+	for i in count:
+		var label := _sub_labels[i]
+		var value := _values[i]
+		label.visible = shown and i >= top and i < top + fit
+		value.visible = label.visible
+		if not label.visible:
+			continue
+		var chosen := opened and i == _track
+		var color := Color.WHITE if chosen else Color(0.72, 0.72, 0.78)
+		if info.get("endless_track", -1) == i:
+			color = Color(1.0, 0.5, 0.47) if chosen else Color(0.9, 0.52, 0.5)
+		label.text = ("> %s" if chosen else "%s") % names[i]
+		label.position = Vector2(f.x2, top_y + (i - top) * step)
+		value.text = _row_value(i)
+		value.size = Vector2(f.rows_width, 0.0)
+		value.position = label.position
+		label.add_theme_color_override("font_color", color)
+		value.add_theme_color_override("font_color", color)
+
+	_more.visible = shown and fit < count
+	_more.text = "%d of %d  -  more below" % [current + 1, count] if top + fit < count \
+			else "%d of %d" % [current + 1, count]
+	_more.position = Vector2(f.x2, top_y + fit * step)
+
+func _row_value(i: int) -> String:
+	var info: Dictionary = groups[_sel]
+	if info["kind"] == "settings":
+		return CUSTOM_DISPLAY[i][_cidx(i)]
+	if info.get("endless_track", -1) == i:
+		return "%dm" % int(GameState.endless_best_dist) if GameState.endless_best_dist > 0.0 else ""
+	var best := GameState.get_best_time(info["save_id"], i)
+	if best > 0.0:
+		return GameState.format_time(best)
+	return "done" if GameState.is_completed(info["save_id"], i) else ""
 
 func _key(event, keycode) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == keycode
@@ -137,10 +527,10 @@ func _input(event):
 
 func _input_home(event):
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
-		_sel = (_sel + 1) % GROUPS.size()
+		_sel = (_sel + 1) % groups.size()
 		_update_home()
 	elif event.is_action_pressed("ui_up") or _key(event, KEY_W):
-		_sel = (_sel - 1 + GROUPS.size()) % GROUPS.size()
+		_sel = (_sel - 1 + groups.size()) % groups.size()
 		_update_home()
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_right") or _key(event, KEY_D):
 		_open_group(_sel)
@@ -150,13 +540,13 @@ func _input_home(event):
 		_open_load_dialog()
 
 func _input_tracks(event):
-	var count: int = GROUPS[_sel]["tracks"].size()
+	var count := _rows().size()
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
 		_track = (_track + 1) % count
-		_update_tracks()
+		_place()
 	elif event.is_action_pressed("ui_up") or _key(event, KEY_W):
 		_track = (_track - 1 + count) % count
-		_update_tracks()
+		_place()
 	elif event.is_action_pressed("ui_accept"):
 		_start_game()
 	elif event.is_action_pressed("ui_cancel") or _key(event, KEY_Q) or event.is_action_pressed("ui_left") or _key(event, KEY_A):
@@ -166,10 +556,10 @@ func _input_settings(event):
 	var rows := CUSTOM_NAMES.size()
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
 		_track = (_track + 1) % rows
-		_update_settings()
+		_place()
 	elif event.is_action_pressed("ui_up") or _key(event, KEY_W):
 		_track = (_track - 1 + rows) % rows
-		_update_settings()
+		_place()
 	elif event.is_action_pressed("ui_right") or _key(event, KEY_D) or _key(event, KEY_X):
 		_adjust_custom(1)
 	elif event.is_action_pressed("ui_left") or _key(event, KEY_A) or _key(event, KEY_Z):
@@ -183,90 +573,15 @@ func _adjust_custom(dir: int):
 	var opts: int = CUSTOM_OPTIONS[_track].size()
 	GameState.custom_idx[_track] = (_cidx(_track) + dir + opts) % opts
 	GameState.save_custom_idx()
-	_update_settings()
+	_place()
 
 func _cidx(row: int) -> int:
 	return clampi(GameState.custom_idx[row], 0, CUSTOM_OPTIONS[row].size() - 1)
 
-# ---------------- home screen ----------------
-
-func _build_home():
-	_home_root = Control.new()
-	_home_root.anchor_right = 1
-	_home_root.anchor_bottom = 1
-	add_child(_home_root)
-
-	var title := Label.new()
-	title.text = "GaasRoads"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.anchor_right = 1
-	title.anchor_top = 0.09
-	title.anchor_bottom = 0.09
-	title.offset_bottom = 74
-	title.add_theme_color_override("font_color", Color(0.9, 0.8, 0.5))
-	title.add_theme_font_size_override("font_size", 64)
-	_home_root.add_child(title)
-
-	var tagline := Label.new()
-	tagline.text = "a skyway racer"
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline.anchor_right = 1
-	tagline.anchor_top = 0.09
-	tagline.anchor_bottom = 0.09
-	tagline.offset_top = 76
-	tagline.offset_bottom = 96
-	tagline.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55))
-	tagline.add_theme_font_size_override("font_size", 14)
-	_home_root.add_child(tagline)
-
-	var step := minf(0.105, 0.62 / maxf(4.0, GROUPS.size() - 1))
-	for g in GROUPS.size():
-		var frac := 0.28 + g * step
-		var name_label := Label.new()
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_label.anchor_right = 1
-		name_label.anchor_top = frac
-		name_label.anchor_bottom = frac
-		name_label.offset_bottom = 38
-		name_label.add_theme_font_size_override("font_size", 32)
-		_home_root.add_child(name_label)
-		_home_names.append(name_label)
-
-		var sub_label := Label.new()
-		sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sub_label.anchor_right = 1
-		sub_label.anchor_top = frac
-		sub_label.anchor_bottom = frac
-		sub_label.offset_top = 34
-		sub_label.offset_bottom = 50
-		sub_label.add_theme_font_size_override("font_size", 12)
-		_home_root.add_child(sub_label)
-		_home_subs.append(sub_label)
-
-	var hint := Label.new()
-	hint.text = "Enter: select   |   V: paste track   |   L: load track file"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.anchor_right = 1
-	hint.anchor_top = 1
-	hint.anchor_bottom = 1
-	hint.offset_top = -34
-	hint.add_theme_color_override("font_color", Color(0.45, 0.45, 0.5))
-	hint.add_theme_font_size_override("font_size", 12)
-	_home_root.add_child(hint)
-
-func _update_home():
-	for g in GROUPS.size():
-		var col: Color = GROUPS[g]["color"]
-		var selected := g == _sel
-		_home_names[g].text = ("> %s <" if selected else "%s") % GROUPS[g]["name"]
-		_home_names[g].add_theme_color_override("font_color", col if selected else col.darkened(0.45))
-		_home_names[g].add_theme_font_size_override("font_size", 36 if selected else 30)
-		_home_subs[g].text = _group_subtitle(g)
-		_home_subs[g].add_theme_color_override("font_color",
-			Color(0.75, 0.75, 0.8) if selected else Color(0.38, 0.38, 0.42))
+# ---------------- screens ----------------
 
 func _group_subtitle(g: int) -> String:
-	var info: Dictionary = GROUPS[g]
+	var info: Dictionary = groups[g]
 	var sub: String = info["sub"]
 	if info["tracks"].size() > 0:
 		# ENDLESS can never be marked completed - keep it out of the count
@@ -276,106 +591,28 @@ func _group_subtitle(g: int) -> String:
 			if GameState.is_completed(info["save_id"], t):
 				done += 1
 		if done > 0:
-			sub += "  -  %d/%d" % [done, total]
+			# The no-break space keeps the count with its dash when the line wraps
+			sub += "  -\u00a0%d/%d" % [done, total]
 	if info.has("endless_track") and GameState.endless_best_dist > 0.0:
 		sub += "  -  endless best %dm" % int(GameState.endless_best_dist)
 	return sub
 
-# ---------------- sub screens ----------------
+# A new selection: its rows replace the old ones
+func _update_home():
+	_build_rows()
+	_place()
 
 func _open_group(g: int):
 	_sel = g
-	GameState.menu_group = GROUPS[g]["save_id"]
+	GameState.menu_group = groups[g]["save_id"]
 	_track = 0
-	_home_root.visible = false
-	_sub_root = Control.new()
-	_sub_root.anchor_right = 1
-	_sub_root.anchor_bottom = 1
-	add_child(_sub_root)
-
-	var info: Dictionary = GROUPS[g]
-	var title := Label.new()
-	title.text = info["name"]
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.anchor_right = 1
-	title.anchor_top = 0.12
-	title.anchor_bottom = 0.12
-	title.offset_bottom = 52
-	title.add_theme_color_override("font_color", info["color"])
-	title.add_theme_font_size_override("font_size", 44)
-	_sub_root.add_child(title)
-
-	var rows: int = CUSTOM_NAMES.size() if info["kind"] == "settings" else info["tracks"].size()
-	_sub_labels.clear()
-	for i in rows:
-		var frac := 0.30 + i * 0.062
-		var l := Label.new()
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.anchor_right = 1
-		l.anchor_top = frac
-		l.anchor_bottom = frac
-		l.offset_bottom = 26
-		l.add_theme_font_size_override("font_size", 20)
-		_sub_root.add_child(l)
-		_sub_labels.append(l)
-
-	var hint := Label.new()
-	hint.text = "A/D or Z/X: adjust   |   Enter: launch   |   Esc: back" if info["kind"] == "settings" \
-		else "Enter: launch   |   Esc: back"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.anchor_right = 1
-	hint.anchor_top = 1
-	hint.anchor_bottom = 1
-	hint.offset_top = -34
-	hint.add_theme_color_override("font_color", Color(0.45, 0.45, 0.5))
-	hint.add_theme_font_size_override("font_size", 12)
-	_sub_root.add_child(hint)
-
-	if info["kind"] == "settings":
-		_screen = SCREEN_SETTINGS
-		_update_settings()
-	else:
-		_screen = SCREEN_TRACKS
-		_update_tracks()
+	_screen = SCREEN_SETTINGS if groups[g]["kind"] == "settings" else SCREEN_TRACKS
+	_build_rows()
+	_place()
 
 func _close_sub():
 	_screen = SCREEN_HOME
-	_sub_root.queue_free()
-	_sub_root = null
-	_home_root.visible = true
-	_update_home()
-
-func _update_tracks():
-	var info: Dictionary = GROUPS[_sel]
-	for t in _sub_labels.size():
-		var name_str: String = info["tracks"][t]
-		var display := name_str
-		var is_endless: bool = info.get("endless_track", -1) == t
-		if is_endless:
-			if GameState.endless_best_dist > 0.0:
-				display += "  [%dm]" % int(GameState.endless_best_dist)
-		else:
-			var best := GameState.get_best_time(info["save_id"], t)
-			if best > 0.0:
-				display += "  [%s]" % GameState.format_time(best)
-			elif GameState.is_completed(info["save_id"], t):
-				display += "  [OK]"
-		var selected := t == _track
-		var col: Color
-		if selected:
-			col = Color(1.0, 0.35, 0.35) if is_endless else Color(1, 1, 1)
-		else:
-			col = Color(0.5, 0.22, 0.22) if is_endless else Color(0.5, 0.5, 0.55)
-		_sub_labels[t].text = ("> %s" if selected else "  %s") % display
-		_sub_labels[t].add_theme_color_override("font_color", col)
-
-func _update_settings():
-	for i in _sub_labels.size():
-		var selected := i == _track
-		var value: String = CUSTOM_DISPLAY[i][_cidx(i)]
-		_sub_labels[i].text = ("> %-14s %s" if selected else "  %-14s %s") % [CUSTOM_NAMES[i], value]
-		_sub_labels[i].add_theme_color_override("font_color",
-			Color(1, 1, 1) if selected else Color(0.5, 0.5, 0.55))
+	_place()
 
 # ---------------- launching ----------------
 
@@ -386,7 +623,7 @@ func _start_game():
 	GameState.gen_params = {}
 	GameState.menu_track = _track
 
-	var info: Dictionary = GROUPS[_sel]
+	var info: Dictionary = groups[_sel]
 	# Custom-settings tracks have no stable identity to record against
 	GameState.run_records = info["kind"] != "settings"
 	if info["kind"] == "procedural":
