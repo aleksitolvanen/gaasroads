@@ -199,7 +199,8 @@ func _notification(what):
 func _process(_delta):
 	_read_insets()
 	var size := _viewport_size()
-	var upright := GameState.touch_active and size.y > size.x
+	# The menu has its own touch layout for either orientation
+	var upright := GameState.touch_active and size.y > size.x and _in_game()
 	if upright != _portrait:
 		_portrait = upright
 		_release_all()

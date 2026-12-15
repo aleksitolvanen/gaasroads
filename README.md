@@ -38,7 +38,9 @@ https://tolvanen.dev/gaasroads/
   and gives gas or brake (up or down); the whole right half of the screen
   jumps, and holding it acts as holding Space. The pause button opens resume,
   restart and menu; GO ON skips the wait after a crash. The controls show once
-  the screen is touched and hide on a key press. The menu is not tappable yet.
+  the screen is touched and hide on a key press.
+- On a touch screen the menu works by touch: tap a world, tap a track to start
+  it, drag a long list to scroll, and use the Back, Music and Sound buttons.
 
 ## Web build
 
