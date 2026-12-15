@@ -287,6 +287,16 @@ func _check_game():
 	await process_frame
 	await process_frame
 	_check(_tc._portrait and paused, "an upright phone shows the hint and stops the game")
+	# A phone held upright with its rotation locked still has a way forward
+	var smode = root.get_node("ScreenMode")
+	_check(_tc.buttons().is_empty(), "the hint offers no button where the browser can do nothing")
+	smode.mode = "turn"
+	smode.upright = true
+	var b: Dictionary = _tc.buttons()
+	_check(b.has("screen") and Rect2(Vector2.ZERO, Vector2(PHONE.y, PHONE.x)).encloses(b.screen.rect), "the hint offers the screen button inside the window")
+	_check(b.screen.rect.position.y > float(PHONE.x) * 0.5 + _tc.text_px(20.0) * 1.2, "the button sits below the hint")
+	smode.mode = ""
+	smode.upright = false
 	root.size = PHONE
 	await process_frame
 	await process_frame

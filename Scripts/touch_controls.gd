@@ -230,9 +230,15 @@ func _read_insets():
 # Buttons now on screen: name -> {rect, label}, in pixels
 func buttons() -> Dictionary:
 	var out := {}
+	var size := _viewport_size()
+	if _portrait and GameState.touch_active and ScreenMode.button_shown():
+		# Under the turn-your-phone hint, for a phone whose rotation is locked
+		var pb := PANEL_BUTTON * dots()
+		var hint_bottom := size.y * 0.5 + text_px(20.0) * 1.2
+		out["screen"] = {"rect": Rect2(Vector2((size.x - pb.x) * 0.5, hint_bottom + px(16.0)), pb), "label": ScreenMode.button_label().to_upper()}
+		return out
 	if not GameState.touch_active or not _playing() or _portrait:
 		return out
-	var size := _viewport_size()
 	var m := margins()
 	var b := px(BUTTON)
 	if _paused:
@@ -313,6 +319,7 @@ class TouchView extends Control:
 		var size := get_viewport_rect().size
 		if t._portrait:
 			_draw_turn_hint(t, font, size)
+			_draw_buttons(t, d, font, lit, edge)
 			return
 		if not t._playing():
 			return
@@ -327,6 +334,9 @@ class TouchView extends Control:
 		else:
 			_draw_stick(t, d, base, lit, edge)
 			_draw_jump(t, d, font, base, lit, edge)
+		_draw_buttons(t, d, font, lit, edge)
+
+	func _draw_buttons(t, d: float, font: Font, lit: Color, edge: Color):
 		var held_buttons: Dictionary = {}
 		for i in t._button_ids:
 			held_buttons[t._button_ids[i]] = true
