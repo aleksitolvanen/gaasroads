@@ -56,7 +56,10 @@ every material each theme shows.
 
 Each prints `... SMOKE OK` on success.
 
-`smoke_menu.gd` opens every menu screen, launches a track, and checks the
+`smoke_menu.gd` opens every menu screen, launches a track, switches music,
+sounds and glow by their settings rows, keys and touch buttons (the row, the
+button and the status line must agree after each), presses every letter key to
+check that none leaves classical mode, and checks the
 layout at 156 window sizes from 360 x 300 to 3840 x 2160 (and nine more at two
 pixels per point), with each world chosen and opened, 12 tracks in a world and
 the longest status line: no two texts overlap or leave the window, all eight
@@ -204,13 +207,14 @@ against a Python port of the ship physics. `COMPLETABLE` always comes with a
 working input tape and is trustworthy; `LIKELY NOT COMPLETABLE` /
 `UNDECIDED` are budget-relative (see caveats).
 
-Simulates **classical mode by default** (the game's default): steering
+Simulates **classical mode by default**, the only mode players can use: steering
 scales with throttle (25-60% of 15 u/s), locks at takeoff for the whole
 jump, and the coyote window is `y < floor+0.4, -2.5 < vy < 0`. In both modes
 a jump is also allowed through the whole landing bounce, down to 0.05 below the
 landing height (the game's tap buffer and held Space only choose when to press,
 so the solver, which presses on any tick, needs neither). Use
-`--normal` for the free-steering dev mode. Classical abilities are a
+`--normal` for the free-steering mode, which is kept in the code
+(`GameState.classical_mode = false`) with no key or setting for it. Classical abilities are a
 strict subset of normal, so classical-`COMPLETABLE` implies normal too.
 
     python solve_level.py                          # all Levels/*.txt

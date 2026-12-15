@@ -1,7 +1,13 @@
 # Menu smoke test.
 #
-# Every sub-screen opens and closes, settings rows adjust, and launching a track
-# loads the game scene with the right group and level.
+# Every sub-screen opens and closes, and launching a track loads the game scene
+# with the right group and level.
+#
+# Settings, from the owner's ask: the settings also have music, sounds and glow
+# on/off, the bottom-right text names their keys, and only classical mode can be
+# played. Each is switched by its row, its key and its touch button, and all of
+# them and the status line then show the same state. No letter key leaves
+# classical mode and the status line says nothing of modes.
 #
 # Layout, from the owner's ask to rework the first menu, "tighter and clearer" at
 # every window size, as the approved plan spells it out: at 156 window sizes no
@@ -40,6 +46,8 @@ const HEIGHTS := [300, 360, 420, 480, 540, 600, 648, 720, 800, 900, 1080, 1440, 
 # Smallest size of each kind of text, in screen points
 const FLOORS := {"title": 26, "chosen name": 20, "name": 15, "row": 14, "note": 12, "status": 11}
 const MAX_REPORTED := 12
+# The on/off rows of the settings in order, with the key and the touch button of each
+const SWITCHES := [["Music", KEY_M, "music"], ["Sounds", KEY_N, "sound"], ["Glow", KEY_G, "glow"]]
 # With its count it needs two lines in most windows and one at 640 x 300
 const LONG_SUB := "riding the datastream - narrow lanes, pixel-perfect jumps"
 
@@ -71,11 +79,12 @@ func _run():
 		_check(menu._sub_labels.size() > 0, "rows for group %d" % g)
 		menu._close_sub()
 	menu._open_group(settings)
-	_check(menu._sub_labels.size() == 8, "8 settings rows")
-	menu._adjust_custom(1)
-	menu._adjust_custom(-1)
+	_check(menu._sub_labels.size() == 11, "3 on/off rows and 8 rows for a custom track in the settings, not %d" % menu._sub_labels.size())
 	menu._close_sub()
 
+	await _check_settings(menu, settings)
+	if current_scene != menu:
+		return
 	await _check_motion(menu)
 	await _check_resize_wait(menu)
 	await _check_layout(menu)
@@ -253,6 +262,59 @@ func _press(key: Key):
 		await process_frame
 	await process_frame
 
+func _is_on(i: int) -> bool:
+	var gs = root.get_node("GameState")
+	return [root.get_node("Music").enabled, gs.sfx_enabled, gs.glow_enabled][i]
+
+# The row, the status line and the touch button of one setting against its state
+func _check_shown(menu, i: int, on: bool, after: String):
+	var name: String = SWITCHES[i][0]
+	_check(_is_on(i) == on, "%s is %s after %s" % [name, "on" if on else "off", after])
+	_check(menu._sub_labels[i].text.trim_prefix("> ") == name and menu._values[i].text == ("On" if on else "Off"),
+			"the settings row says '%s' '%s' after %s" % [menu._sub_labels[i].text, menu._values[i].text, after])
+	var status: String = root.get_node("StatusOverlay")._label.text
+	var part := "%s (%s): %s" % [name, OS.get_keycode_string(SWITCHES[i][1]), "ON" if on else "OFF"]
+	_check(part in status, "the status line must say '%s' after %s, says '%s'" % [part, after, status])
+	var button: Label = menu._buttons[SWITCHES[i][2]]
+	if button.visible:
+		_check(button.text.ends_with(" on" if on else " off"), "the %s button says '%s' after %s" % [name, button.text, after])
+
+func _check_settings(menu, settings: int):
+	var gs = root.get_node("GameState")
+	menu._open_group(settings)
+	for i in SWITCHES.size():
+		for key in [KEY_RIGHT, KEY_LEFT, KEY_ENTER, SWITCHES[i][1]]:
+			var was := _is_on(i)
+			await _press(key)
+			if current_scene != menu:
+				printerr("FAIL: %s on the %s row left the settings" % [OS.get_keycode_string(key), SWITCHES[i][0]])
+				quit(1)
+				return
+			_check_shown(menu, i, not was, "%s on its row" % OS.get_keycode_string(key))
+		await _press(KEY_DOWN)
+	var length: String = menu._values[3].text
+	await _press(KEY_RIGHT)
+	_check(menu._sub_labels[3].text == "> Length" and menu._values[3].text != length, "Right changes the custom track's length")
+	await _press(KEY_LEFT)
+	_check(menu._values[3].text == length, "Left changes it back")
+
+	var autopilot: bool = gs.autopilot
+	var ship: int = gs.ship_style
+	for key in range(KEY_A, KEY_Z + 1):
+		# Q goes back to the worlds, where V and L open other things
+		if key != KEY_Q:
+			await _press(key)
+			_check(gs.classical_mode, "%s turns classical mode off" % OS.get_keycode_string(key))
+			gs.classical_mode = true
+	var status: String = root.get_node("StatusOverlay")._label.text
+	_check(not status.contains("Mode") and not status.contains("Classical"), "the status line still names a mode: '%s'" % status)
+	gs.autopilot = autopilot
+	gs.ship_style = ship
+	for i in SWITCHES.size():
+		if not _is_on(i):
+			await _press(SWITCHES[i][1])
+	menu._close_sub()
+
 func _check_motion(menu):
 	var was: bool = menu.reduce_motion
 	menu.reduce_motion = true
@@ -401,12 +463,23 @@ func _check_touch(menu):
 	var settings: int = menu.groups.size() - 1
 	menu._open_group(settings)
 	await process_frame
+	for i in SWITCHES.size():
+		var on := _is_on(i)
+		await _tap(menu, menu._sub_labels[i].get_global_rect().get_center())
+		_check_shown(menu, i, not on, "a tap on its row")
+		await _tap(menu, buttons[SWITCHES[i][2]].get_global_rect().get_center())
+		_check_shown(menu, i, on, "a tap on its button")
 	var before: int = menu._cidx(0)
-	await _tap(menu, menu._sub_labels[0].get_global_rect().get_center())
-	_check(menu._cidx(0) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a setting changes it")
+	await _tap(menu, menu._sub_labels[3].get_global_rect().get_center())
+	_check(menu._cidx(0) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a custom track's row changes it")
 	gs.custom_idx[0] = before
 	_check(buttons["start"].visible, "Start shows on the settings screen")
 	menu._close_sub()
+	# After Back the rows stand beside the worlds and still take a tap
+	var music_on := _is_on(0)
+	await _tap(menu, menu._sub_labels[0].get_global_rect().get_center())
+	_check_shown(menu, 0, not music_on, "a tap on its row beside the worlds")
+	music.toggle()
 	menu.pixel_ratio = 1.0
 	gs.set_touch_active(false)
 	root.size = Vector2i(1280, 720)
@@ -438,7 +511,6 @@ func _check_layout(menu):
 	root.get_node("Music").enabled = false
 	gs.sfx_enabled = false
 	gs.glow_enabled = false
-	gs.classical_mode = true
 	gs.autopilot = true
 	var names: Array = load("res://Scripts/ship_designs.gd").STYLE_NAMES
 	for i in range(1, names.size()):
@@ -477,6 +549,12 @@ func _check_size(menu, size: Vector2i, ratio: int):
 				% [size.x, size.y, ratio, menu._sub.text, menu._sub.get_line_count()])
 	for g in worlds:
 		menu._open_group(g)
+		var settings: bool = menu.groups[g]["kind"] == "settings"
+		if settings:
+			# The layout a key like M makes while an on/off row and its short hint show
+			menu._layout()
+			await process_frame
+			_check_state(menu, size, ratio, "settings on an on/off row", "")
 		# The last row, so that a long list has to scroll to it
 		menu._track = menu._sub_labels.size() - 1
 		menu._place()
@@ -484,6 +562,9 @@ func _check_size(menu, size: Vector2i, ratio: int):
 		var missing := "" if menu._sub_labels[menu._track].is_visible_in_tree() else "the chosen row is hidden"
 		_check_state(menu, size, ratio, "%d opened" % g, missing)
 		menu._close_sub()
+		if settings:
+			await process_frame
+			_check_state(menu, size, ratio, "settings closed again", "")
 
 # On touch a short window keeps names 44 points apart and scrolls the rest
 func _scrolls(menu, shown: int) -> bool:

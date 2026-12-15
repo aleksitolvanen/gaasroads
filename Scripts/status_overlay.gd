@@ -1,6 +1,6 @@
 extends Node
 
-# Debug status line (bottom right) plus the global toggles (N/B/P/E/G).
+# Status line (bottom right) plus the global toggles (N/P/E/G; M is in music.gd).
 # Lives outside GameState so the save/session module stays UI-free.
 
 # The line was rewritten, so its width may have changed
@@ -10,7 +10,6 @@ var _label: Label
 var _init := false
 var _s_music := false
 var _s_sfx := true
-var _s_mode := false
 var _s_ap := false
 var _s_ship := -1
 var _s_glow := true
@@ -31,23 +30,21 @@ func _ready():
 func _process(_delta):
 	# Rebuild the status line only when a flag actually changed
 	if _init and Music.enabled == _s_music and GameState.sfx_enabled == _s_sfx \
-			and GameState.classical_mode == _s_mode and GameState.autopilot == _s_ap \
-			and GameState.ship_style == _s_ship and GameState.glow_enabled == _s_glow:
+			and GameState.autopilot == _s_ap and GameState.ship_style == _s_ship \
+			and GameState.glow_enabled == _s_glow:
 		return
 	_init = true
 	_s_music = Music.enabled
 	_s_sfx = GameState.sfx_enabled
-	_s_mode = GameState.classical_mode
 	_s_ap = GameState.autopilot
 	_s_ship = GameState.ship_style
 	_s_glow = GameState.glow_enabled
 	var music_str := "ON" if _s_music else "OFF"
 	var sfx_str := "ON" if _s_sfx else "OFF"
-	var mode_str := "Classical" if _s_mode else "Normal"
 	var ap_str := " | AUTOPILOT" if _s_ap else ""
 	var ship_str := "" if _s_ship == 0 else " | Ship: %s" % ShipDesigns.STYLE_NAMES[_s_ship]
 	var glow_str := "ON" if _s_glow else "OFF"
-	_label.text = "Music: %s | Sounds: %s | Glow: %s | Mode: %s%s%s" % [music_str, sfx_str, glow_str, mode_str, ap_str, ship_str]
+	_label.text = "Music (M): %s | Sounds (N): %s | Glow (G): %s%s%s" % [music_str, sfx_str, glow_str, ap_str, ship_str]
 	text_changed.emit()
 
 # The line lists keyboard toggles, so a touch game in play hides it
@@ -81,8 +78,6 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_N:
 			GameState.sfx_enabled = not GameState.sfx_enabled
-		elif event.keycode == KEY_B:
-			GameState.classical_mode = not GameState.classical_mode
 		elif event.keycode == KEY_P:
 			GameState.autopilot = not GameState.autopilot
 		elif event.keycode == KEY_E:

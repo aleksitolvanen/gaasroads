@@ -8,12 +8,12 @@ the entire (bucketed) state space drains before the goal, and the report
 shows the row where every path dies. Margins are conservative, so
 frame-perfect tricks may be rejected - by design.
 
-Simulates CLASSICAL mode by default (the game's default): lateral speed
+Simulates CLASSICAL mode by default (the only mode players get): lateral speed
 scales with throttle (25%-60% of 15 u/s), steering locks at takeoff for the
 whole jump, and the coyote window is y < floor+0.4 with -2.5 < vy < 0. In
 both modes the whole landing bounce, down to 0.05 below the landing height,
 also allows a jump. Pass
---normal for the free-steering dev mode.
+--normal for the free-steering mode, kept in the code but not playable.
 
 A level of more than 400 rows is searched with a decision every 15 ticks
 (250 ms) and a 300 s budget unless --k or --budget says otherwise: at the
