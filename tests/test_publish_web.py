@@ -20,13 +20,18 @@ class PageFiles(unittest.TestCase):
 
     def test_a_missing_song_fails(self):
         files = dict(REAL)
-        files[f"{pw.NAME}.song.m4a"] = b""
-        self.assertIn("GaasRoads.song.m4a is missing or empty", pw.check_page_files(PAGE, files))
+        files[f"{pw.NAME}.song.mp3"] = b""
+        self.assertIn("GaasRoads.song.mp3 is missing or empty", pw.check_page_files(PAGE, files))
+
+    def test_an_mp4_song_fails(self):
+        files = dict(REAL)
+        files[f"{pw.NAME}.song.mp3"] = bytes(4) + b"ftyp" + bytes(100)
+        self.assertTrue(any("not an MP3 file" in p for p in pw.check_page_files(PAGE, files)))
 
     def test_an_ogg_song_fails(self):
         files = dict(REAL)
-        files[f"{pw.NAME}.song.m4a"] = b"OggS" + bytes(100)
-        self.assertTrue(any("not an MP4 audio file" in p for p in pw.check_page_files(PAGE, files)))
+        files[f"{pw.NAME}.song.mp3"] = b"OggS" + bytes(100)
+        self.assertTrue(any("not an MP3 file" in p for p in pw.check_page_files(PAGE, files)))
 
     def test_a_page_that_does_not_load_the_script_fails(self):
         problems = pw.check_page_files("<head></head>", dict(REAL))

@@ -6,7 +6,7 @@
 # Pass: "MUSIC SMOKE OK", exit code 0.
 extends SceneTree
 
-const SONG := "res://Music/pointless_return.ogg"
+const SONG := "res://Music/pointless_return.mp3"
 const HEARD_DB := -50.0
 const SILENT_DB := -80.0
 const TIMEOUT_MSEC := 15000

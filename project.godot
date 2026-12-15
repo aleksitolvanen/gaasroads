@@ -25,6 +25,10 @@ PerfMonitor="*res://Scripts/perf_monitor.gd"
 ShaderWarmup="*res://Scripts/shader_warmup.gd"
 StatusOverlay="*res://Scripts/status_overlay.gd"
 
+[audio]
+
+driver/mix_rate=48000
+
 [dotnet]
 
 project/assembly_name="GaasRoads"
