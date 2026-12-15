@@ -52,6 +52,16 @@ the shader warmup draws every material each theme shows.
 
 Each prints `... SMOKE OK` on success.
 
+`smoke_menu.gd` opens every menu screen, launches a track, and checks the
+layout at 156 window sizes from 360 x 300 to 3840 x 2160 (and nine more at two
+pixels per point), with each world chosen and opened, 12 tracks in a world and
+the longest status line: no two texts overlap or leave the window, all eight
+names show, the chosen row is in view and no text is under its smallest size. It
+also checks that only the chosen name moves, that reduced motion holds it still,
+and that names are redrawn only once a resize has rested. About 20 seconds. It
+writes a throwaway save file, never `completed.cfg`. Headless runs draw nothing,
+so look at the menu in a window after changing `Scripts/menu_text.gdshader`.
+
 `smoke_ship.gd` flies a generated Worm-theme track (seed 4, the custom
 settings' Worm theme) on autopilot through a twin-bore jump, a
 forced crash and the restart, then presses E. It holds the default hull to

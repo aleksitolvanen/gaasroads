@@ -3,6 +3,9 @@ extends Node
 # Debug status line (bottom right) plus the global gameplay toggles (N/B/P).
 # Lives outside GameState so the save/session module stays UI-free.
 
+# The line was rewritten, so its width may have changed
+signal text_changed
+
 var _label: Label
 var _init := false
 var _s_music := false
@@ -20,11 +23,8 @@ func _ready():
 	_label.anchor_right = 1
 	_label.anchor_top = 1
 	_label.anchor_bottom = 1
-	_label.offset_left = -420
-	_label.offset_top = -24
+	reset_size()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55, 0.7))
-	_label.add_theme_font_size_override("font_size", 11)
 	layer.add_child(_label)
 
 func _process(_delta):
@@ -45,6 +45,30 @@ func _process(_delta):
 	var ap_str := " | AUTOPILOT" if _s_ap else ""
 	var ship_str := "" if _s_ship == 0 else " | Ship: %s" % ShipDesigns.STYLE_NAMES[_s_ship]
 	_label.text = "Music: %s | Sounds: %s | Mode: %s%s%s" % [music_str, sfx_str, mode_str, ap_str, ship_str]
+	text_changed.emit()
+
+func line_width(font_size: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+# The menu sizes the line with the rest of its text, wrapped to two lines when
+# the window is narrower than the line.
+func fit(font_size: int, lines: int, window_width: float):
+	_label.add_theme_font_size_override("font_size", font_size)
+	_label.add_theme_color_override("font_color", Color(0.68, 0.68, 0.74))
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if lines > 1 else TextServer.AUTOWRAP_OFF
+	_label.offset_left = -minf(60.0 * font_size, window_width - 0.7 * font_size)
+	_label.offset_right = -0.7 * font_size
+	_label.offset_top = -(0.5 + 1.4 * lines) * font_size
+
+# The size it has everywhere but the menu
+func reset_size():
+	_label.add_theme_font_size_override("font_size", 11)
+	_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55, 0.7))
+	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_label.offset_left = -420
+	_label.offset_right = 0
+	_label.offset_top = -24
+	_label.offset_bottom = 0
 
 func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
