@@ -87,7 +87,7 @@ const GROUPS := [
 	},
 	{
 		"name": "SETTINGS",
-		"sub": "sound, glow, your own track",
+		"sub": "controls, sound, glow, your own track",
 		"color": Color(0.6, 0.6, 0.68),
 		"prefix": "custom", "theme": -1, "kind": "settings",
 		"tracks": [],
@@ -105,8 +105,8 @@ const GEN_PRESETS := [
 
 # The on/off rows at the top of the settings, by the id of the touch button that
 # flips the same state
-const SWITCHES := ["music", "sound", "glow"]
-const SWITCH_NAMES := ["Music", "Sounds", "Glow"]
+const SWITCHES := ["controls", "music", "sound", "glow"]
+const SWITCH_NAMES := ["Controls", "Music", "Sounds", "Glow"]
 
 const CUSTOM_NAMES := ["Length", "Max Height", "Tunnels", "Narrow", "Theme", "Gaps", "Lane Tunnels", "Sharpness"]
 const CUSTOM_OPTIONS := [
@@ -162,6 +162,7 @@ var _sub: Label
 var _hint: Label
 var _more: Label
 var _rule: ColorRect
+var _controls: ControlsView
 var _split: ColorRect  # between the on/off rows and the custom track's
 var _home_names: Array[MenuName] = []
 var _grow: Array[float] = []
@@ -181,6 +182,7 @@ var _rows_top := 0
 var _row_step := 1.0
 var _rows_rect := Rect2()
 var _touch_frame := -1
+var _controls_finger := -1  # the finger that went down on the controls screen
 var _pressed := false
 var _finger := 0
 var _press_pos := Vector2.ZERO
@@ -248,6 +250,44 @@ func _ready():
 	GameState.touch_active_changed.connect(_on_touch_active_changed)
 	ScreenMode.changed.connect(_layout)
 	_layout()
+	if not GameState.controls_seen:
+		_open_controls(true)
+
+func _open_controls(first: bool):
+	_controls = ControlsView.new()
+	_controls.first_time = first
+	_controls.dots = pixel_ratio
+	add_child(_controls)
+	_show_controls_backdrop()
+
+# The picture and its shade once more, over the list
+func _show_controls_backdrop():
+	for c in _controls.get_children():
+		c.queue_free()
+	for src in [_bg, _scrim]:
+		if src:
+			var c: TextureRect = src.duplicate()
+			c.show_behind_parent = true
+			_controls.add_child(c)
+
+func _close_controls():
+	_controls_finger = -1
+	GameState.save_controls_seen()
+	_controls.queue_free()
+	_controls = null
+
+func _input_controls(event):
+	if event is InputEventKey:
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") or _key(event, KEY_Q):
+			_close_controls()
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			if not GameState.touch_active:
+				GameState.set_touch_active(true)
+			else:
+				_controls_finger = event.index
+		elif event.index == _controls_finger and not event.canceled:
+			_close_controls()
 
 func _exit_tree():
 	StatusOverlay.text_changed.disconnect(_layout)
@@ -410,6 +450,10 @@ func _layout():
 	elif _home_names[0].px != f.big:
 		_redraw.start()
 	_place_backdrop()
+	if _controls:
+		_controls.dots = pixel_ratio
+		_show_controls_backdrop()
+		_controls.queue_redraw()
 	_build_rows()
 	_place()
 
@@ -728,6 +772,8 @@ func _row_value(i: int) -> String:
 	var info: Dictionary = groups[_sel]
 	if info["kind"] == "settings":
 		if i < SWITCHES.size():
+			if SWITCHES[i] == "controls":
+				return "Show"
 			return "On" if _is_on(SWITCHES[i]) else "Off"
 		var row := i - SWITCHES.size()
 		return CUSTOM_DISPLAY[row][_cidx(row)]
@@ -743,6 +789,9 @@ func _key(event, keycode) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == keycode
 
 func _input(event):
+	if _controls:
+		_input_controls(event)
+		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		_input_touch(event)
 		return
@@ -843,6 +892,8 @@ func _is_on(id: String) -> bool:
 
 func _flip(id: String):
 	match id:
+		"controls":
+			_open_controls(false)
 		"music":
 			Music.toggle()
 		"sound":

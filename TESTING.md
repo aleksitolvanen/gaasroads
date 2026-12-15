@@ -59,7 +59,11 @@ Each prints `... SMOKE OK` on success.
 `smoke_menu.gd` opens every menu screen, launches a track, switches music,
 sounds and glow by their settings rows, keys and touch buttons (the row, the
 button and the status line must agree after each), presses every letter key to
-check that none leaves classical mode, and checks the
+check that none leaves classical mode, checks the controls screen (at the same
+window sizes, at two pixels per point and at fifteen phone sizes held both
+ways: no overlap, nothing outside the window, no text under its floor; the
+closing keys and a finger lifting, that M still works over it, the Settings row
+and the saved mark), and checks the
 layout at 156 window sizes from 360 x 300 to 3840 x 2160 (and nine more at two
 pixels per point), with each world chosen and opened, 12 tracks in a world and
 the longest status line: no two texts overlap or leave the window, all eight
@@ -176,7 +180,7 @@ at six phone sizes.
 ### 4. Save/session state — `tests/test_save_state.gd`
 
 Save-file round-trip (completions, best-time ordering, custom settings,
-endless best) and share-code decode validation (malformed and hostile
+endless best, whether the controls screen was seen) and share-code decode validation (malformed and hostile
 codes), against a throwaway save file. It also loads a save written while
 records were kept by world number and place in the list: its times must show
 under the six long levels and the five presets by name, nothing may show under

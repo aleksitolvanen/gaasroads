@@ -13,6 +13,7 @@ var endless_params := {}
 var gen_params := {}
 var elapsed_time := 0.0
 var endless_best_dist := 0.0
+var controls_seen := false
 var custom_idx := [2, 2, 1, 1, 0, 2, 1, 2]
 var sfx_enabled := true
 # The only mode players get: no key, setting or saved value turns it off. The
@@ -129,6 +130,11 @@ func mark_completed(key: String):
 			_best_times[key] = elapsed_time
 	_save()
 
+func save_controls_seen():
+	if not controls_seen:
+		controls_seen = true
+		_save()
+
 func save_custom_idx():
 	_save()
 
@@ -142,6 +148,8 @@ func _save():
 		config.set_value("custom", str(i), custom_idx[i])
 	if endless_best_dist > 0.0:
 		config.set_value("endless", "best_dist", endless_best_dist)
+	if controls_seen:
+		config.set_value("seen", "controls", true)
 	config.save(save_path)
 
 func _load():
@@ -157,6 +165,7 @@ func _load():
 			for i in custom_idx.size():
 				if config.has_section_key("custom", str(i)):
 					custom_idx[i] = config.get_value("custom", str(i))
+		controls_seen = config.get_value("seen", "controls", false)
 		if config.has_section_key("endless", "best_dist"):
 			endless_best_dist = config.get_value("endless", "best_dist")
 	# The old keys stay in the file, read by nothing else: a removed level's

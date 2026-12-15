@@ -345,40 +345,22 @@ class TouchView extends Control:
 		var buttons: Dictionary = t.buttons()
 		for n in buttons:
 			var rc: Rect2 = buttons[n].rect
+			if n == "pause":
+				TouchPaint.pause_button(self, rc, d, held_buttons.has(n))
+				continue
 			draw_rect(rc, lit if held_buttons.has(n) else Color(0.05, 0.08, 0.16, 0.7))
 			draw_rect(rc, edge, false, 2.0 * d)
-			if n == "pause":
-				var bar := Vector2(rc.size.x * 0.14, rc.size.y * 0.4)
-				for dx in [-0.17, 0.17]:
-					draw_rect(Rect2(rc.get_center() + Vector2(rc.size.x * dx, 0) - bar * 0.5, bar), Color.WHITE)
-			else:
-				var fs: int = t.text_px(16.0)
-				var w := font.get_string_size(buttons[n].label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-				draw_string(font, rc.get_center() + Vector2(-w.x * 0.5, fs * 0.35), buttons[n].label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+			var fs: int = t.text_px(16.0)
+			var w := font.get_string_size(buttons[n].label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
+			draw_string(font, rc.get_center() + Vector2(-w.x * 0.5, fs * 0.35), buttons[n].label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
-	func _draw_stick(t, d: float, base: Color, lit: Color, edge: Color):
-		var r: float = t.px(t.STICK_RADIUS)
+	func _draw_stick(t, d: float, _base: Color, _lit: Color, _edge: Color):
 		var active: bool = t._stick_id != -1
 		var o: Vector2 = t._origin if active else t.idle_stick_center()
-		draw_circle(o, r, base)
-		draw_arc(o, r, 0, TAU, 48, edge, 2.0 * d, true)
-		# Triangles mark gas above and brake below
-		var tri := r * 0.2
-		for s in [-1.0, 1.0]:
-			var tip := o + Vector2(0, s * r * 0.8)
-			var back := tip - Vector2(0, s * tri)
-			var on: bool = (t._gas > 0 and s < 0.0) or (t._gas < 0 and s > 0.0)
-			draw_colored_polygon(PackedVector2Array([tip, back + Vector2(-tri, 0), back + Vector2(tri, 0)]), lit if on else edge)
-		draw_circle(o + t._vec * r, r * 0.46, lit if active else base)
+		TouchPaint.stick(self, o, t.px(t.STICK_RADIUS), d, t._vec, t._gas, active)
 
-	func _draw_jump(t, d: float, font: Font, base: Color, lit: Color, edge: Color):
-		var r: float = t.px(t.STICK_RADIUS)
-		var c: Vector2 = t.jump_center()
-		draw_circle(c, r, lit if not t._jump_ids.is_empty() else base)
-		draw_arc(c, r, 0, TAU, 48, edge, 2.0 * d, true)
-		var fs: int = t.text_px(16.0)
-		var w := font.get_string_size("JUMP", HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-		draw_string(font, c + Vector2(-w.x * 0.5, fs * 0.35), "JUMP", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	func _draw_jump(t, d: float, _font: Font, _base: Color, _lit: Color, _edge: Color):
+		TouchPaint.jump(self, t.jump_center(), t.px(t.STICK_RADIUS), d, t.text_px(16.0), not t._jump_ids.is_empty())
 
 	func _draw_turn_hint(t, font: Font, size: Vector2):
 		var fs: int = t.text_px(20.0)

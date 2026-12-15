@@ -35,6 +35,8 @@ https://tolvanen.dev/gaasroads/
 
 ## Controls
 
+The game opens on a controls screen the first time: the keys on a computer, or the stick, the jump half and the pause button at their places on a phone held sideways. Space, Enter, Esc or Q (a tap on touch) closes it, and that it was seen is kept in the save file. Settings has a Controls row that shows it again.
+
 - Arrow keys or WASD: steer left/right, speed up/down
 - Space: jump. A tap up to 150 ms before landing or any time during the
   landing bounce jumps; holding Space jumps again on every landing
