@@ -9,8 +9,8 @@
 # accumulates into open-loop desync deep into a level - that is expected.
 #
 # The tape and reference trace come from the solver (two steps):
-#   python solve_level.py Levels/nebula_1.txt --tape tests/tapes/nebula_1.tape --dump-trace tests/tapes/nebula_1.ref
-#   godot --headless --path . -s tests/test_tape_replay.gd -- Levels/nebula_1.txt tests/tapes/nebula_1.tape tests/tapes/nebula_1.ref
+#   python solve_level.py Levels/nebula_prelude.txt --tape tests/tapes/nebula_prelude.tape --dump-trace tests/tapes/nebula_prelude.ref
+#   godot --headless --path . -s tests/test_tape_replay.gd -- Levels/nebula_prelude.txt tests/tapes/nebula_prelude.tape tests/tapes/nebula_prelude.ref
 #
 # Optional fourth arg: ticks each tape line is held (the solver's --k, default 3).
 extends SceneTree
@@ -56,7 +56,7 @@ func _initialize():
 	var gs = root.get_node("GameState")
 	gs.selected_level = level_path
 	gs.selected_group = THEMES.get(_level_name.split("_")[0], 0)
-	gs.run_records = false
+	gs.record_key = ""
 	gs.is_endless = false
 	gs.generated_content = ""
 	gs.gen_params = {}

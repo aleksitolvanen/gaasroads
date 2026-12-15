@@ -1,4 +1,4 @@
-# Dark Matter theme smoke test: loads dark_1, checks the ship stays frozen
+# Dark Matter theme smoke test: loads dark_accretion, checks the ship stays frozen
 # behind GET READY while the build queue drains, then that fighters exist
 # and the ship actually flies.
 #
@@ -15,7 +15,7 @@ func _process(_delta) -> bool:
 		_phase = 1
 		_deadline = Time.get_ticks_msec() + 10000
 		var gs = root.get_node("GameState")
-		gs.selected_level = "res://Levels/dark_1.txt"
+		gs.selected_level = "res://Levels/dark_accretion.txt"
 		gs.selected_group = 3
 		change_scene_to_file("res://Scenes/Game.tscn")
 		return false

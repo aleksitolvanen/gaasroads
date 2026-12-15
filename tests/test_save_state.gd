@@ -2,11 +2,77 @@
 # share-code decode validation - the only persistent user data in the game.
 # Uses a throwaway save file, never the real user://completed.cfg.
 #
+# Also, from the plan for three levels per world: a save made while records
+# were keyed by world number and place in the list shows its long-level and
+# preset records under the levels' names, shows nothing under any other level,
+# and keeps every old key in the file.
+#
 # Run:  godot --headless --path . -s tests/test_save_state.gd
 # Pass: "SAVE STATE OK", exit code 0.
 extends SceneTree
 
 const TEST_SAVE := "user://test_completed.cfg"
+
+# A save file as the game wrote it before levels had names: Haze, Storm and
+# Cadence in Nebula Run, Ember and Perihelion, Omega without a time and Event
+# Horizon, both Grid levels, Dead Reckoning and Breaker's Yard, Pollenfall and
+# Dandelion Clock, the Sprint and Labyrinth presets, and an endless best.
+const OLD_SAVE := """[completed]
+
+1_0=true
+1_1=true
+1_5=true
+2_0=true
+2_5=true
+3_4=true
+3_5=true
+6_0=true
+6_1=true
+7_1=true
+7_2=true
+8_0=true
+8_2=true
+4_0=true
+4_2=true
+
+[times]
+
+1_0=38.42
+1_1=41.07
+1_5=71.3
+2_0=44.9
+2_5=80.12
+3_5=95.5
+6_0=52.2
+6_1=69.8
+7_1=48.3
+7_2=66.6
+8_0=50.0
+8_2=82.4
+4_0=12.3
+4_2=33.3
+
+[custom]
+
+0=2
+1=2
+2=1
+3=1
+4=0
+5=2
+6=1
+7=2
+
+[endless]
+
+best_dist=1234.0
+"""
+# What that save holds for levels and presets that still exist, by name
+const OLD_SAVE_TIMES := {
+	"nebula_cadence": 71.3, "solar_perihelion": 80.12, "dark_event_horizon": 95.5,
+	"grid_overclock": 69.8, "wreck_breakers_yard": 66.6, "bloom_dandelion_clock": 82.4,
+	"gen_sprint": 12.3, "gen_labyrinth": 33.3,
+}
 
 func _initialize():
 	var fails := 0
@@ -15,13 +81,13 @@ func _initialize():
 	var a = gs_script.new()
 	a.save_path = TEST_SAVE
 	a.elapsed_time = 61.5
-	a.mark_completed(1, 0)
+	a.mark_completed("nebula_prelude")
 	a.elapsed_time = 45.0
-	a.mark_completed(1, 0)  # faster: overwrites
+	a.mark_completed("nebula_prelude")  # faster: overwrites
 	a.elapsed_time = 50.0
-	a.mark_completed(1, 0)  # slower: must NOT overwrite
+	a.mark_completed("nebula_prelude")  # slower: must NOT overwrite
 	a.elapsed_time = 0.0
-	a.mark_completed(3, 4)  # no time recorded, completion only
+	a.mark_completed("dark_photon_ring")  # no time recorded, completion only
 	a.save_endless_best(123.4)
 	a.custom_idx[0] = 5
 	a.save_custom_idx()
@@ -29,13 +95,15 @@ func _initialize():
 	var b = gs_script.new()
 	b.save_path = TEST_SAVE
 	b._load()
-	fails += _check(b.is_completed(1, 0), "completion 1_0 survives reload")
-	fails += _check(b.is_completed(3, 4), "completion 3_4 survives reload")
-	fails += _check(not b.is_completed(2, 0), "unmarked track stays incomplete")
-	fails += _check(absf(b.get_best_time(1, 0) - 45.0) < 0.001, "best time keeps the faster run")
-	fails += _check(b.get_best_time(3, 4) == 0.0, "no best time without a timed run")
+	fails += _check(b.is_completed("nebula_prelude"), "completion of nebula_prelude survives reload")
+	fails += _check(b.is_completed("dark_photon_ring"), "completion of dark_photon_ring survives reload")
+	fails += _check(not b.is_completed("solar_aphelion"), "unmarked track stays incomplete")
+	fails += _check(absf(b.get_best_time("nebula_prelude") - 45.0) < 0.001, "best time keeps the faster run")
+	fails += _check(b.get_best_time("dark_photon_ring") == 0.0, "no best time without a timed run")
 	fails += _check(absf(b.endless_best_dist - 123.4) < 0.001, "endless best survives reload")
 	fails += _check(b.custom_idx[0] == 5, "custom settings survive reload")
+
+	fails += _check_old_save(gs_script)
 
 	var good: Dictionary = a.decode_share_code("GAAS:300:4:10:15:10:8:0.10:2:777")
 	fails += _check(good.get("length", 0) == 300 and good.get("theme", -1) == 2, "valid share code decodes")
@@ -61,6 +129,52 @@ func _initialize():
 	b.free()
 	print("SAVE STATE %s" % ("OK" if fails == 0 else "FAIL (%d checks)" % fails))
 	quit(0 if fails == 0 else 1)
+
+func _check_old_save(gs_script: GDScript) -> int:
+	var fails := 0
+	var path := ProjectSettings.globalize_path(TEST_SAVE)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(OLD_SAVE)
+	file.close()
+
+	var c = gs_script.new()
+	c.save_path = TEST_SAVE
+	c._load()
+	# Every level and preset the menu lists: the ones the old save holds show
+	# their record, all others show none
+	for info in load("res://Scripts/main_menu.gd").GROUPS:
+		for track in info["tracks"]:
+			var key := "%s_%s" % [info["prefix"], track["id"]]
+			var want: float = OLD_SAVE_TIMES.get(key, 0.0)
+			fails += _check(absf(c.get_best_time(key) - want) < 0.001,
+					"%s shows %.2f s from an old save, expected %.2f" % [key, c.get_best_time(key), want])
+			fails += _check(c.is_completed(key) == OLD_SAVE_TIMES.has(key),
+					"%s done from an old save: %s" % [key, c.is_completed(key)])
+	fails += _check(absf(c.endless_best_dist - 1234.0) < 0.001, "the endless best of an old save is kept")
+
+	# A faster run saved under the name, then two more loads and saves
+	c.elapsed_time = 60.0
+	c.mark_completed("nebula_cadence")
+	var after_first := _keys(path)
+	for old in ["1_0", "1_1", "1_5", "3_4", "6_0", "7_1", "8_0", "4_2"]:
+		fails += _check(after_first["completed"].has(old), "old key %s stays in the saved file" % old)
+	fails += _check(after_first["times"].has("1_0") and after_first["times"].has("1_5"), "old times stay in the saved file")
+	c.free()
+	var d = gs_script.new()
+	d.save_path = TEST_SAVE
+	d._load()
+	fails += _check(absf(d.get_best_time("nebula_cadence") - 60.0) < 0.001,
+			"a newer time under the name is not replaced by the old key's 71.3 s, shows %.2f" % d.get_best_time("nebula_cadence"))
+	d.save_custom_idx()
+	fails += _check(_keys(path) == after_first, "a second load and save leaves the file's keys as they were")
+	d.free()
+	return fails
+
+# The keys of the two record sections of a save file
+func _keys(path: String) -> Dictionary:
+	var config := ConfigFile.new()
+	config.load(path)
+	return {"completed": Array(config.get_section_keys("completed")), "times": Array(config.get_section_keys("times"))}
 
 func _check(cond: bool, what: String) -> int:
 	if cond:
