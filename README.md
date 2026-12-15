@@ -26,6 +26,10 @@ https://tolvanen.dev/gaasroads/
 - A finish gate at the end of every track, then a warp takeoff
 - Shader-drawn worlds: cloudy star skies, depth haze, a banded nebula ring, a
   sun with a moving surface and corona, embers, fireflies, a fireball crash
+- Shader-drawn track tiles in the six worlds: each tile takes its shade, the
+  turn of its pattern and its timing from its place on the track, and each
+  world's tiles move in their own way, from frost and glints on Nebula Run's
+  ice to Solar Burn's sizzling plates
 - Optional full-screen glow
 - Procedural ship and environment meshes; every effect is built in code
 

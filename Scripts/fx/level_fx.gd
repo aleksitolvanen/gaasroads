@@ -2,9 +2,9 @@ class_name LevelFx
 extends Node3D
 
 # A level's effects beyond its scenery models. The static builders give the
-# six worlds their sky, haze, glow, star sprites and centrepiece materials;
-# game.gd's world builders call them. One instance per level owns what
-# happens during play: the crash and the finish gate.
+# six worlds their sky, haze, glow, star sprites, centrepiece materials and
+# track tiles; game.gd's world builders call them. One instance per level
+# owns what happens during play: the crash and the finish gate.
 #
 # Every mesh and material is made at load, never at the moment it first
 # shows: the shader warmup can only draw what exists behind GET READY.
@@ -38,9 +38,15 @@ const WORLDS := {
 		"glow": Color(0.4, 0.14, 0.15), "toward": Vector3(-24, 19, -600), "haze": Color(0.05, 0.09, 0.08), "offset": Vector2(0.85, 0.2)},
 }
 
+# theme -> the shader that draws its track tiles. The other themes keep a
+# plain material (see game.gd's _init_track_materials).
+const TILE_SHADERS := {1: "tile_nebula", 2: "tile_solar", 3: "tile_dark", 4: "tile_grid", 5: "tile_wreck", 6: "tile_bloom"}
+
 # Held for the session: a shader's compiled programs go with its last reference
 static var _shaders := {}
 static var _noise: ImageTexture
+static var _tile_detail := {}
+static var _ice_normal_tex: NoiseTexture2D
 
 var _fire_mats: Array[ShaderMaterial] = []
 var _fire_mesh: QuadMesh
@@ -84,10 +90,10 @@ static func noise() -> ImageTexture:
 		_noise = ImageTexture.create_from_image(img)
 	return _noise
 
-# Every shader in this folder ignores lights. A node that draws only such
-# materials goes on the render layer the level's omni lights are kept off, so
-# each material needs one shader program instead of a second one for the
-# moments an omni light reaches it (see shader_warmup.gd).
+# Every shader in this folder but the tile shaders ignores lights. A node
+# that draws only such materials goes on the render layer the level's omni
+# lights are kept off, so each material needs one shader program instead of a
+# second one for the moments an omni light reaches it (see shader_warmup.gd).
 static func unlit(node: GeometryInstance3D) -> GeometryInstance3D:
 	node.layers = ShaderWarmup.LAYER_UNLIT
 	return node
@@ -208,6 +214,150 @@ static func embers(z_min: float) -> MultiMeshInstance3D:
 	# The shader lifts each ember above where its instance stands
 	node.custom_aabb = AABB(Vector3(-85.0, -42.0, z_min - 64.0), Vector3(188.0, 84.0 + rise_span, 88.0 - z_min))
 	return unlit(node)
+
+# ---------------- track tiles ----------------
+
+# Material for the track blocks h tiles tall in one of the six worlds, null in
+# any other theme. Each world has one lit shader; a height has its own
+# material because a side face cannot tell how tall its block is. A tile's
+# variance comes from its place on the track alone, so nothing is stored per
+# tile and merged blocks still read as single tiles.
+static func tile_material(theme: int, h: int, glow: float) -> ShaderMaterial:
+	if not TILE_SHADERS.has(theme):
+		return null
+	var t := (h - 1) / 8.0
+	var params := {"noise_tex": noise(), "top_y": h * 0.5, "level": t}
+	match theme:
+		1:
+			params["glow"] = glow
+			params["normal_tex"] = _ice_normal()
+		2, 3:
+			params["glow"] = glow
+		4:
+			params["detail_tex"] = _detail(4)
+			params["base_col"] = Color(0.05, 0.09, 0.13).lerp(Color(0.09, 0.06, 0.14), t)
+			params["trace_col"] = Color(0.12, 0.85, 1.0).lerp(Color(0.75, 0.3, 1.0), t * 0.5)
+			params["energy"] = glow * (0.85 + 0.55 * t)
+		5:
+			params["detail_tex"] = _detail(5)
+			params["plate_col"] = Color(0.4, 0.31, 0.25).lerp(Color(0.55, 0.51, 0.46), t)
+			params["ember_col"] = Color(0.62, 0.24, 0.08).lerp(Color(0.5, 0.34, 0.18), t)
+			params["energy"] = glow * (0.55 + 0.05 * h)
+			params["plate_rough"] = 0.82 - 0.14 * t
+		6:
+			params["detail_tex"] = _detail(6)
+			params["cast_col"] = Color(0.82 + 0.14 * t, 0.9 - 0.05 * t, 0.86 - 0.12 * t)
+			params["vein_col"] = Color(1.0, 0.45, 0.62).lerp(Color(1.0, 0.78, 0.38), t)
+			params["energy"] = glow * (0.85 + 0.06 * h)
+	return _material(TILE_SHADERS[theme], params)
+
+# Bumps for Nebula Run's ice
+static func _ice_normal() -> NoiseTexture2D:
+	if _ice_normal_tex == null:
+		var fn := FastNoiseLite.new()
+		fn.seed = 11
+		fn.frequency = 0.12
+		_ice_normal_tex = NoiseTexture2D.new()
+		_ice_normal_tex.width = 128
+		_ice_normal_tex.height = 128
+		_ice_normal_tex.noise = fn
+		_ice_normal_tex.as_normal_map = true
+		_ice_normal_tex.bump_strength = 6.0
+		_ice_normal_tex.generate_mipmaps = true
+	return _ice_normal_tex
+
+# Line art for a world's tiles, 128 x 128, drawn once a session. R is a
+# line's strength and G how far along its line a pixel lies (0 to 1), which
+# lets a shader send light along it.
+static func _detail(theme: int) -> ImageTexture:
+	if _tile_detail.has(theme):
+		return _tile_detail[theme]
+	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
+	img.fill(Color.BLACK)
+	var rng := RandomNumberGenerator.new()
+	match theme:
+		4:
+			# Circuit: twelve traces, each with one bend and a pad at both ends
+			rng.seed = 0xCAFE
+			for n in 12:
+				var cx := rng.randi_range(18, 109)
+				var cy := rng.randi_range(18, 109)
+				var horiz := rng.randf() < 0.5
+				var d1 := -1 if rng.randf() < 0.5 else 1
+				var d2 := -1 if rng.randf() < 0.5 else 1
+				var len1 := rng.randi_range(16, 38)
+				var len2 := rng.randi_range(12, 30)
+				var total := float(len1 + len2)
+				_stamp(img, cx, cy, 2, 1.0, 0.0)
+				for k in len1 + len2:
+					if (k < len1) == horiz:
+						cx = clampi(cx + (d1 if k < len1 else d2), 8, 119)
+					else:
+						cy = clampi(cy + (d1 if k < len1 else d2), 8, 119)
+					_stamp(img, cx, cy, 0, 0.72, k / total)
+					_stamp(img, cx + 1, cy + 1, 0, 0.72, k / total)
+				_stamp(img, cx, cy, 2, 1.0, 1.0)
+		5:
+			# Plating: two seams across, one down each band, rivets, scratches.
+			# Here G is the rivets' and scratches' strength.
+			rng.seed = 0xDEAD5A17
+			var downs := [80, 28, 100]
+			for i in 128:
+				for w in 2:
+					_stamp(img, i, 42 + w, 0, 1.0, 0.0)
+					_stamp(img, i, 85 + w, 0, 1.0, 0.0)
+					_stamp(img, downs[mini(i / 43, 2)] + w, i, 0, 1.0, 0.0)
+			for ry in [12, 36, 50, 78, 93, 116]:
+				for rx in [12, 116, 68]:
+					img.set_pixel(rx, ry, Color(0.0, 1.0, 0.0))
+					img.set_pixel(rx + 1, ry, Color(0.0, 1.0, 0.0))
+					img.set_pixel(rx + 1, ry + 1, Color(0.9, 0.0, 0.0))
+					img.set_pixel(rx + 2, ry + 1, Color(0.9, 0.0, 0.0))
+			for s in 9:
+				var sx := rng.randi_range(10, 100)
+				var sy := rng.randi_range(10, 100)
+				var dy := -1 if rng.randf() < 0.5 else 1
+				for k in rng.randi_range(12, 28):
+					var px := sx + k
+					var py := sy + k * dy / 2
+					if px > 4 and px < 123 and py > 4 and py < 123:
+						var c := img.get_pixel(px, py)
+						img.set_pixel(px, py, Color(c.r, maxf(c.g, 0.45), 0.0))
+		6:
+			# Veins: nine, each wandering in from a border and fading
+			rng.seed = 0xB100D
+			for i in 9:
+				var side := rng.randi_range(0, 3)
+				var at := Vector2(rng.randf_range(8.0, 120.0), 2.0)
+				var ang := PI * 0.5
+				match side:
+					1:
+						at = Vector2(rng.randf_range(8.0, 120.0), 125.0)
+						ang = -PI * 0.5
+					2:
+						at = Vector2(2.0, rng.randf_range(8.0, 120.0))
+						ang = 0.0
+					3:
+						at = Vector2(125.0, rng.randf_range(8.0, 120.0))
+						ang = PI
+				var steps := rng.randi_range(30, 54)
+				for k in steps:
+					var fade := 1.0 - float(k) / steps
+					_stamp(img, int(at.x), int(at.y), 1, 0.35 * fade, float(k) / steps)
+					_stamp(img, int(at.x), int(at.y), 0, 0.95 * fade, float(k) / steps)
+					_stamp(img, int(at.x) + 1, int(at.y), 0, 0.95 * fade, float(k) / steps)
+					ang += rng.randf_range(-0.45, 0.45)
+					at = (at + Vector2(cos(ang), sin(ang))).clamp(Vector2(2, 2), Vector2(125, 125))
+	img.generate_mipmaps()
+	_tile_detail[theme] = ImageTexture.create_from_image(img)
+	return _tile_detail[theme]
+
+# A square of side 2 r + 1 where the stronger value wins
+static func _stamp(img: Image, x: int, y: int, r: int, strength: float, along: float):
+	for py in range(maxi(y - r, 0), mini(y + r, 127) + 1):
+		for px in range(maxi(x - r, 0), mini(x + r, 127) + 1):
+			if img.get_pixel(px, py).r < strength:
+				img.set_pixel(px, py, Color(strength, along, 0.0))
 
 # ---------------- one level ----------------
 
