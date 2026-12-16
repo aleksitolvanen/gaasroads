@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Touch play on the turned picture, in a real browser.
+"""Touch play on a phone, upright and turned, in a real browser.
 
-From the ask "what if we just rendered the game sideways always and assumed
-that user understands to turn phone sideways?": Chrome, posing as a phone
-held upright, shows the game turned a quarter turn, and touches land where
-things are drawn, in the menu and in a level, before and after the phone turns.
+From the ask "lets make it playable in both direction without turning phone
+physically": Chrome, posing as a phone held upright, shows the game upright,
+and touches land where things are drawn, in the menu and in a level, before and
+after the phone turns. Its Sideways button draws the sideways game a quarter
+turn round on the same page, saves that choice, and Upright takes it back. Full
+screen keeps the player's direction: only a sideways game is locked sideways.
 The page script and the safe areas run only in a browser.
 
 Your own track, from the approved plan for moving it to PROCEDURAL: in the
@@ -222,17 +224,39 @@ class Checks:
         print("%s %s%s" % ("ok  " if ok else "FAIL", what, "" if ok else "  [%s]" % (seen,)), flush=True)
 
 
+# Headless Chrome gives no full screen and has nothing to lock, so both are
+# stood in for before the page's own script reads them
+FULL_SCREEN = """
+window.gaasLocks = [];
+Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
+if (window.screen.orientation) screen.orientation.lock = function (to) { gaasLocks.push(to); return Promise.resolve(); };
+"""
+
+
+def canvas_box(chrome):
+    return chrome.js("(function(){var r=document.getElementById('canvas').getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()")
+
+
+def pause(chrome):
+    s = chrome.probe()
+    chrome.tap(s["size"][0] - PAUSE_INSET, PAUSE_INSET)
+    return chrome.until(lambda s: s["paused"] and "resume" in s["panel"], 3)
+
+
 def play(chrome, url, check):
     chrome.phone(UPRIGHT)
+    chrome.send("Page.enable")
+    chrome.send("Page.addScriptToEvaluateOnNewDocument", source=FULL_SCREEN)
     chrome.send("Page.navigate", url=url)
-    s = chrome.until(lambda s: s["controls"] and s["turned"], 90)
+    s = chrome.until(lambda s: s["controls"], 90)
     if not s.get("controls"):
         check(False, "the game starts on its controls screen", (s, chrome.log[-5:]))
         return
-    chrome.tap(300, 150)
+    check(not s["turned"] and s["size"] == list(UPRIGHT) and canvas_box(chrome) == [0, 0, *UPRIGHT],
+          "upright page: the picture stands upright and fills it", (s, canvas_box(chrome)))
+    chrome.tap(100, 250)
     s = chrome.until(lambda s: not s["controls"])
-    check(not s["controls"] and s["turned"] and s["size"] == list(reversed(UPRIGHT)),
-          "upright page: the picture is sideways and a tap closes the controls screen", s)
+    check(not s["controls"], "a tap closes the controls screen", s)
 
     opened = []
     for i, band in enumerate(s["names"]):
@@ -252,30 +276,34 @@ def play(chrome, url, check):
                 missed.append((i, at, seen))
     check(not missed, "upright page: taps 3 points inside each row's edges open the right world", missed)
 
+    chrome.tap(*centre(chrome.probe()["buttons"]["screen"]))
+    time.sleep(0.5)
+    check(chrome.js("gaasLocks") == [], "full screen on the upright game locks no direction", chrome.js("gaasLocks"))
+
     chrome.tap(*centre(chrome.probe()["names"][0]))
     s = chrome.until(lambda s: s["sel"] == 0 and len(s["cells"]) == 3, 3)
     chrome.tap(*centre(s["cells"][0]))
     s = chrome.until(lambda s: s["scene"] == "Game" and s["ready"], 60)
-    check(s["scene"] == "Game" and not s["paused"], "a tap on the first level starts it, and the upright page does not pause it", s)
+    check(s["scene"] == "Game" and not s["paused"] and s["fov"] == 80, "a tap on the first level starts it, with the upright camera", s)
 
-    chrome.down(1, 120, 300)
-    s = chrome.until(lambda s: abs(s["stick"][0] - 120) < 1, 3)
-    check(abs(s["stick"][0] - 120) < 1 and abs(s["stick"][1] - 300) < 1, "the stick starts under the thumb", s["stick"])
-    for to, held, what in [((180, 300), ["right"], "pushed right steers right"), ((60, 300), ["left"], "pushed left steers left"),
-                           ((120, 230), ["up"], "pushed up gives gas"), ((120, 370), ["down"], "pulled down brakes")]:
-        chrome.move(1, 120, 300)
+    chrome.down(1, 100, 450)
+    s = chrome.until(lambda s: abs(s["stick"][0] - 100) < 1, 3)
+    check(abs(s["stick"][0] - 100) < 1 and abs(s["stick"][1] - 450) < 1, "the stick starts under the thumb", s["stick"])
+    for to, held, what in [((160, 450), ["right"], "pushed right steers right"), ((40, 450), ["left"], "pushed left steers left"),
+                           ((100, 380), ["up"], "pushed up gives gas"), ((100, 520), ["down"], "pulled down brakes")]:
+        chrome.move(1, 100, 450)
         chrome.move(1, *to)
         s = chrome.until(lambda s: s["held"] == held, 3)
         check(s["held"] == held, "thumb " + what, s["held"])
-    chrome.move(1, 120, 300)
-    chrome.move(1, 180, 300)
-    chrome.down(2, 520, 300)
+    chrome.move(1, 100, 450)
+    chrome.move(1, 160, 450)
+    chrome.down(2, 300, 450)
     s = chrome.until(lambda s: s["held"] == ["right", "accept"], 3)
     check(s["held"] == ["right", "accept"], "a second finger on the right half jumps while steering", s["held"])
     chrome.up(2)
     s = chrome.until(lambda s: s["held"] == ["right"], 3)
     check(s["held"] == ["right"], "lifting the jump finger keeps steering", s["held"])
-    chrome.down(2, chrome.probe()["size"][0] / 2 + 6, 200)
+    chrome.down(2, chrome.probe()["size"][0] / 2 + 6, 300)
     s = chrome.until(lambda s: "accept" in s["held"], 3)
     check("accept" in s["held"], "just right of the middle jumps", s["held"])
     chrome.up(1)
@@ -285,15 +313,15 @@ def play(chrome, url, check):
     s = chrome.until(lambda s: s["held"] == [], 3)
     check(s["held"] == [], "lifting all releases everything", s["held"])
 
-    chrome.down(1, 120, 300)
-    chrome.move(1, 180, 300)
-    chrome.down(2, 520, 300)
+    chrome.down(1, 100, 450)
+    chrome.move(1, 160, 450)
+    chrome.down(2, 300, 450)
     chrome.until(lambda s: s["held"] == ["right", "accept"], 3)
     chrome.phone(SIDEWAYS)
-    s = chrome.until(lambda s: not s["turned"] and s["held"] == [])
-    canvas = chrome.js("(function(){var r=document.getElementById('canvas').getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()")
-    check(s["held"] == [] and s["scene"] == "Game" and not s["paused"] and canvas == [0, 0, *SIDEWAYS],
-          "turned sideways mid-level: touches let go, the picture fills the page, the level goes on", (s, canvas))
+    s = chrome.until(lambda s: s["size"] == list(SIDEWAYS) and s["held"] == [] and s["fov"] == 75)
+    check(not s["turned"] and s["held"] == [] and s["fov"] == 75 and s["scene"] == "Game" and not s["paused"]
+          and canvas_box(chrome) == [0, 0, *SIDEWAYS],
+          "phone turned sideways mid-level: touches let go, the sideways view fills the page, the level goes on", (s, canvas_box(chrome)))
     chrome.drop()
     chrome.down(1, 120, 260)
     chrome.move(1, 180, 260)
@@ -306,25 +334,55 @@ def play(chrome, url, check):
     chrome.up(2)
 
     chrome.phone(UPRIGHT)
-    chrome.until(lambda s: s["turned"] and s["size"] == list(reversed(UPRIGHT)))
+    chrome.until(lambda s: s["size"] == list(UPRIGHT))
     time.sleep(0.06)
-    chrome.down(2, 520, 300)
+    chrome.down(2, 300, 450)
     s = chrome.until(lambda s: "accept" in s["held"], 3)
-    check(s["turned"] and "accept" in s["held"], "60 ms after turning back upright a finger on the right half still jumps", s)
+    check(s["fov"] == 80 and "accept" in s["held"], "60 ms after turning back upright a finger on the right half jumps", s)
     chrome.up(2)
     s = chrome.probe()
     check(not s["paused"], "turning upright does not pause", s)
 
     # Safe areas of the upright screen: the camera at its top, the home bar at its bottom
     chrome.send("Emulation.setSafeAreaInsetsOverride", insets={"top": 47, "bottom": 34})
-    s = chrome.until(lambda s: s["insets"] == [47, 0, 34, 0], 5)
-    check(s["insets"] == [47, 0, 34, 0], "upright: the camera side is the picture's left, the home bar its right", s["insets"])
+    s = chrome.until(lambda s: s["insets"] == [0, 47, 0, 34], 5)
+    check(s["insets"] == [0, 47, 0, 34], "upright: the insets are the screen's own", s["insets"])
     chrome.send("Emulation.setSafeAreaInsetsOverride", insets={})
     s = chrome.until(lambda s: s["insets"] == [0, 0, 0, 0], 5)
 
-    chrome.tap(s["size"][0] - PAUSE_INSET, PAUSE_INSET)
-    s = chrome.until(lambda s: s["paused"], 3)
-    check(s["paused"], "the pause button at the top right pauses", s)
+    s = pause(chrome)
+    check(s["paused"] and "turn" in s["panel"], "the pause button at the top right pauses, and the panel offers Sideways", s)
+    chrome.tap(*centre(s["panel"]["turn"]))
+    s = chrome.until(lambda s: s["turned"] and s["size"] == list(reversed(UPRIGHT)) and s["fov"] == 75)
+    check(s["turned"] and s["paused"] and s["size"] == list(reversed(UPRIGHT)) and s["fov"] == 75,
+          "Sideways draws the sideways game on the upright page and keeps the pause", s)
+    chrome.send("Emulation.setSafeAreaInsetsOverride", insets={"top": 47, "bottom": 34})
+    s = chrome.until(lambda s: s["insets"] == [47, 0, 34, 0], 5)
+    check(s["insets"] == [47, 0, 34, 0], "turned: the camera side is the picture's left, the home bar its right", s["insets"])
+    chrome.send("Emulation.setSafeAreaInsetsOverride", insets={})
+    chrome.until(lambda s: s["insets"] == [0, 0, 0, 0], 5)
+    chrome.tap(*centre(chrome.probe()["panel"]["resume"]))
+    chrome.until(lambda s: not s["paused"], 3)
+    chrome.down(1, 120, 300)
+    chrome.move(1, 180, 300)
+    chrome.down(2, 520, 300)
+    s = chrome.until(lambda s: s["held"] == ["right", "accept"], 3)
+    check(s["held"] == ["right", "accept"], "turned picture: touches steer and jump where they are drawn", s["held"])
+    chrome.up(2)
+    chrome.up(1)
+
+    # The choice is saved: a fresh visit opens turned
+    chrome.js("window.gaasProbe = null")
+    chrome.send("Page.navigate", url=url)
+    s = chrome.until(lambda s: s["scene"] == "MainMenu" and s["turned"] and s["size"] == list(reversed(UPRIGHT)), 90)
+    check(s.get("turned") and s["buttons"].get("turn"), "the next visit opens sideways and offers the way back", s)
+    time.sleep(0.5)  # the first frames after loading are slow enough to swallow a tap
+    chrome.tap(*centre(chrome.probe()["buttons"]["screen"]))
+    time.sleep(0.5)
+    check(chrome.js("gaasLocks") == ["landscape"], "full screen on the sideways game locks it sideways", chrome.js("gaasLocks"))
+    chrome.tap(*centre(chrome.probe()["buttons"]["turn"]))
+    s = chrome.until(lambda s: not s["turned"] and s["size"] == list(UPRIGHT))
+    check(not s["turned"] and canvas_box(chrome) == [0, 0, *UPRIGHT], "Upright takes the upright game back", (s, canvas_box(chrome)))
 
 
 def box_open(chrome, wanted=True, seconds=5):
@@ -360,7 +418,7 @@ def own_page(chrome, url):
     # Straight from page to page: after about:blank in between, Chrome delivered no touches
     chrome.js("window.gaasProbe = null")
     chrome.send("Page.navigate", url=url)
-    s = chrome.until(lambda s: s["scene"] == "MainMenu" and not s["controls"] and s["turned"], 90)
+    s = chrome.until(lambda s: s["scene"] == "MainMenu" and not s["controls"] and not s["turned"], 90)
     time.sleep(0.5)  # the first frames after loading are slow enough to swallow a tap
     chrome.tap(*centre(chrome.probe()["names"][OWN]))
     return chrome.until(lambda s: s["sel"] == OWN and len(s["cells"]) == 10, 5)
@@ -380,7 +438,6 @@ def pick(chrome, row, path):
 
 def own_track(chrome, url, folder, check):
     origin = url.rsplit("/", 1)[0]
-    chrome.send("Page.enable")
     chrome.send("Page.setInterceptFileChooserDialog", enabled=True)
     chrome.send("Browser.setPermission", permission={"name": "clipboard-read"}, setting="denied", origin=origin)
 

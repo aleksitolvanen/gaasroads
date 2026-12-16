@@ -43,8 +43,17 @@
 # text overlaps, leaves the window or is under 12 points, and there is no Back
 # button and nothing to scroll.
 #
-# Tablet: the menu keeps its Back button and rows 44 points apart. In a window
-# too short for its lists, which now is neither, they scroll by dragging.
+# Upright phone, from the ask "lets make it playable in both direction without
+# turning phone physically": at phone pages from 360 x 560 to 412 x 785, with and
+# without the Sideways button, the title stands on top, all rows of a world in
+# one column and the buttons along the bottom, under the same rules, with names
+# at most 62 points apart. So do the
+# sideways pictures such a button gives an upright page. A tap on Sideways saves
+# the choice. The controls screen there shows no keyboard keys.
+#
+# Tablet: the menu keeps its Back button and rows 44 points apart, held either
+# way. In a touch window too short for its lists that is neither, a square one,
+# they scroll by dragging.
 #
 # Subtitle, from the owner's ask to make the worlds' descriptions shorter: each one,
 # with its count of finished tracks, takes one line at every size checked here.
@@ -86,6 +95,9 @@ const MAX_REPORTED := 12
 const PHONE_PAGES := [[664, 390], [750, 340], [739, 430], [814, 380], [629, 375], [712, 327], [553, 375], [667, 331], [844, 390],
 		[839, 412], [863, 360], [863, 308], [915, 412], [660, 360], [780, 360], [780, 280], [658, 320], [460, 320]]
 # The on/off rows of the settings in order, with the key and the touch button of each
+const UPRIGHT_PAGES := [[360, 560], [360, 640], [375, 553], [375, 667], [390, 664], [390, 844], [412, 785]]
+# The sideways pictures of upright pages, where the button offers to go back
+const TURNED_PAGES := [[560, 360], [553, 375], [640, 360], [664, 390], [785, 412]]
 const SWITCHES := [["Music", KEY_M, "music"], ["Sounds", KEY_N, "sound"], ["Glow", KEY_G, "glow"]]
 # With its count it needs two lines in most windows and one at 640 x 300
 const OWN_ROWS := ["Length", "Max Height", "Tunnels", "Narrow", "Theme", "Gaps", "Lane Tunnels", "Sharpness",
@@ -694,15 +706,34 @@ func _check_touch(menu):
 				await _check_size(menu, Vector2i(Vector2(page[0], page[1]) * ratio), ratio)
 				_check(menu._fit.phone, "%s is a phone page" % [page])
 				_check(menu._buttons["screen"].visible == false or can_full, "no screen button where the browser cannot do it")
+	for can_full in [true, false]:
+		sm.can_full = can_full
+		sm.browser = true
+		for offered in [true, false]:
+			sm.upright_page = offered
+			for page in UPRIGHT_PAGES:
+				menu.pixel_ratio = 3.0 if page == [390, 664] else 1.5
+				await _check_size(menu, Vector2i(Vector2(page[0], page[1]) * menu.pixel_ratio), menu.pixel_ratio)
+				_check(menu._fit.phone, "%s is a phone page" % [page])
+				_check(menu._buttons["turn"].visible == offered, "%s: the Sideways button shows only where it is offered" % [page])
+		sm.upright_page = true
+		sm.turned = true
+		for page in TURNED_PAGES:
+			menu.pixel_ratio = 1.5
+			await _check_size(menu, Vector2i(Vector2(page[0], page[1]) * 1.5), 1.5)
+			_check(menu._buttons["turn"].visible and menu._buttons["turn"].text == "Upright", "%s: a turned picture offers Upright" % [page])
+		sm.turned = false
+		sm.upright_page = false
 	sm.can_full = false
 	sm.browser = false
 	menu.pixel_ratio = 1.0
-	for size in [Vector2i(1024, 768), Vector2i(1180, 820)]:
+	for size in [Vector2i(1024, 768), Vector2i(1180, 820), Vector2i(768, 1024), Vector2i(820, 1180)]:
 		await _check_size(menu, size, 1)
 		_check(not menu._fit.phone, "a tablet at %s keeps its menu" % size)
 
 	await _check_tablet_taps(menu)
 	await _check_phone_taps(menu)
+	await _check_turn_tap(menu)
 	menu.groups = long_lists
 	await _check_scrolling(menu)
 	menu.pixel_ratio = 1.0
@@ -806,13 +837,26 @@ func _check_phone_taps(menu):
 	_check(menu._sub_labels[8].text == "No track copied", "a tap on Paste with nothing copied says so, not '%s'" % menu._sub_labels[8].text)
 	_check(menu._buttons["start"].visible, "Start shows with your own track")
 
+func _check_turn_tap(menu):
+	var gs = root.get_node("GameState")
+	var sm = root.get_node("ScreenMode")
+	await _resize(menu, Vector2i(390, 664) * 3, 3.0)
+	sm.upright_page = true
+	menu._layout()
+	await process_frame
+	for wanted in [true, false]:
+		await _tap(menu, menu._buttons["turn"].get_global_rect().get_center())
+		_check(gs.settings.get("sideways") == wanted, "a tap on Sideways saves %s, not %s" % [wanted, gs.settings.get("sideways")])
+	gs.settings.erase("sideways")
+	sm.upright_page = false
+
 # Where lists still scroll, a finger drags them and taps nothing
 func _check_scrolling(menu):
-	await _resize(menu, Vector2i(340, 360) * 3, 3.0)
+	await _resize(menu, Vector2i(360, 360) * 3, 3.0)
 	menu._sel = 0
 	menu._update_home()
 	menu._close_sub()
-	_check(not menu._fit.phone and menu._fit.shown < menu.groups.size(), "the worlds need scrolling at 340 x 360")
+	_check(not menu._fit.phone and menu._fit.shown < menu.groups.size(), "the worlds need scrolling at 360 x 360")
 	var top: int = menu._names_top
 	await _drag(menu, menu._name_bands[top].get_center(), Vector2(0, -menu._names_step * 1.2))
 	_check(menu._names_top == top + 1 and menu._screen == menu.SCREEN_HOME, "dragging up moves the world list one row")
@@ -908,7 +952,9 @@ func _check_size(menu, size: Vector2i, ratio: float):
 			shown += int(name_node.is_visible_in_tree())
 		_check_state(menu, size, ratio, "%d chosen" % g,
 				"" if shown == worlds or _scrolls(menu, shown) else "only %d of %d names show" % [shown, worlds])
-		_check(menu._sub.get_line_count() == 1, "%dx%d @%.1f: '%s' takes %d lines"
+		# An upright phone's column may wrap a description once
+		var most := 2 if menu._fit.phone and size.y > size.x else 1
+		_check(menu._sub.get_line_count() <= most, "%dx%d @%.1f: '%s' takes %d lines"
 				% [size.x, size.y, ratio, menu._sub.text, menu._sub.get_line_count()])
 	for g in worlds:
 		menu._open_group(g)
@@ -988,18 +1034,32 @@ func _check_buttons(menu, ids: Array, ratio: float, problems: Array[String]):
 func _check_phone_state(menu, ratio: float, problems: Array[String]):
 	var sm = root.get_node("ScreenMode")
 	var own_track: bool = menu.groups[menu._sel]["kind"] == "own"
-	var tip: String = "" if own_track else sm.tip()
+	var up: bool = menu.size.y > menu.size.x
+	var tip: String = "" if own_track and not up else sm.tip()
 	if menu._hint.text.replace("\n", " ") != tip or menu._hint.is_visible_in_tree() != (tip != ""):
 		problems.append("the home-screen line reads '%s'" % menu._hint.text)
 	if menu._buttons["back"].visible:
 		problems.append("a phone has a Back button")
-	_check_buttons(menu, ["music", "sound", "glow"] + (["screen"] if sm.button_shown() else [])
-			+ (["start"] if own_track else []), ratio, problems)
+	var buttons: Array = ["music", "sound", "glow"] + (["screen"] if sm.button_shown() else []) \
+			+ (["turn"] if sm.turn_shown() else []) + (["start"] if own_track else [])
+	_check_buttons(menu, buttons, ratio, problems)
+	var window := Rect2(Vector2.ZERO, menu.size)
+	for i in buttons.size():
+		var rect: Rect2 = menu._buttons[buttons[i]].get_rect()
+		if not window.encloses(rect):
+			problems.append("the %s button leaves the window" % buttons[i])
+		for j in range(i + 1, buttons.size()):
+			if rect.intersects(menu._buttons[buttons[j]].get_rect()):
+				problems.append("the %s button covers %s" % [buttons[i], buttons[j]])
+	if up:
+		var title: Label = menu._title
+		if not title.is_visible_in_tree() or title.get_rect().end.y > menu._name_bands[0].position.y:
+			problems.append("the title does not stand on top")
 	if not own_track and menu._buttons["start"].visible:
 		problems.append("Start shows with nothing to start")
 	for i in range(1, menu._home_names.size()):
 		var apart: float = menu._name_bands[i].position.y - menu._name_bands[i - 1].position.y
-		if apart > 54.0 * ratio + 1.0 or absf(apart - menu._name_bands[0].size.y) > 1.0:
+		if apart > (62.0 if up else 54.0) * ratio + 1.0 or absf(apart - menu._name_bands[0].size.y) > 1.0:
 			problems.append("the names are %.1f points apart" % (apart / ratio))
 			break
 	var columns := {}
@@ -1010,9 +1070,11 @@ func _check_phone_state(menu, ratio: float, problems: Array[String]):
 			problems.append("row %d needs scrolling" % i)
 		columns[roundi(label.position.x)] = true
 		first = minf(first, label.position.y)
-		if columns.size() == 1 and i > 0 and label.position.y - menu._sub_labels[i - 1].position.y > 52.0 * ratio + 1.0:
+		# Paste and Load stand 10 points under your own track's settings
+		var under := 10.0 if own_track and i == menu.CUSTOM_NAMES.size() else 0.0
+		if columns.size() == 1 and i > 0 and label.position.y - menu._sub_labels[i - 1].position.y > (52.0 + under) * ratio + 1.0:
 			problems.append("rows are over 52 points apart")
-	var wanted := 2 if menu._sub_labels.size() > 5 else 1
+	var wanted := 2 if menu._sub_labels.size() > 5 and not up else 1
 	if columns.size() != wanted:
 		problems.append("%d rows stand in %d columns" % [menu._sub_labels.size(), columns.size()])
 	var sub: Label = menu._sub
@@ -1193,6 +1255,9 @@ func _check_controls(gs):
 			current_scene.pixel_ratio = ratio
 			current_scene._layout()
 			await _look("phone %d x %d at %.1f px per point" % [p[0], p[1], ratio], ratio, 4)
+			var said := " ".join(current_scene._controls.boxes.map(func(box): return box[0]))
+			_check(not said.contains("Space") and said.contains("Pause") and said.contains("Steer and speed"),
+					"the touch controls screen at %s shows no keyboard keys, got '%s'" % [p, said])
 	root.size = Vector2i(1266, 585)
 	touch.scale_override = 1.5
 	await _open_menu()
