@@ -36,11 +36,11 @@
 # no touch buttons and keeps the hints of its opened pages.
 #
 # Phone, from the ask "the worlds should fit on the screen on one list and the
-# levels listed on the right like desktop version": at 18 phone page sizes, five
-# levels a world with the longest times, all eight names share the height, at
-# most 54 points apart, the chosen world's description heads the right side, up
-# to five rows stand in one column and more in two, at most 52 points apart, no
-# text overlaps, leaves the window or is under 12 points, and there is no Back
+# levels listed on the right like desktop version": at 18 phone page sizes, with
+# the game's own levels and the longest times, all eight names share the height,
+# at most 54 points apart, the chosen world's description heads the right side,
+# up to five rows stand in one column and more in two, at most 52 points apart,
+# no text overlaps, leaves the window or is under 12 points, and there is no Back
 # button and nothing to scroll.
 #
 # Upright phone, from the ask "lets make it playable in both direction without
