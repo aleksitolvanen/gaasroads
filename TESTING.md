@@ -379,6 +379,8 @@ Quantifies how "eventful" a track is row by row, for tuning the generator
 against the extracted SkyRoads roads (`tests/skyroads/`, local only). The
 headline metric is the *dull run*: consecutive wide, flat, unfragmented,
 unchanged rows — long dull runs are the boring stretches.
+It reads ten columns, so its numbers say nothing about a wider level such as
+Parallax.
 
     godot --headless --path . -s tests/dump_tracks.gd
     python analyze_levels.py "tests/samples/*.txt" --summary
