@@ -10,6 +10,15 @@ const STANDARD_COLS := 10
 const ROAD_MIDDLE_X := 9.0
 # Rows one drawn mesh of a wide level's road spans
 const ROAD_MESH_ROWS := 40
+# The chase camera: where it stands from the ship and the point it looks at. An
+# upright screen is narrow, so there it stands higher and farther back, which
+# keeps about four tiles in view beside the ship
+const SIDEWAYS_FOV := 75.0
+const SIDEWAYS_EYE := Vector3(0.0, 2.5, 4.2)
+const SIDEWAYS_AIM := Vector3(0.0, -1.5, -6.0)
+const UPRIGHT_FOV := 80.0
+const UPRIGHT_EYE := Vector3(0.0, 4.6, 7.6)
+const UPRIGHT_AIM := Vector3(0.0, -1.5, -9.0)
 
 const _FALLBACK_LEVEL := [
 	"1.1.1.1.1.1.1.1.1.1.", "1.1.1.1.1.1.1.1.1.1.",
@@ -28,6 +37,7 @@ const _FALLBACK_LEVEL := [
 ]
 
 var _camera: Camera3D
+var _fov := SIDEWAYS_FOV
 var _ship: CharacterBody3D
 var _bg_quad: MeshInstance3D
 var _meters: CockpitMeters
@@ -215,15 +225,23 @@ func _physics_process(_delta):
 			_black_hole.position.z = minf(_black_hole.position.z, ship_pos.z - DarkFleet.HOLE_BEHIND)
 
 	if not _finishing:
-		_camera.global_position = Vector3(ship_pos.x, ship_pos.y + 2.5, ship_pos.z + 4.2)
-		_camera.look_at(ship_pos + Vector3(0, -1.5, -6), Vector3.UP)
-		_camera.global_position += _fx.shake_offset()
+		_aim_camera(ship_pos)
 	else:
 		# Camera stays put, looks at the ship as it flies up and away
 		_camera.look_at(ship_pos, Vector3.UP)
 
 	if _bg_quad:
 		_bg_quad.global_position = Vector3(ship_pos.x, ship_pos.y - 20, ship_pos.z - 120)
+
+# Upright is a touch screen taller than wide
+func _upright() -> bool:
+	return GameState.touch_active and TouchControls.tall()
+
+func _aim_camera(ship_pos: Vector3):
+	var upright := _upright()
+	_camera.global_position = ship_pos + (UPRIGHT_EYE if upright else SIDEWAYS_EYE)
+	_camera.look_at(ship_pos + (UPRIGHT_AIM if upright else SIDEWAYS_AIM), Vector3.UP)
+	_camera.global_position += _fx.shake_offset()
 
 func _create_hud():
 	var canvas := CanvasLayer.new()
@@ -331,18 +349,30 @@ func _exit_tree():
 
 # Cockpit, speed, timer and hints. With a keyboard they are at their own sizes;
 # on a touch screen at no less than 14 points and clear of the notch and home
-# bar, and on a phone only the bottom of the cockpit is drawn.
+# bar, and on a phone or an upright tablet only the bottom of the cockpit is
+# drawn. The camera follows the screen's direction.
 func _layout_hud():
 	var touch: bool = GameState.touch_active
 	var d: float = TouchControls.dots() if touch else 1.0
 	var m: Vector4 = TouchControls.margins() if touch else Vector4.ZERO
 	_meters.min_text = float(TouchControls.text_px(0.0)) if touch else 0.0
 	var view := get_viewport().get_visible_rect().size
+	var upright := _upright()
 	var phone := touch and view.x > view.y and view.y < TouchControls.PHONE_HEIGHT * d
-	_cockpit.visible = not phone
-	_dash.visible = phone
-	if phone:
+	_fov = UPRIGHT_FOV if upright else SIDEWAYS_FOV
+	_camera.fov = _fov
+	# A paused level has no physics tick to move the camera. There is no ship to
+	# aim at while the level is being set up, and after the finish it stays put.
+	if _fx and not _finishing:
+		_aim_camera(_ship.global_position)
+		_camera.reset_physics_interpolation()
+	_cockpit.visible = not phone and not upright
+	_dash.visible = phone or upright
+	if upright:
+		_layout_upright(view, d)
+	elif phone:
 		_layout_dash(view, d)
+	if phone or upright:
 		_share_hint.visible = false
 		StatusOverlay.set_hidden(true)
 		return
@@ -370,6 +400,8 @@ func _layout_hud():
 # cockpit's bottom, the meters on it and the timer's display
 func _layout_dash(view: Vector2, d: float):
 	var k := view.x / CockpitDash.PICTURE.x
+	_dash.show_display = true
+	_dash.below = 0.0
 	_dash.cut = CockpitDash.LOWER_EDGE + TouchControls.insets.w * d / k
 	var at := Vector2(0.0, view.y - _dash.cut * k)
 	for c: Control in [_dash, _meters]:
@@ -385,6 +417,27 @@ func _layout_dash(view: Vector2, d: float):
 	_timer_label.offset_right = centre.x + need.x - view.x * 0.5
 	_timer_label.offset_top = centre.y - need.y * 0.5 - view.y
 	_timer_label.offset_bottom = centre.y + need.y * 0.5 - view.y
+
+# The middle of the picture at one scale in both directions, its last row on the
+# screen's lower edge or on the home bar, and the time on the dark screen
+func _layout_upright(view: Vector2, d: float):
+	var k := view.x / CockpitDash.UPRIGHT_WIDTH
+	var lift := TouchControls.insets.w * d
+	_dash.show_display = false
+	_dash.cut = CockpitDash.PICTURE.y
+	_dash.below = lift
+	var at := Vector2((view.x - CockpitDash.PICTURE.x * k) * 0.5, view.y - lift - CockpitDash.PICTURE.y * k)
+	for c: Control in [_dash, _meters]:
+		c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		c.position = at
+		c.size = CockpitDash.PICTURE * k
+	_timer_label.add_theme_font_size_override("font_size", maxi(TouchControls.text_px(14.0), roundi(54.0 * k)))
+	var need := _timer_label.get_minimum_size()
+	var y := at.y + CockpitDash.UPRIGHT_TIME_ROW * k - view.y
+	_timer_label.offset_left = -need.x
+	_timer_label.offset_right = need.x
+	_timer_label.offset_top = y - need.y * 0.5
+	_timer_label.offset_bottom = y + need.y * 0.5
 
 func _create_space_environment():
 	# Endless tracks keep extending, so give them a deep decoration horizon
@@ -2282,8 +2335,8 @@ func _portal_transit(entering: bool):
 	ft.tween_callback(flash.queue_free)
 	# FOV punch sells the jump
 	var tw := create_tween()
-	tw.tween_property(_camera, "fov", 84.0, 0.1).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(_camera, "fov", 75.0, 0.3).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_camera, "fov", _fov + 9.0, 0.1).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_camera, "fov", _fov, 0.3).set_trans(Tween.TRANS_SINE)
 
 func _create_wormhole_background():
 	var rng := RandomNumberGenerator.new()

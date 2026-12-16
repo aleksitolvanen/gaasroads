@@ -326,7 +326,7 @@ func _build():
 		n.font = ThemeDB.fallback_font
 		add_child(n)
 		_home_names.append(n)
-	for id in ["back", "start", "music", "sound", "glow", "screen"]:
+	for id in ["back", "start", "music", "sound", "glow", "screen", "turn"]:
 		var b := _label("", Color.WHITE)
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(1, 1, 1, 0.12)
@@ -402,9 +402,9 @@ func _layout():
 	f.row = at.call(23.0, 14.0)
 	f.status = at.call(11.5, 11.0)
 	f.touch = GameState.touch_active
-	# On a phone all names stand in one list, the chosen one's levels on the right,
-	# and nothing scrolls
-	f.phone = f.touch and w > h and h < TouchControls.PHONE_HEIGHT * d
+	# On a phone, held either way, all names stand in one list, the chosen one's
+	# levels on the right, and nothing scrolls. A square window is neither way
+	f.phone = f.touch and w != h and minf(w, h) < TouchControls.PHONE_HEIGHT * d
 	if f.phone:
 		_fit_phone(f, wide)
 		_finish_layout(f)
@@ -434,7 +434,9 @@ func _layout():
 	_finish_layout(f)
 
 # A phone held sideways: the list takes the whole height, its rows as tall as
-# they can be, and the buttons stand under the levels on the right
+# they can be, and the buttons stand under the levels on the right. Held upright
+# the title is on top, the levels stand in one column and the buttons take the
+# whole bottom, under the home-screen line.
 func _fit_phone(f: Fit, wide: float):
 	var d := pixel_ratio
 	var m: Vector4 = TouchControls.margins()
@@ -446,21 +448,37 @@ func _fit_phone(f: Fit, wide: float):
 	f.show_title = false
 	f.show_tag = false
 	f.shown = count
-	f.pitch = minf((size.y - 2.0 * pad) / count, 54.0 * d)
+	var up := size.y > size.x
+	f.bar_h = TOUCH_ROW * d
+	f.bar_y = size.y - (maxf(pad, m.w) if up else pad) - f.bar_h
+	f.note = roundi(12.0 * d)
+	var top := pad
+	var bottom := size.y - pad
+	if up:
+		var head := clampf(size.y * 0.15, 56.0 * d, 110.0 * d)
+		f.title = roundi(minf(head * 0.46, 46.0 * d))
+		top = m.y + head
+		bottom = f.bar_y - 8.0 * d
+		if ScreenMode.tip() != "":
+			bottom -= f.note * 2.0
+	f.pitch = minf((bottom - top) / count, (62.0 if up else 54.0) * d)
 	f.list_height = f.pitch * count
-	f.y_list = (size.y - f.list_height) * 0.5
+	f.y_list = top + (bottom - top - f.list_height) * 0.5
 	f.tall = f.pitch
 	f.chosen = f.pitch
 	f.small = roundi(clampf(f.pitch * 0.44, 15.0 * d, 21.0 * d))
 	f.big = roundi(clampf(f.pitch * 0.62, 19.0 * d, 29.0 * d))
 	f.sub = roundi(14.0 * d)
-	f.note = roundi(12.0 * d)
 	f.row = roundi(17.0 * d)
 	# A short phone keeps its width for the levels
 	var narrow := size.x < 600.0 * d
 	if narrow:
 		f.big = roundi(f.small * 1.12)
-	var gap := (24.0 if narrow else 30.0) * d
+	if up:
+		# The names take at most 46% of the width, the levels need the rest
+		f.big = mini(f.big, int(size.x * 0.46 / wide))
+		f.small = roundi(f.big / 1.12)
+	var gap := (16.0 if up else (24.0 if narrow else 30.0)) * d
 	var left := wide * f.big
 	var side := maxf(m.x, 16.0 * d)
 	var far := maxf(m.z, 16.0 * d)
@@ -469,8 +487,6 @@ func _fit_phone(f: Fit, wide: float):
 	f.x = side + spare * 0.4
 	f.x2 = f.x + left + gap + spare * 0.2
 	f.sub_width = f.rows_width
-	f.bar_h = TOUCH_ROW * d
-	f.bar_y = size.y - pad - f.bar_h
 	f.scale = f.small / 29.0
 
 func _finish_layout(f: Fit):
@@ -686,6 +702,12 @@ func _place_phone():
 	var font := ThemeDB.fallback_font
 	for l in [_title, _tag, _hint, _more]:
 		l.visible = false
+	var up := size.y > size.x
+	if up:
+		var m: Vector4 = TouchControls.margins()
+		_title.visible = true
+		_title.position = Vector2(f.x - f.title * 0.04, (m.y + f.y_list - font.get_height(f.title)) * 0.5)
+		_title.size = Vector2.ZERO  # a label keeps a larger screen's size otherwise
 	_names_top = 0
 	_name_bands.clear()
 	for i in _home_names.size():
@@ -703,23 +725,30 @@ func _place_phone():
 	_sub.visible = true
 	_sub.modulate.a = 1.0
 	_sub.text = _group_subtitle(_sel)
-	_sub.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_font(_sub, _shrink(f.sub, _text_width(_sub.text, f.sub), f.rows_width))
+	# An upright phone's column is narrow, so a long description wraps there
+	var wraps := up and _text_width(_sub.text, f.sub) > f.rows_width
+	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
+	_font(_sub, f.sub if wraps else _shrink(f.sub, _text_width(_sub.text, f.sub), f.rows_width))
 	_sub.position = Vector2(f.x2, f.y_list + 3.0 * d)
-	_sub.size = Vector2.ZERO
+	_sub.update_minimum_size()
+	_sub.size = Vector2(f.rows_width if wraps else 0.0, 0.0)
 	var top := f.y_list + 30.0 * d
+	if wraps:
+		top += font.get_height(f.sub)
 	var room := f.bar_y - 8.0 * d - top
 
 	# Up to five levels make one column; more, and the settings, make two
 	var names := _rows()
 	var own_track: bool = info["kind"] == "own"
-	f.columns = 2 if names.size() > 5 else 1
+	f.columns = 2 if names.size() > 5 and not up else 1
 	var lines := ceili(names.size() / float(f.columns))
-	var tip := "" if own_track else ScreenMode.tip()  # ten rows leave no room for it
-	if _text_width(tip, f.note) > f.rows_width:
+	var tip := "" if own_track and not up else ScreenMode.tip()  # ten rows leave no room for it
+	var tip_room := size.x - 2.0 * f.x if up else f.rows_width
+	if _text_width(tip, f.note) > tip_room:
 		tip = tip.replace(" to hide", "\nto hide")
 	var tip_height := f.note * (0.6 + 1.4 * (tip.count("\n") + 1)) if tip != "" else 0.0
-	room -= tip_height  # the home-screen line stands over the buttons
+	if not up:
+		room -= tip_height  # the home-screen line stands over the buttons
 	var own := 10.0 * d if own_track else 0.0  # space above the paste and load rows
 	f.step = minf((room - own) / lines, 52.0 * d)
 	var col_gap := (26.0 if f.rows_width > 340.0 * d else 14.0) * d
@@ -754,18 +783,19 @@ func _place_phone():
 		label.add_theme_color_override("font_color", color)
 		value.add_theme_color_override("font_color", Color(color, 0.8))
 	_rows_rect = Rect2(f.x2, top, f.rows_width, f.step * lines + own)
-	_backdrop.shade_rows(Rect2(f.x2, f.y_list, f.rows_width, f.step * lines + own + 30.0 * d), 70.0 * d, names.size() > 3)
+	var head := top - f.y_list  # the description over the rows
+	_backdrop.shade_rows(Rect2(f.x2, f.y_list, f.rows_width, f.step * lines + own + head), 70.0 * d, names.size() > 3)
 	_rule.visible = true
 	_rule.color = Color(info["color"], 0.9)
 	_rule.position = Vector2(f.x2 - 16.0 * d, f.y_list + 4.0 * d)
-	_rule.size = Vector2(2.0 * d, 26.0 * d + f.step * lines + own)
+	_rule.size = Vector2(2.0 * d, head - 4.0 * d + f.step * lines + own)
 	_split.visible = own_track
 	_split.position = Vector2(f.x2, top + f.step * CUSTOM_NAMES.size() / 2.0 + own * 0.5)
 	_split.size = Vector2(f.rows_width, maxf(1.0, d))
 	_place_bar()
 	_hint.text = tip
 	_hint.visible = tip != ""
-	_hint.position = Vector2(f.x2, f.bar_y - tip_height)
+	_hint.position = Vector2(f.x if up else f.x2, f.bar_y - tip_height)
 	_hint.size = Vector2.ZERO
 
 # The size at which a text this wide at px fits the room, never under 12 points
@@ -835,7 +865,8 @@ func _place_rows(opened: bool, replaced: bool):
 
 func _bar_key() -> String:
 	return str(_sel) + "|%d|%d|%d|%d|%s|%s|%s" % [_screen, int(Music.enabled), int(GameState.sfx_enabled), int(GameState.glow_enabled),
-			_fit.bar_y, ScreenMode.button_label(), ScreenMode.button_shown()]
+			_fit.bar_y, ScreenMode.button_label(), ScreenMode.button_shown()] \
+			+ "|%s|%s" % [ScreenMode.turn_label(), ScreenMode.turn_shown()]
 
 # The touch buttons along the bottom: back and start on the left, music, sound
 # and glow on the right
@@ -849,9 +880,11 @@ func _place_bar():
 		"sound": "Sound on" if GameState.sfx_enabled else "Sound off",
 		"glow": "Glow on" if GameState.glow_enabled else "Glow off",
 		"screen": ScreenMode.button_label(),
+		"turn": ScreenMode.turn_label(),
 	}
 	var shown := {"back": _screen != SCREEN_HOME, "start": _screen == SCREEN_OWN,
-			"music": true, "sound": true, "glow": true, "screen": ScreenMode.button_shown()}
+			"music": true, "sound": true, "glow": true, "screen": ScreenMode.button_shown(),
+			"turn": ScreenMode.turn_shown()}
 	var from := 0.0
 	var upto := size.x
 	if f.phone:
@@ -860,6 +893,9 @@ func _place_bar():
 		shown["start"] = groups[_sel]["kind"] == "own"
 		from = f.x2
 		upto = f.x2 + f.rows_width
+		if size.y > size.x:
+			from = 8.0 * d
+			upto = size.x - 8.0 * d
 	var gap := 8.0 * d
 	var pad := 20.0 * d
 	var widths := {}
@@ -890,6 +926,9 @@ func _place_bar():
 			gap = 4.0 * d
 			pad = 8.0 * d
 	var margin := f.x if total + 2.0 * f.x <= size.x else 14.0 * d
+	# Upright the buttons stand in the middle of the bottom
+	if f.phone and size.y > size.x:
+		from = (size.x - total) * 0.5
 	var left := from if f.phone else margin
 	var right := from + total if f.phone else size.x - margin
 	for id in ["back", "start"]:
@@ -897,8 +936,8 @@ func _place_bar():
 			_buttons[id].position = Vector2(left, f.bar_y)
 			_buttons[id].size = Vector2(widths[id], f.bar_h)
 			left += widths[id] + gap
-	var on := {"music": Music.enabled, "sound": GameState.sfx_enabled, "glow": GameState.glow_enabled, "screen": true}
-	for id in ["screen", "glow", "sound", "music"]:
+	var on := {"music": Music.enabled, "sound": GameState.sfx_enabled, "glow": GameState.glow_enabled, "screen": true, "turn": true}
+	for id in ["turn", "screen", "glow", "sound", "music"]:
 		if _buttons[id].visible:
 			right -= widths[id]
 			_buttons[id].position = Vector2(right, f.bar_y)
@@ -1048,6 +1087,8 @@ func _press_button(id: String):
 			_start_game()
 		"screen":
 			ScreenMode.toggle()
+		"turn":
+			ScreenMode.turn()
 		_:
 			_flip(id)
 	_place_bar()

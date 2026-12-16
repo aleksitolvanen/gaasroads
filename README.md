@@ -53,7 +53,7 @@ https://tolvanen.dev/gaasroads/
 
 ## Controls
 
-The game opens on a controls screen the first time: the keys on a computer, or the stick, the jump half and the pause button at their places on a phone held sideways. Space, Enter, Esc or Q (a tap on touch) closes it, and that it was seen is kept in the save file. Settings has a Controls row that shows it again.
+The game opens on a controls screen the first time: the keys on a computer, or the stick, the jump half and the pause button at their places on a phone or tablet, held either way. Space, Enter, Esc or Q (a tap on touch) closes it, and that it was seen is kept in the save file. Settings has a Controls row that shows it again.
 
 Settings holds Controls, Music, Sounds and Glow. PROCEDURAL holds the track
 settings, "Paste track" and "Load track file". In the browser, Paste reads the
@@ -75,25 +75,34 @@ is read on the device and never uploaded.
   Settings, turns it on. Switching it for the first time in a world can pause
   the game for a moment while the browser builds the other set of shaders
 - Escape or Q: back to menu, with the level just left chosen in its world's list
-- Touch, phone held sideways: a stick under the left thumb steers (sideways)
+- Touch, phone held either way: a stick under the left thumb steers (sideways)
   and gives gas or brake (up or down); the whole right half of the screen
   jumps, and holding it acts as holding Space. The pause button opens resume,
   restart, glow and menu; GO ON skips the wait after a crash. The controls show once
   the screen is touched and hide on a key press.
 - On a phone only the bottom of the cockpit is drawn, unstretched: the speed
-  lamps, number and dials, and the time (in endless mode the distance) on a
-  small display of its own. The sides and top are left out so that more of the
-  road shows. A tablet and a computer keep the whole cockpit.
-- On a phone or tablet the picture is always sideways. While the page is held
-  upright it is drawn a quarter turn round, for a player who turns the phone to
-  the left, and no message asks for that; nothing pauses when the phone turns.
+  lamps, number and dials, and the time (in endless mode the distance). The
+  sides and top are left out so that more of the road shows. A tablet held
+  sideways and a computer keep the whole cockpit.
+- A phone or tablet plays upright or sideways, as it is held. Turning it in a
+  level switches the view at once and lets go of held touches; nothing pauses.
+  Upright, the camera stands higher and farther back so that about four tiles
+  fit beside each other, the cockpit's bottom lies under the stick and JUMP in
+  the lower corners, and the time is on its dark screen. Sideways, a phone shows
+  the time on a small display of its own.
+- While the page is upright, a Sideways button in the menu and the pause panel
+  draws the sideways game a quarter turn round, for a phone with rotation lock,
+  turned to the left. Upright takes it back, and the save file keeps the choice.
 - On a touch screen the menu works by touch. On a phone all eight names stand in
   one list with the chosen world's rows on the right, a tap on a level starts
-  it and nothing scrolls. PROCEDURAL has a Start button. A tablet keeps the menu
-  a computer has, with Back, Music, Sound and Glow buttons.
+  it and nothing scrolls. Held upright the title is on top, the rows stand in one
+  column and the buttons along the bottom. PROCEDURAL has a Start button. A
+  tablet keeps the menu a computer has, with Back, Music, Sound and Glow
+  buttons.
 - Where the browser can take a page full screen (Android, iPad), a full-screen
-  button stands in the menu and in a level's pause panel; it also locks the
-  screen sideways, and leaving full screen ends both. iPhone Safari offers a
+  button stands in the menu and in a level's pause panel. It keeps the player's
+  direction: a sideways game is also locked sideways, an upright one is not, and
+  leaving full screen ends the lock. iPhone Safari offers a
   page neither, so there the menu says that adding the page to the Home Screen
   hides the browser bars.
 
@@ -110,8 +119,8 @@ Files in `web/` belong beside the exported page and are not part of the pack:
 `GaasRoads.page.js` (the audio player for the song, started at the first key
 press or tap, repeating, switched by M or the Music button; `navigator.audioSession`
 set to `playback` so Safari plays with the silent switch on; and, on a touch
-screen, the canvas drawn at no more than 1.5 dots per point and turned a
-quarter turn while the page is taller than wide; and the clipboard read, paste
+screen, the canvas drawn at no more than 1.5 dots per point, and turned a
+quarter turn on an upright page whose player chose Sideways; and the clipboard read, paste
 box and file list behind the menu's Paste and Load rows),
 `GaasRoads.song.mp3` (the same song file as the game plays, which every browser plays),
 and `GaasRoads.webmanifest` with two icons, which let a phone add the page to

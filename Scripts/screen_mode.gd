@@ -1,10 +1,11 @@
 extends Node
 
-# The picture on a phone or tablet, which is always sideways. While the page is
-# held upright its own script (web/GaasRoads.page.js) draws the picture a quarter
-# turn round; here touches and safe-area insets are mapped back to match.
+# Which way the picture on a phone or tablet is drawn. It stands as the page does,
+# so a page held upright shows the upright game. On such a page the Sideways
+# button has the page's own script (web/GaasRoads.page.js) draw it a quarter turn
+# round instead; here touches and safe-area insets are mapped back to match.
 # Also the full-screen button, where the browser offers full screen (Android,
-# iPad): the page goes full screen and the screen is locked sideways.
+# iPad): a sideways game also locks the screen sideways.
 
 signal changed
 
@@ -13,6 +14,7 @@ const POLL_SECONDS := 0.25
 var can_full := false    # the browser can take the page full screen
 var on := false          # it is full screen now
 var turned := false      # the picture is drawn a quarter turn round
+var upright_page := false  # the page is taller than wide, so it can be turned
 var standalone := false  # opened from the home screen, so no browser bars remain
 var browser := false     # running as a web page; tests set it for the home-screen line
 var _poll := 0.0
@@ -27,8 +29,10 @@ S.on = function(){ return !!(document.fullscreenElement || document.webkitFullsc
 S.can = !!(req && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) && window.matchMedia('(pointer: coarse)').matches;
 S.standalone = !!(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches);
 S.enter = function(){
+  // The player's direction is kept: only a sideways game is locked sideways
+  var sideways = window.innerWidth > window.innerHeight;
   var p = req.call(de, {navigationUI: 'hide'});
-  var lock = function(){ try { var l = screen.orientation.lock('landscape'); if (l && l.catch) l.catch(function(){}); } catch (e) {} };
+  var lock = function(){ if (!sideways) return; try { var l = screen.orientation.lock('landscape'); if (l && l.catch) l.catch(function(){}); } catch (e) {} };
   if (p && p.then) p.then(lock).catch(function(){}); else lock();
 };
 S.exit = function(){
@@ -49,6 +53,7 @@ func _ready():
 	JavaScriptBridge.eval(PAGE_SCRIPT)
 	standalone = bool(JavaScriptBridge.eval("window.__gaasScreen.standalone"))
 	can_full = bool(JavaScriptBridge.eval("window.__gaasScreen.can"))
+	_pass_choice()
 	# At once when the phone turns, so no touch is read by the old picture
 	get_viewport().size_changed.connect(_read)
 	_read()
@@ -64,8 +69,10 @@ func _process(delta: float):
 func _read():
 	var now_on := can_full and bool(JavaScriptBridge.eval("window.__gaasScreen.on()"))
 	var now_turned := bool(JavaScriptBridge.eval("window.gaasPicture.turned()"))
-	if now_on != on or now_turned != turned:
+	var now_upright := bool(JavaScriptBridge.eval("window.gaasPicture.upright()"))
+	if now_on != on or now_turned != turned or now_upright != upright_page:
 		on = now_on
+		upright_page = now_upright
 		turned = now_turned
 		changed.emit()
 
@@ -75,6 +82,22 @@ func button_shown() -> bool:
 # The short words are for a bar too narrow for the long ones
 func button_label(compact := false) -> String:
 	return ("Exit" if compact else "Windowed") if on else ("Full" if compact else "Fullscreen")
+
+func turn_shown() -> bool:
+	return GameState.touch_active and upright_page
+
+func turn_label() -> String:
+	return "Upright" if turned else "Sideways"
+
+# The other game on an upright page; the choice is saved
+func turn():
+	GameState.save_setting("sideways", not GameState.settings.get("sideways", false))
+	if OS.has_feature("web"):
+		_pass_choice()
+		_read()
+
+func _pass_choice():
+	JavaScriptBridge.eval("window.gaasPicture.setSideways(%s)" % GameState.settings.get("sideways", false))
 
 # One line for the player where only the home screen can hide the browser's bars
 func tip() -> String:

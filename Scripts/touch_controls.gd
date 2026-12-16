@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-# Touch play for a phone held sideways: a stick under the left thumb steers
+# Touch play for a phone or tablet: a stick under the left thumb steers
 # (sideways) and gives gas or brake (up and down), and the whole right half of
 # the screen jumps, held like Space. It presses the same ui_* actions the
 # keyboard does, so the ship cannot tell the difference.
@@ -26,8 +26,12 @@ const BUTTON := 48.0  # touch targets in points
 const PANEL_BUTTON := Vector2(220.0, 52.0)
 const MIN_MARGIN := 12.0
 const MIN_TEXT := 14.0
-# A touch screen held sideways and lower than this many points is a phone
+# A touch screen whose shorter side is under this many points is a phone
 const PHONE_HEIGHT := 500.0
+# Upright, the outer edges of the cockpit's two outer dials stand this far in
+# from the screen's sides, as a share of its width: row 770 of a picture that is
+# shown from row 420 across 1080. A narrow page's discs shrink to stay outside them.
+const DIALS_IN := (770.0 - 420.0) / CockpitDash.UPRIGHT_WIDTH
 const GAME_SCENE := "res://Scenes/Game.tscn"
 const MENU_SCENE := "res://Scenes/MainMenu.tscn"
 
@@ -53,13 +57,16 @@ var _held := {}       # action -> true while this layer presses it
 var _paused := false
 var _tree_held := false
 var _turned := false  # as ScreenMode last reported it
+var _tall := false    # the picture is taller than wide
 var _view: Control
 var _insets_msec := -100000
 
 func _ready():
-	# ScreenMode loads first: a page opened upright is turned before this connects
+	# ScreenMode loads first: a saved Sideways choice turns the page before this connects
 	_turned = ScreenMode.turned
 	ScreenMode.changed.connect(_on_screen_changed)
+	_tall = tall()
+	get_viewport().size_changed.connect(_on_size_changed)
 	layer = 95
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Touches reach the game as screen events only; a mouse click copy of
@@ -92,6 +99,19 @@ func margins() -> Vector4:
 
 func _viewport_size() -> Vector2:
 	return get_viewport().get_visible_rect().size
+
+# The picture stands upright: an upright page that the player has not turned
+func tall() -> bool:
+	var size := _viewport_size()
+	return size.y > size.x
+
+# How far the thumb travels for a full push, and both discs' radius, in pixels
+func stick_radius() -> float:
+	var points := STICK_RADIUS
+	if tall():
+		var room := _viewport_size().x / dots() * DIALS_IN - MIN_MARGIN
+		points = minf(points, floorf(room) * 0.5)
+	return px(points)
 
 func _playing() -> bool:
 	return get_tree().get_first_node_in_group("ship") != null
@@ -140,7 +160,7 @@ func _touch_down(index: int, pos: Vector2):
 func _touch_move(index: int, pos: Vector2):
 	if index != _stick_id:
 		return
-	var reach := px(STICK_RADIUS)
+	var reach := stick_radius()
 	var off := pos - _origin
 	# Past full travel the origin follows the thumb, so reversing needs only
 	# the stick's own travel rather than the whole slide back
@@ -207,6 +227,12 @@ func _notification(what):
 		_release_all()
 
 # A finger held while the phone turns would steer by the old picture's axes
+func _on_size_changed():
+	if tall() != _tall:
+		_tall = tall()
+		_insets_msec = -100000  # the insets move with the turn
+		_release_all()
+
 func _on_screen_changed():
 	if ScreenMode.turned != _turned:
 		_turned = ScreenMode.turned
@@ -249,10 +275,18 @@ func buttons() -> Dictionary:
 		var list := [["resume", "RESUME"], ["restart", "RESTART"], ["glow", "GLOW ON" if GameState.glow_enabled else "GLOW OFF"], ["menu", "MENU"]]
 		if ScreenMode.button_shown():
 			list.append(["screen", ScreenMode.button_label().to_upper()])
+		elif ScreenMode.turn_shown():
+			list.append(["turn", ScreenMode.turn_label().to_upper()])
 		var y := size.y * 0.5 - (pb.y * list.size() + gap * (list.size() - 1)) * 0.5
 		for n in list:
 			out[n[0]] = {"rect": Rect2(Vector2((size.x - pb.x) * 0.5, y), pb), "label": n[1]}
 			y += pb.y + gap
+		# Full screen and the turn share the last row
+		if ScreenMode.button_shown() and ScreenMode.turn_shown():
+			var half := Vector2((pb.x - gap) * 0.5, pb.y)
+			var at: Vector2 = out["screen"].rect.position
+			out["screen"] = {"rect": Rect2(at, half), "label": ScreenMode.button_label(true).to_upper()}
+			out["turn"] = {"rect": Rect2(at + Vector2(half.x + gap, 0.0), half), "label": ScreenMode.turn_label().to_upper()}
 		return out
 	if _in_game():
 		out["pause"] = {"rect": Rect2(Vector2(size.x - m.z - b, m.y), Vector2(b, b)), "label": ""}
@@ -286,6 +320,8 @@ func _activate(name: String):
 			get_tree().reload_current_scene()
 		"screen":
 			ScreenMode.toggle()
+		"turn":
+			ScreenMode.turn()
 		"menu":
 			_paused = false
 			_release_all()
@@ -297,18 +333,21 @@ func _activate(name: String):
 				ship.skip_wait()
 	_view.queue_redraw()
 
-# Where the stick rests before a thumb lands, and the jump disc, in pixels
+# Where the stick rests before a thumb lands, and the jump disc, in pixels.
+# Upright they sit right in the corners, to leave the cockpit's dials in sight.
 func idle_stick_center() -> Vector2:
 	var size := _viewport_size()
 	var m := margins()
-	var r := px(STICK_RADIUS)
-	return Vector2(m.x + r + px(16.0), size.y - m.w - r - px(16.0))
+	var r := stick_radius()
+	var inward := 0.0 if tall() else px(16.0)
+	return Vector2(m.x + r + inward, size.y - m.w - r - inward)
 
 func jump_center() -> Vector2:
 	var size := _viewport_size()
 	var m := margins()
-	var r := px(STICK_RADIUS)
-	return Vector2(size.x - m.z - r - px(16.0), size.y - m.w - r - px(16.0))
+	var r := stick_radius()
+	var inward := 0.0 if tall() else px(16.0)
+	return Vector2(size.x - m.z - r - inward, size.y - m.w - r - inward)
 
 class TouchView extends Control:
 	var owner_layer
@@ -356,7 +395,7 @@ class TouchView extends Control:
 	func _draw_stick(t, d: float, _base: Color, _lit: Color, _edge: Color):
 		var active: bool = t._stick_id != -1
 		var o: Vector2 = t._origin if active else t.idle_stick_center()
-		TouchPaint.stick(self, o, t.px(t.STICK_RADIUS), d, t._vec, t._gas, active)
+		TouchPaint.stick(self, o, t.stick_radius(), d, t._vec, t._gas, active)
 
 	func _draw_jump(t, d: float, _font: Font, _base: Color, _lit: Color, _edge: Color):
-		TouchPaint.jump(self, t.jump_center(), t.px(t.STICK_RADIUS), d, t.text_px(16.0), not t._jump_ids.is_empty())
+		TouchPaint.jump(self, t.jump_center(), t.stick_radius(), d, t.text_px(16.0), not t._jump_ids.is_empty())

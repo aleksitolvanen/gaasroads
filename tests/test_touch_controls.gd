@@ -8,6 +8,12 @@
 # could fix the cockpit or remove it in this mode?"): a phone shows only the
 # cockpit's bottom, unstretched; a keyboard or a tablet shows the whole picture.
 #
+# Upright, from "lets make it playable in both direction without turning phone
+# physically": a screen taller than wide, phone or tablet, has its own camera,
+# the cockpit's bottom at its width, the time on the dark screen, the stick and
+# JUMP in the corners clear of the dials, and turning mid-level switches the view
+# and lets go of held fingers.
+#
 # Run:  godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
 # Pass: "TOUCH CONTROLS OK", exit code 0.
 extends SceneTree
@@ -18,6 +24,11 @@ const PHONE := Vector2i(2532, 1170)
 const FLOOR_TOP := 0.5
 # Real notch and home bar of a phone held sideways, in points
 const NOTCH := Vector4(47.0, 0.0, 47.0, 21.0)
+# The same phone held upright, between its browser's bars, and its insets
+const UPRIGHT := Vector2i(1170, 1992)
+const UPRIGHT_NOTCH := Vector4(0.0, 47.0, 0.0, 34.0)
+# The three round dials, read off cockpit.png: centre and radius in its pixels
+const DIALS := [[822.0, 868.0, 52.0], [960.0, 864.0, 52.0], [1097.0, 868.0, 52.0]]
 
 var _fails := 0
 var _tc
@@ -270,6 +281,123 @@ func _check_phone_cockpit(game, safe: Rect2):
 	await process_frame
 	_check_cockpit_bottom(game, NOTCH.w, "back at phone size")
 
+# The window at this size, with these insets, once the layout has followed
+func _resize(size: Vector2i, insets: Vector4):
+	root.size = size
+	_tc.insets = insets
+	await process_frame
+	await process_frame
+
+# The camera stands `eye` from the ship and looks at the point `aim` from it
+func _check_camera(game, fov: float, eye: Vector3, aim: Vector3, when: String):
+	await _ticks(2)
+	var cam: Camera3D = game._camera
+	var off: Vector3 = cam.global_position - game._ship.global_position
+	var look := -cam.global_basis.z
+	_check(is_equal_approx(cam.fov, fov) and off.distance_to(eye) < 0.05 and look.angle_to(aim - eye) < 0.01,
+			"%s: camera fov %.1f at %s looking %s, expected %.1f at %s" % [when, cam.fov, off, look, fov, eye])
+
+func _check_upright_cockpit(game, window: Vector2i, home_bar: float, when: String):
+	var dash: Rect2 = game._dash.get_global_rect()
+	var k := window.x / 1080.0
+	var bottom := window.y - home_bar * DOTS
+	_check(game._dash.visible and not game._cockpit.visible, "%s: only the cockpit's bottom shows" % when)
+	_check(absf(dash.size.x - 1920.0 * k) < 0.5 and absf(dash.size.y - 1080.0 * k) < 0.5, "%s: the picture is unstretched at width / 1080, got %s" % [when, dash.size])
+	_check(absf(dash.get_center().x - window.x * 0.5) < 0.5 and absf(dash.end.y - bottom) < 0.5, "%s: centred with its last row at %.1f, got %s" % [when, bottom, dash])
+	_check(game._meters.get_global_rect().is_equal_approx(dash), "%s: the meters lie on the picture" % when)
+	_check(is_equal_approx(game._dash.below, home_bar * DOTS), "%s: %s px under the picture are filled, expected %s" % [when, game._dash.below, home_bar * DOTS])
+	var l: Label = game._timer_label
+	var time := Rect2(l.get_global_rect().get_center() - l.get_minimum_size() * 0.5, l.get_minimum_size())
+	_check(absf(time.get_center().x - window.x * 0.5) < 1.0 and absf(time.get_center().y - (dash.position.y + 1020.0 * k)) < 1.0, "%s: the time stands at picture row 1020, got %s" % [when, time])
+	_check(l.get_theme_font_size("font_size") >= 14.0 * DOTS and game._meters.min_text == 14.0 * DOTS, "%s: time and speed number at least 14 points" % when)
+
+	# Neither disc covers the dials, the lamps, the number or the time
+	var at := dash.position
+	var shown := {"time": time}
+	for r in [["left lamps", Rect2(762, 803, 140, 11)], ["right lamps", Rect2(1017, 803, 140, 11)], ["number", Rect2(925, 785, 69, 32)]]:
+		shown[r[0]] = Rect2(at + r[1].position * k, r[1].size * k)
+	var radius: float = _tc.stick_radius()
+	for disc in [["stick", _tc.idle_stick_center()], ["JUMP", _tc.jump_center()]]:
+		for what in shown:
+			var r: Rect2 = shown[what]
+			_check(disc[1].clamp(r.position, r.end).distance_to(disc[1]) > radius, "%s: %s does not cover the %s" % [when, disc[0], what])
+		for i in DIALS.size():
+			var centre: Vector2 = at + Vector2(DIALS[i][0], DIALS[i][1]) * k
+			_check(disc[1].distance_to(centre) >= radius + DIALS[i][2] * k, "%s: %s does not cover dial %d" % [when, disc[0], i + 1])
+
+func _check_upright(game):
+	var sm = root.get_node("ScreenMode")
+	var gs = root.get_node("GameState")
+	await _resize(UPRIGHT, UPRIGHT_NOTCH)
+	_check_upright_cockpit(game, UPRIGHT, UPRIGHT_NOTCH.w, "390 x 664 upright")
+	await _check_camera(game, 80.0, Vector3(0, 4.6, 7.6), Vector3(0, -1.5, -9), "upright")
+	# The discs rest in the corners, inside the margins
+	var r: float = _tc.px(56.0)
+	_check(_tc.idle_stick_center().is_equal_approx(Vector2(12.0 * DOTS + r, UPRIGHT.y - 34.0 * DOTS - r)), "upright: the stick is in the lower left corner, at %s" % _tc.idle_stick_center())
+	_check(_tc.jump_center().is_equal_approx(Vector2(UPRIGHT.x - 12.0 * DOTS - r, UPRIGHT.y - 34.0 * DOTS - r)), "upright: JUMP is in the lower right corner, at %s" % _tc.jump_center())
+	game._portal_transit(true)
+	await create_timer(0.6).timeout
+	_check(is_equal_approx(game._camera.fov, 80.0), "a wormhole's zoom returns to the upright fov, not %.1f" % game._camera.fov)
+
+	# A narrow page has smaller discs, 52 points at 360 wide
+	for shape in [[Vector2i(360, 560), 52.0], [Vector2i(360, 640), 52.0], [Vector2i(320, 568), 45.5], [Vector2i(412, 785), 56.0]]:
+		var window: Vector2i = shape[0] * int(DOTS)
+		await _resize(window, Vector4.ZERO)
+		_check(is_equal_approx(_tc.stick_radius(), shape[1] * DOTS), "%s: discs of %s points, got %s" % [shape[0], shape[1], _tc.stick_radius() / DOTS])
+		_check_upright_cockpit(game, window, 0.0, "%s upright" % shape[0])
+
+	# Turning mid-level, both ways: the view follows and held fingers let go
+	await _resize(UPRIGHT, UPRIGHT_NOTCH)
+	for step in [[PHONE, NOTCH, "turned sideways"], [UPRIGHT, UPRIGHT_NOTCH, "turned upright again"]]:
+		var was: Vector2i = root.size
+		await _touch(1, Vector2(was.x * 0.2, was.y * 0.6), true)
+		await _drag(1, Vector2(was.x * 0.2 + 150.0, was.y * 0.6))
+		await _touch(2, Vector2(was.x * 0.8, was.y * 0.6), true)
+		_check(Input.is_action_pressed("ui_right") and Input.is_action_pressed("ui_accept"), "stick and jump are held before the screen is %s" % step[2])
+		await _resize(step[0], step[1])
+		_check(not Input.is_action_pressed("ui_right") and not Input.is_action_pressed("ui_accept"), "%s: held fingers let go" % step[2])
+		_check(not paused, "%s: the level goes on" % step[2])
+		await _touch(1, Vector2.ZERO, false)
+		await _touch(2, Vector2.ZERO, false)
+		if step[0] == PHONE:
+			_check_cockpit_bottom(game, NOTCH.w, step[2])
+			await _check_camera(game, 75.0, Vector3(0, 2.5, 4.2), Vector3(0, -1.5, -6), step[2])
+		else:
+			_check_upright_cockpit(game, UPRIGHT, UPRIGHT_NOTCH.w, step[2])
+
+	# Paused, an upright page offers Sideways beside Full screen; the camera follows
+	# a turn although the level stands still
+	sm.upright_page = true
+	sm.can_full = true
+	await _tap(_tc.buttons().pause.rect.get_center())
+	var buttons: Dictionary = _tc.buttons()
+	_check(buttons.has("turn") and buttons.turn.label == "SIDEWAYS", "the pause panel of an upright page offers Sideways")
+	if buttons.has("turn"):
+		_check(is_equal_approx(buttons.turn.rect.position.y, buttons.screen.rect.position.y) and not buttons.turn.rect.intersects(buttons.screen.rect), "it shares a row with Full screen")
+		gs.save_path = ""
+		await _tap(buttons.turn.rect.get_center())
+		_check(gs.settings.get("sideways") == true and paused, "the pause panel's Sideways button saves the choice and keeps the pause")
+		gs.settings.erase("sideways")
+	sm.can_full = false
+	_check(_tc.buttons().has("turn"), "Sideways shows where there is no full screen")
+	await _resize(PHONE, NOTCH)
+	var off: Vector3 = game._camera.global_position - game._ship.global_position
+	_check(paused and is_equal_approx(game._camera.fov, 75.0) and off.distance_to(Vector3(0, 2.5, 4.2)) < 0.05, "paused: the camera follows the turn, at %s" % off)
+	sm.upright_page = false
+	_check(not _tc.buttons().has("turn"), "a sideways page offers no turn")
+	await _tap(_tc.buttons().resume.rect.get_center())
+
+	# A tablet held upright, 768 x 1024 points
+	await _resize(Vector2i(2304, 3072), Vector4.ZERO)
+	_check_upright_cockpit(game, Vector2i(2304, 3072), 0.0, "768 x 1024 touch screen")
+	await _check_camera(game, 80.0, Vector3(0, 4.6, 7.6), Vector3(0, -1.5, -9), "upright tablet")
+	# A computer's window of the same shape keeps the whole cockpit and its camera
+	await _key(KEY_W)
+	_check_whole_cockpit(game, root.size, "keyboard in a tall window")
+	await _check_camera(game, 75.0, Vector3(0, 2.5, 4.2), Vector3(0, -1.5, -6), "keyboard in a tall window")
+	await _tap(Vector2(300, 700))
+	await _resize(PHONE, NOTCH)
+
 func _key(code: Key):
 	var key := InputEventKey.new()
 	key.keycode = code
@@ -376,6 +504,8 @@ func _check_game():
 		_check(not paused, "turning the phone does not pause the level")
 	await _touch(1, Vector2(520, 800), false)
 	await _touch(2, Vector2(PHONE.x - 500, 700), false)
+
+	await _check_upright(game)
 
 	# Restart reloads the level
 	await _tap(_tc.buttons().pause.rect.get_center())

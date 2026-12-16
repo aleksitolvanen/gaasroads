@@ -1,6 +1,6 @@
 # The game's controls on one screen: keys for a keyboard, or the stick, the jump
-# half and the pause button at their true places on a phone held sideways.
-# Lies over the menu, which opens it and closes it.
+# half and the pause button at their true places on a phone or tablet, held
+# either way. Lies over the menu, which opens it and closes it.
 class_name ControlsView
 extends Control
 
@@ -55,6 +55,8 @@ func _draw():
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0.01, 0.4))
 	if GameState.touch_active and size.x > size.y:
 		_draw_sideways()
+	elif GameState.touch_active and size.y > size.x:
+		_draw_upright()
 	else:
 		_draw_keys()
 
@@ -159,7 +161,7 @@ func _arrow(c: Vector2, dir: Vector2, r: float, color := Color.WHITE):
 func _draw_sideways():
 	var d: float = TouchControls.dots()
 	var m: Vector4 = TouchControls.margins()
-	var r: float = TouchControls.px(TouchControls.STICK_RADIUS)
+	var r: float = TouchControls.stick_radius()
 	var pt := func(p: float) -> int: return roundi(p * d)
 	var mid := size.x * 0.5
 	# The whole right half jumps, so the whole half is lit
@@ -191,6 +193,66 @@ func _draw_sideways():
 		_text(Vector2(left, y + i * step), notes_l[i], note, GREY)
 		_text(Vector2(right, y + i * step), notes_r[i], note, GREY, 1.0)
 	_go(Vector2(mid, size.y - m.w - 14.0 * d), pt.call(18.0), 12.0 * d)
+
+# The stick, jump half and pause button at their places on an upright screen,
+# with a column of notes over each disc
+func _draw_upright():
+	var d: float = TouchControls.dots()
+	var m: Vector4 = TouchControls.margins()
+	var r: float = TouchControls.stick_radius()
+	var pt := func(p: float) -> int: return roundi(p * d)
+	var mid := size.x * 0.5
+	draw_rect(Rect2(mid, 0, mid, size.y), Color(0.55, 0.8, 1.0, 0.07))
+	draw_line(Vector2(mid, 0), Vector2(mid, size.y), Color(EDGE, 0.25), d)
+	var stick := TouchControls.idle_stick_center()
+	TouchPaint.stick(self, stick, r, d)
+	TouchPaint.jump(self, TouchControls.jump_center(), r, d, TouchControls.text_px(16.0))
+	var b: float = TouchControls.px(TouchControls.BUTTON)
+	var pause := Rect2(Vector2(size.x - m.z - b, m.y), Vector2(b, b))
+	TouchPaint.pause_button(self, pause, d)
+	var name_px: int = pt.call(18.0)
+	var note: int = pt.call(14.0)
+	var title: int = pt.call(30.0)
+	var left := m.x + 4.0 * d
+	var right := mid + 10.0 * d
+	_text(Vector2(left, m.y + title * 0.95), "GaasRoads", title, GOLD)
+	var under_pause := pause.end.y
+	for line in ["Pause, restart,", "menu"]:
+		under_pause += note * 1.4
+		_text(Vector2(size.x - m.z, under_pause), line, note, GREY, 1.0)
+	var room := mid - 14.0 * d
+	var notes_l := _wrap(["Push sideways to steer.", "Up is faster, down is slower.", "The speed stays when you let go."], note, room)
+	var notes_r := _wrap(["Touch anywhere on this half.", "Steer first: you cannot turn in the air.", "Hold to jump again on every landing."], note, room)
+	var step := note * 1.35
+	var head: float = stick.y - r - 20.0 * d - step * (maxi(notes_l.size(), notes_r.size()) - 1) - note * 1.8
+	_text(Vector2(left, head), "Steer and speed", name_px, Color.WHITE)
+	_text(Vector2(right, head), "Jump", name_px, Color.WHITE)
+	for i in notes_l.size():
+		_text(Vector2(left, head + note * 1.8 + i * step), notes_l[i], note, GREY)
+	for i in notes_r.size():
+		_text(Vector2(right, head + note * 1.8 + i * step), notes_r[i], note, GREY)
+	_go(Vector2(mid, (under_pause + head - name_px) * 0.5), pt.call(18.0), 12.0 * d)
+
+# Sentences broken into lines no wider than the room, each starting its own line
+func _wrap(sentences: Array, px: int, room: float) -> Array:
+	var out := []
+	for sentence: String in sentences:
+		var line := ""
+		for word in sentence.split(" "):
+			if line != "" and _width(line + " " + word, px) > room:
+				out.append(line)
+				line = word
+			else:
+				line = (line + " " + word).strip_edges()
+		# A word left alone on the last line takes the one before it along
+		if not out.is_empty() and line != sentence and not line.contains(" "):
+			var above: PackedStringArray = out[-1].split(" ")
+			if above.size() > 2:
+				line = above[-1] + " " + line
+				above.remove_at(above.size() - 1)
+				out[-1] = " ".join(above)
+		out.append(line)
+	return out
 
 func _go(at: Vector2, px: int, pad: float):
 	var text := "Tap to start" if first_time else "Tap to go back"

@@ -1,8 +1,9 @@
 # The picture on a phone, from the ask "what if we just rendered the game
 # sideways always and assumed that user understands to turn phone sideways?",
-# and the full-screen button, from "a fullscreen button that goes sideways on
-# iphone and android". While the phone is held upright the picture is turned a
-# quarter turn. This checks the touch mapping that makes the stick and the jump
+# the full-screen button, from "a fullscreen button that goes sideways on
+# iphone and android", and the Sideways button, from "lets make it playable in
+# both direction without turning phone physically": an upright page offers to
+# turn the picture a quarter turn, and the choice is saved. This checks the touch mapping that makes the stick and the jump
 # half land where they are drawn, the safe-area insets, and when the button and
 # the home-screen line are offered. The page script itself is checked in a
 # browser (tests/test_web_touch.py).
@@ -43,6 +44,8 @@ func _touch(index: int, pos: Vector2, pressed: bool):
 func _run():
 	await process_frame
 	var gs = root.get_node("GameState")
+	gs.save_path = "user://test_screen_mode.cfg"
+	DirAccess.remove_absolute(gs.save_path)
 	var sm = root.get_node("ScreenMode")
 	var tc = root.get_node("TouchControls")
 	gs.autopilot = false
@@ -107,6 +110,25 @@ func _run():
 	sm.standalone = false
 	sm.can_full = true
 	_check(sm.tip() == "", "full screen needs no line")
+
+	# The Sideways button: on a touch screen whose page is held upright
+	for c in [[false, true, false], [true, true, true], [true, false, false]]:
+		sm.upright_page = c[0]
+		gs.touch_active = c[1]
+		_check(sm.turn_shown() == c[2], "Sideways shown for an upright page %s, touch %s is %s" % c)
+	sm.turned = false
+	_check(sm.turn_label() == "Sideways", "an upright picture offers Sideways")
+	sm.turned = true
+	_check(sm.turn_label() == "Upright", "a turned picture offers Upright")
+	sm.turned = false
+	var saved = load("res://Scripts/game_state.gd").new()
+	saved.save_path = gs.save_path
+	for wanted in [true, false]:
+		sm.turn()
+		saved._load()
+		_check(saved.settings.get("sideways") == wanted, "the choice is saved as %s, not %s" % [wanted, saved.settings.get("sideways")])
+	saved.free()
+	DirAccess.remove_absolute(gs.save_path)
 
 	print("SCREEN MODE %s" % ("OK" if _fails == 0 else "FAIL (%d checks)" % _fails))
 	quit(0 if _fails == 0 else 1)

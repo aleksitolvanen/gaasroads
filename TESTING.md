@@ -90,9 +90,14 @@ screen draws one copy of it. With
 with five levels a world, once with the full-screen button and once with the
 home-screen line: all names share the height, the levels stand on the right in
 one column (two for more than five rows), nothing needs scrolling, there is no
-Back button and no text is under 12 points. At two tablet sizes it requires the
-computer's layout with rows 44 points apart, and it taps and presses the
-buttons on both. In a tall, short touch window, where lists still scroll, a
+Back button and no text is under 12 points. It does the same at seven upright
+phone pages from 360 x 560 to 412 x 785, with and without the Sideways button
+(title on top, one column of rows, buttons along the bottom), and at the
+sideways pictures that button gives, and a tap on it saves the choice. At four
+tablet sizes, held both ways, it requires the computer's layout with rows 44
+points apart, and it taps and presses the buttons. The upright touch controls
+screen must show no keyboard keys. In a square touch window, where lists still
+scroll, a
 chosen world dragged out of the list must take its description with it and
 bring it back, and a list dragged past its first row, with a later one chosen,
 must stay there. Every world's description must take
@@ -226,6 +231,11 @@ On the phone it checks that only the cockpit's bottom shows, unstretched and
 above a home bar (also one the page reports late), with the meters on it, the
 time in its display, and the stick and JUMP clear of time, lamps and number; a
 key press and a 1024 x 768 touch screen bring back the whole cockpit.
+Upright, at phone sizes and a 768 x 1024 tablet, it checks the camera, the
+cockpit at width / 1080 with a filled home bar, the time on the dark screen, the
+discs in the corners and clear of the dials, lamps, number and time (smaller
+below 390 points wide), turning mid-level both ways, and the pause panel's
+Sideways button, after which a paused camera still follows a turn.
 
     godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
 
@@ -246,8 +256,9 @@ Pass: `COCKPIT NEEDLE OK`. The cockpit picture's sources are in `raw/cockpit/`.
 ### 3c. Turned picture and full screen — `tests/test_screen_mode.gd`, `tests/test_web_touch.py`
 
 The first checks that touches on the turned picture land where they are drawn
-(stick, jump half), that safe-area insets turn with it, and when the
-full-screen button and the home-screen line are offered.
+(stick, jump half), that safe-area insets turn with it, when the Sideways and
+full-screen buttons and the home-screen line are offered, and that the Sideways
+choice is saved.
 
     godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_screen_mode.gd
 
@@ -255,16 +266,17 @@ Pass: `SCREEN MODE OK`.
 
 The second runs the page script for real. It exports a copy of the game with
 `tests/web_probe.gd` added, serves it on this computer and drives Chrome, posing
-as a phone, with touch events: the menu's rows, the stick and jump half, turning
-in mid-level, the safe areas, the pause button, and PROCEDURAL's Paste and Load
-with the clipboard granted and refused; then V and Esc as a computer. It needs
-Godot's web export templates and Chrome or Chromium (`$CHROME` or PATH), and
-takes a few minutes.
+as a phone, with touch events: the menu's rows, the stick and jump half upright,
+turning the phone in mid-level, the safe areas, the pause button, the Sideways
+and Upright buttons and the saved choice, which direction full screen locks, and
+PROCEDURAL's Paste and Load with the clipboard granted and refused; then V and
+Esc as a computer. It needs Godot's web export templates and Chrome or Chromium
+(`$CHROME` or PATH), and takes a few minutes.
 
     python tests/test_web_touch.py
 
-Pass: `WEB TOUCH OK`. Full screen and the sideways lock are not in it; try them
-on an Android phone.
+Pass: `WEB TOUCH OK`. Real full screen and its lock are not in it, since
+headless Chrome has neither; try them on an Android phone.
 
 If a `.gd` test never ends, look at its output for a script error: the script
 stops before it can quit. A fresh checkout first needs
