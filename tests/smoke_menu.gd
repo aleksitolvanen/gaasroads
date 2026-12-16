@@ -8,6 +8,8 @@
 # played. Each is switched by its row, its key and its touch button, and all of
 # them and the status line then show the same state. No letter key leaves
 # classical mode and the status line says nothing of modes.
+# From a later ask, to take the autopilot away from players if it cannot easily
+# be made to fly the levels: no letter key turns it on.
 #
 # Layout, from the owner's ask to rework the first menu, "tighter and clearer" at
 # every window size, as the approved plan spells it out: at 156 window sizes no
@@ -326,7 +328,6 @@ func _check_settings(menu, settings: int):
 	await _press(KEY_LEFT)
 	_check(menu._values[4].text == length, "Left changes it back")
 
-	var autopilot: bool = gs.autopilot
 	var ship: int = gs.ship_style
 	for key in range(KEY_A, KEY_Z + 1):
 		# Q goes back to the worlds, where V and L open other things
@@ -334,9 +335,10 @@ func _check_settings(menu, settings: int):
 			await _press(key)
 			_check(gs.classical_mode, "%s turns classical mode off" % OS.get_keycode_string(key))
 			gs.classical_mode = true
+			_check(not gs.autopilot, "%s turns the autopilot on" % OS.get_keycode_string(key))
+			gs.autopilot = false
 	var status: String = root.get_node("StatusOverlay")._label.text
 	_check(not status.contains("Mode") and not status.contains("Classical"), "the status line still names a mode: '%s'" % status)
-	gs.autopilot = autopilot
 	gs.ship_style = ship
 	for i in SWITCHES.size():
 		if not _is_on(i):
@@ -653,7 +655,6 @@ func _check_layout(menu):
 	root.get_node("Music").enabled = false
 	gs.sfx_enabled = false
 	gs.glow_enabled = false
-	gs.autopilot = true
 	var names: Array = load("res://Scripts/ship_designs.gd").STYLE_NAMES
 	for i in range(1, names.size()):
 		if names[i].length() > names[gs.ship_style].length() or gs.ship_style == 0:
@@ -936,7 +937,6 @@ func _check_controls(gs):
 	await _key_event(KEY_RIGHT, false)
 	await _press(KEY_DOWN)
 	await _press(KEY_P)
-	gs.autopilot = false
 	_check(menu._controls != null and menu._sel == selected, "arrows and letters neither close it nor move the list behind it")
 	await _press(KEY_SPACE)
 	_check(menu._controls == null and menu._screen == 0, "Space closes it and opens no world")

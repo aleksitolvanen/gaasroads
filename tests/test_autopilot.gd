@@ -1,5 +1,5 @@
-# Autopilot regression: runs the shared Autopilot heuristic (the same code
-# ship.gd drives with the P key) against six generated tracks, two each for
+# Autopilot regression: runs the shared Autopilot heuristic (the same code that
+# flies the ship in the scene tests) against six generated tracks, two each for
 # Nebula Run, Solar Burn and Dark Matter, under that group's real gravity/jump
 # physics.
 #
@@ -117,7 +117,7 @@ func _simulate(content: String, theme: int) -> Dictionary:
 		if current_row < 0 or current_row >= rows:
 			return {"type": "fell", "row": current_row, "col": col_f, "speed": speed, "y": pos.y}
 
-		# Autopilot - the shared heuristic the game ships
+		# Autopilot - the shared heuristic
 		var ap := Autopilot.compute(grid, tunnels, cols, pos, speed, max_speed,
 			lat_speed, on_floor, can_jump, vy, air_time)
 
