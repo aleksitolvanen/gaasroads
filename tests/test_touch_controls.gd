@@ -20,6 +20,8 @@ var _fails := 0
 var _tc
 
 func _initialize():
+	# No file: the glow button saves its switch, and the player's own save is not to be read or changed
+	root.get_node("GameState").save_path = ""
 	_run()
 
 func _check(cond: bool, what: String):

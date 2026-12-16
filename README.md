@@ -43,8 +43,9 @@ The game opens on a controls screen the first time: the keys on a computer, or t
 - C: share track — V (in menu): paste a shared track, L: load a track file
 - M: music on/off — N: sounds on/off — G: glow on/off. The status line at the
   bottom right shows all three with their keys, and Settings in the menu has a
-  row for each: A/D or Enter switches it, or a tap
-- Glow is on when the game starts, except on a touch screen, where it starts
+  row for each: A/D or Enter switches it, or a tap. The save file keeps each one
+  as it was last switched
+- Glow is on until it is switched, except on a touch screen, where it starts
   off and the Glow button in the menu or the pause panel, or its row in
   Settings, turns it on. Switching it for the first time in a world can pause
   the game for a moment while the browser builds the other set of shaders
@@ -112,7 +113,8 @@ Godot issue 116750.
 
 One song, `Music/pointless_return.mp3`, plays on repeat from the lobby on and
 carries on between tracks. Browsers hold sound back until the first key press or
-click on the page, so in the web build the song starts then. The web build plays
+click on the page, so in the web build the song starts then, once the game has
+loaded and read whether music was left on. The web build plays
 `web/GaasRoads.song.mp3` instead, the same bytes. Both come from the LAME V0
 MP3 made once from the master WAV, with no re-encoding of that file, leaving out
 its cover picture and text tags:

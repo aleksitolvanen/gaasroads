@@ -76,10 +76,10 @@ func reset_size():
 func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_N:
-			GameState.sfx_enabled = not GameState.sfx_enabled
+			GameState.flip_sounds()
 		elif event.keycode == KEY_P:
 			GameState.autopilot = not GameState.autopilot
 		elif event.keycode == KEY_E:
 			GameState.ship_style = (GameState.ship_style + 1) % ShipDesigns.STYLE_COUNT
 		elif event.keycode == KEY_G:
-			GameState.glow_enabled = not GameState.glow_enabled
+			GameState.flip_glow()

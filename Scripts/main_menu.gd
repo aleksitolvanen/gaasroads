@@ -874,9 +874,9 @@ func _flip(id: String):
 		"music":
 			Music.toggle()
 		"sound":
-			GameState.sfx_enabled = not GameState.sfx_enabled
+			GameState.flip_sounds()
 		"glow":
-			GameState.glow_enabled = not GameState.glow_enabled
+			GameState.flip_glow()
 
 func _input_home(event):
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):

@@ -10,7 +10,12 @@
 # From the plan for the controls screen: whether it was seen is kept in the save,
 # and a save from before it loads as not seen, so every player sees it once.
 #
-# Run:  godot --headless --path . -s tests/test_save_state.gd
+# From the ask to remember the settings: music, sounds and glow come back as the
+# player left them, one never changed follows its default (glow is on at a
+# computer and off on a phone), a save from before this loads as it did, and
+# music left off is not started, not even for an instant.
+#
+# Run:  godot --headless --audio-driver Dummy --path . -s tests/test_save_state.gd
 # Pass: "SAVE STATE OK", exit code 0.
 extends SceneTree
 
@@ -113,6 +118,7 @@ func _initialize():
 	fails += _check(b.is_completed("nebula_prelude") and b.custom_idx[0] == 5, "marking the controls seen keeps the rest of the save")
 
 	fails += _check_old_save(gs_script)
+	fails += _check_switches(gs_script)
 
 	var good: Dictionary = a.decode_share_code("GAAS:300:4:10:15:10:8:0.10:2:777")
 	fails += _check(good.get("length", 0) == 300 and good.get("theme", -1) == 2, "valid share code decodes")
@@ -133,9 +139,10 @@ func _initialize():
 	var code := "GAAS:300:4:10:15:10:8:0.10:2:777"
 	fails += _check(a.encode_share_code(a.decode_share_code(code)) == code, "encode/decode round-trips")
 
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	a.free()
 	b.free()
+	fails += await _check_music_left_off(gs_script)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	print("SAVE STATE %s" % ("OK" if fails == 0 else "FAIL (%d checks)" % fails))
 	quit(0 if fails == 0 else 1)
 
@@ -160,6 +167,10 @@ func _check_old_save(gs_script: GDScript) -> int:
 			fails += _check(c.is_completed(key) == OLD_SAVE_TIMES.has(key),
 					"%s done from an old save: %s" % [key, c.is_completed(key)])
 	fails += _check(absf(c.endless_best_dist - 1234.0) < 0.001, "the endless best of an old save is kept")
+	c.start_on_device(true)
+	fails += _check(c.sfx_enabled and not c.glow_enabled, "an old save starts a phone with sounds on and glow off")
+	c.start_on_device(false)
+	fails += _check(c.sfx_enabled and c.glow_enabled, "an old save starts a computer with sounds and glow on")
 
 	# A faster run saved under the name, then two more loads and saves
 	c.elapsed_time = 60.0
@@ -176,8 +187,62 @@ func _check_old_save(gs_script: GDScript) -> int:
 			"a newer time under the name is not replaced by the old key's 71.3 s, shows %.2f" % d.get_best_time("nebula_cadence"))
 	d.save_custom_idx()
 	fails += _check(_keys(path) == after_first, "a second load and save leaves the file's keys as they were")
+	fails += _check(d.settings.is_empty(), "a save made without touching a switch holds none: %s" % d.settings)
 	d.free()
 	return fails
+
+# On the old save's file: sounds switched off, then glow switched on a phone
+func _check_switches(gs_script: GDScript) -> int:
+	var fails := 0
+	var e = _loaded(gs_script)
+	e.flip_sounds()
+	e.free()
+	e = _loaded(gs_script)
+	e.start_on_device(false)
+	fails += _check(not e.sfx_enabled, "sounds switched off are off after a reload")
+	fails += _check(e.glow_enabled, "switching sounds leaves a computer's glow on")
+	e.start_on_device(true)
+	fails += _check(not e.glow_enabled, "switching sounds leaves a phone's glow off")
+	e.flip_glow()
+	e.flip_sounds()
+	e.free()
+	e = _loaded(gs_script)
+	e.start_on_device(true)
+	fails += _check(e.glow_enabled, "glow switched on on a phone is on after a reload")
+	fails += _check(e.sfx_enabled, "sounds switched back on are on after a reload")
+	e.flip_glow()
+	e.free()
+	e = _loaded(gs_script)
+	e.start_on_device(false)
+	fails += _check(not e.glow_enabled, "glow switched off is off after a reload, also on a computer")
+	fails += _check(absf(e.get_best_time("solar_perihelion") - 80.12) < 0.001, "switching keeps the best times")
+	e.free()
+	return fails
+
+# The game's own start, with music left off in the save it reads. Autoloads get
+# ready on the first frame, so the path set here is the one they load.
+func _check_music_left_off(gs_script: GDScript) -> int:
+	var fails := 0
+	var before = _loaded(gs_script)
+	before.save_setting("music", false)
+	before.free()
+	root.get_node("GameState").save_path = TEST_SAVE
+	await process_frame
+	var music = root.get_node("Music")
+	fails += _check(not music.enabled, "music left off is off when the game starts")
+	fails += _check(not music._player.has_stream_playback(), "a song left off is not started")
+	music.toggle()
+	fails += _check(music._player.playing, "switching music on starts the song")
+	var after = _loaded(gs_script)
+	fails += _check(after.settings.get("music") == true, "music switched on is saved as on")
+	after.free()
+	return fails
+
+func _loaded(gs_script: GDScript):
+	var gs = gs_script.new()
+	gs.save_path = TEST_SAVE
+	gs._load()
+	return gs
 
 # The keys of the two record sections of a save file
 func _keys(path: String) -> Dictionary:
