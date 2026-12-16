@@ -81,8 +81,8 @@ is read on the device and never uploaded.
   the left, and no message asks for that; nothing pauses when the phone turns.
 - On a touch screen the menu works by touch. On a phone all eight names stand in
   one list with the chosen world's rows on the right, a tap on a level starts
-  it and nothing scrolls. PROCEDURAL has a "Start this track" button. A tablet keeps the menu a computer has, with Back,
-  Music, Sound and Glow buttons.
+  it and nothing scrolls. PROCEDURAL has a Start button. A tablet keeps the menu
+  a computer has, with Back, Music, Sound and Glow buttons.
 - Where the browser can take a page full screen (Android, iPad), a full-screen
   button stands in the menu and in a level's pause panel; it also locks the
   screen sideways, and leaving full screen ends both. iPhone Safari offers a

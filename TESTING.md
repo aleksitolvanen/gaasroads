@@ -247,8 +247,9 @@ The second runs the page script for real. It exports a copy of the game with
 `tests/web_probe.gd` added, serves it on this computer and drives Chrome, posing
 as a phone, with touch events: the menu's rows, the stick and jump half, turning
 in mid-level, the safe areas, the pause button, and PROCEDURAL's Paste and Load
-with the clipboard granted and refused; then V and Esc as a computer. It needs Godot's web export
-templates and Chrome or Chromium (`$CHROME` or PATH), and takes a few minutes.
+with the clipboard granted and refused; then V and Esc as a computer. It needs
+Godot's web export templates and Chrome or Chromium (`$CHROME` or PATH), and
+takes a few minutes.
 
     python tests/test_web_touch.py
 
