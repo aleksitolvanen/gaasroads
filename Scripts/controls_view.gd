@@ -53,12 +53,10 @@ func _width(text: String, px: int) -> float:
 func _draw():
 	boxes.clear()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0.01, 0.4))
-	if not GameState.touch_active:
-		_draw_keys()
-	elif size.x > size.y:
+	if GameState.touch_active and size.x > size.y:
 		_draw_sideways()
 	else:
-		_draw_upright()
+		_draw_keys()
 
 # ---------------- keyboard ----------------
 
@@ -199,53 +197,3 @@ func _go(at: Vector2, px: int, pad: float):
 	var w := _width(text, px)
 	draw_rect(Rect2(at.x - w * 0.5 - pad, at.y - px * 0.8 - pad * 0.7, w + pad * 2.0, px + pad * 1.4), Color(0.02, 0.03, 0.06, 0.9))
 	_text(at, text, px, GOLD, 0.5)
-
-func _draw_upright():
-	var d: float = TouchControls.dots()
-	var m: Vector4 = TouchControls.margins()
-	var pt := func(p: float) -> int: return roundi(p * d)
-	var x := maxf(m.x, 22.0 * d)
-	var wide := minf(size.x - x * 2.0, 520.0 * d)
-	var title: int = pt.call(36.0)
-	var name_px: int = pt.call(18.0)
-	var note: int = pt.call(14.0)
-	var phone_h := minf(wide * 0.47, size.y * 0.27)
-	var phone := Rect2(0, 0, phone_h / 0.47, phone_h)
-	var rows := [["Left thumb: steer and speed", ["Push sideways to steer.", "Up is faster, down is slower.", "The speed stays when you let go."]],
-			["Right half: jump", ["Steer first: you cannot turn in the air.", "Hold to jump again on every landing."]],
-			["Top right: pause, restart, menu", []]]
-	var tall := func(keep: int) -> float:
-		var h := title * 1.3 + name_px * 2.0 + phone_h + 20.0 * d
-		for row in rows:
-			h += name_px * 1.25 + note * 1.45 * mini(keep, row[1].size()) + 14.0 * d
-		return h + 46.0 * d
-	var keep := 3
-	while keep > 0 and tall.call(keep) > size.y - m.y - m.w:
-		keep -= 1
-	var y: float = m.y + maxf(0.0, (size.y - m.y - m.w - tall.call(keep)) * 0.4)
-	_text(Vector2(x, y + title * 0.9), "GaasRoads", title, GOLD)
-	y += title * 1.3
-	_text(Vector2(x, y + name_px), "Turn your phone sideways", name_px, Color.WHITE)
-	y += name_px * 2.0
-	phone.position = Vector2(x + (wide - phone.size.x) * 0.5, y)
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.03, 0.05, 0.1, 0.9)
-	box.border_color = EDGE
-	box.set_border_width_all(roundi(2.0 * d))
-	box.set_corner_radius_all(roundi(14.0 * d))
-	draw_style_box(box, phone)
-	draw_rect(Rect2(phone.position + Vector2(phone.size.x * 0.5, 2.0 * d), Vector2(phone.size.x * 0.5 - 8.0 * d, phone.size.y - 4.0 * d)), Color(0.55, 0.8, 1.0, 0.1))
-	var r := phone.size.y * 0.2
-	TouchPaint.stick(self, phone.position + Vector2(r * 1.5, phone.size.y - r * 1.45), r, d * 0.5)
-	TouchPaint.jump(self, phone.position + Vector2(phone.size.x - r * 1.5, phone.size.y - r * 1.45), r, d * 0.5, roundi(r * 0.5))
-	var b := phone.size.y * 0.17
-	TouchPaint.pause_button(self, Rect2(phone.position + Vector2(phone.size.x - b - 9.0 * d, 8.0 * d), Vector2(b, b)), d * 0.5)
-	y = phone.end.y + 20.0 * d
-	for row in rows:
-		_text(Vector2(x, y + name_px), row[0], name_px, Color.WHITE)
-		y += name_px * 1.25
-		for i in mini(keep, row[1].size()):
-			_text(Vector2(x, y + note * 1.1), row[1][i], note, GREY)
-			y += note * 1.45
-		y += 14.0 * d
-	_go(Vector2(size.x * 0.5, size.y - m.w - 16.0 * d), pt.call(18.0), 12.0 * d)

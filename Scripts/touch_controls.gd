@@ -7,8 +7,7 @@ extends CanvasLayer
 #
 # Every finger is followed by its own index: one lifting never affects the
 # role of the others. Also owns GameState.touch_active (set by a touch, cleared
-# by a key press), the pause/restart/menu/go-on buttons and the turn-your-phone
-# hint.
+# by a key press) and the pause/restart/menu/go-on buttons.
 
 const STICK_RADIUS := 56.0  # points the thumb travels for a full push
 # Stick thresholds as a share of that travel; the on value is where an action
@@ -32,7 +31,12 @@ const MENU_SCENE := "res://Scenes/MainMenu.tscn"
 
 # Safe-area insets in points (left, top, right, bottom): the notch, rounded
 # corners and the home bar. Tests set these.
-var insets := Vector4.ZERO
+var insets := Vector4.ZERO:
+	set(v):
+		if v != insets:
+			insets = v
+			insets_changed.emit()
+signal insets_changed
 # Dots per point; 0 reads it from the display. Tests set this.
 var scale_override := 0.0
 
@@ -45,12 +49,15 @@ var _jump_ids := {}   # finger index -> true
 var _button_ids := {} # finger index -> button name
 var _held := {}       # action -> true while this layer presses it
 var _paused := false
-var _portrait := false
 var _tree_held := false
+var _turned := false  # as ScreenMode last reported it
 var _view: Control
 var _insets_msec := -100000
 
 func _ready():
+	# ScreenMode loads first: a page opened upright is turned before this connects
+	_turned = ScreenMode.turned
+	ScreenMode.changed.connect(_on_screen_changed)
 	layer = 95
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Touches reach the game as screen events only; a mouse click copy of
@@ -118,7 +125,7 @@ func _touch_down(index: int, pos: Vector2):
 	if name != "":
 		_button_ids[index] = name
 		return
-	if not _playing() or _paused or _portrait:
+	if not _playing() or _paused:
 		return
 	if pos.x < _viewport_size().x * 0.5:
 		if _stick_id == -1:
@@ -197,23 +204,22 @@ func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_release_all()
 
+# A finger held while the phone turns would steer by the old picture's axes
+func _on_screen_changed():
+	if ScreenMode.turned != _turned:
+		_turned = ScreenMode.turned
+		_release_all()
+
 func _process(_delta):
 	_read_insets()
-	var size := _viewport_size()
-	# The menu has its own touch layout for either orientation
-	var upright := GameState.touch_active and size.y > size.x and _in_game()
-	if upright != _portrait:
-		_portrait = upright
-		_release_all()
-	# The game stands still while the phone is upright, as when paused
 	# Set only when it changes: the share dialog pauses the tree on its own
-	var want := _paused or _portrait
+	var want := _paused
 	if _in_game() and want != _tree_held:
 		_tree_held = want
 		get_tree().paused = want
 	if not _playing() and (not _held.is_empty() or _stick_id != -1 or not _jump_ids.is_empty()):
 		_release_all()
-	_view.visible = GameState.touch_active and (_playing() or _portrait)
+	_view.visible = GameState.touch_active and _playing()
 	if _view.visible:
 		_view.queue_redraw()
 
@@ -222,7 +228,7 @@ func _read_insets():
 	if not OS.has_feature("web") or Time.get_ticks_msec() - _insets_msec < 1000:
 		return
 	_insets_msec = Time.get_ticks_msec()
-	var probe = JavaScriptBridge.eval("(function(){var d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;padding:env(safe-area-inset-left) env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)';document.body.appendChild(d);var s=getComputedStyle(d);var r=[s.paddingLeft,s.paddingTop,s.paddingRight,s.paddingBottom].map(parseFloat).join(',');d.remove();return r;})()")
+	var probe = JavaScriptBridge.eval("(function(){var d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';document.body.appendChild(d);var s=getComputedStyle(d);var r=[s.paddingLeft,s.paddingTop,s.paddingRight,s.paddingBottom].map(parseFloat).join(',');d.remove();return r;})()")
 	var parts := str(probe).split(",")
 	if parts.size() == 4:
 		insets = ScreenMode.map_insets(Vector4(parts[0].to_float(), parts[1].to_float(), parts[2].to_float(), parts[3].to_float()))
@@ -231,13 +237,7 @@ func _read_insets():
 func buttons() -> Dictionary:
 	var out := {}
 	var size := _viewport_size()
-	if _portrait and GameState.touch_active and ScreenMode.button_shown():
-		# Under the turn-your-phone hint, for a phone whose rotation is locked
-		var pb := PANEL_BUTTON * dots()
-		var hint_bottom := size.y * 0.5 + text_px(20.0) * 1.2
-		out["screen"] = {"rect": Rect2(Vector2((size.x - pb.x) * 0.5, hint_bottom + px(16.0)), pb), "label": ScreenMode.button_label().to_upper()}
-		return out
-	if not GameState.touch_active or not _playing() or _portrait:
+	if not GameState.touch_active or not _playing():
 		return out
 	var m := margins()
 	var b := px(BUTTON)
@@ -319,20 +319,17 @@ class TouchView extends Control:
 		var lit := Color(0.55, 0.8, 1.0, 0.5)
 		var edge := Color(0.8, 0.92, 1.0, 0.6)
 		var size := get_viewport_rect().size
-		if t._portrait:
-			_draw_turn_hint(t, font, size)
-			_draw_buttons(t, d, font, lit, edge)
-			return
 		if not t._playing():
 			return
 		if t._paused:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
 			var tip: String = ScreenMode.tip()
-			if tip != "" and t.buttons().has("screen"):
-				var low: Rect2 = t.buttons()["screen"].rect
+			if tip != "":
+				# Above the panel: under it the line would cross the speed and time
+				var top: Rect2 = t.buttons()["resume"].rect
 				var tfs: int = t.text_px(14.0)
 				var tw := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_CENTER, -1, tfs).x
-				draw_string(font, Vector2(maxf(0.0, (size.x - tw) * 0.5), low.end.y + tfs * 1.6), tip, HORIZONTAL_ALIGNMENT_LEFT, size.x, tfs, Color(0.8, 0.85, 0.95))
+				draw_string(font, Vector2(maxf(0.0, (size.x - tw) * 0.5), top.position.y - tfs * 0.9), tip, HORIZONTAL_ALIGNMENT_LEFT, size.x, tfs, Color(0.8, 0.85, 0.95))
 		else:
 			_draw_stick(t, d, base, lit, edge)
 			_draw_jump(t, d, font, base, lit, edge)
@@ -361,15 +358,3 @@ class TouchView extends Control:
 
 	func _draw_jump(t, d: float, _font: Font, _base: Color, _lit: Color, _edge: Color):
 		TouchPaint.jump(self, t.jump_center(), t.px(t.STICK_RADIUS), d, t.text_px(16.0), not t._jump_ids.is_empty())
-
-	func _draw_turn_hint(t, font: Font, size: Vector2):
-		var fs: int = t.text_px(20.0)
-		var text := "Turn your phone sideways"
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-		var pad := float(fs)
-		var box := Rect2(Vector2((size.x - w.x) * 0.5 - pad, size.y * 0.5 - fs * 1.2), Vector2(w.x + pad * 2.0, fs * 2.4))
-		box.position.x = maxf(box.position.x, 0.0)
-		box.size.x = minf(box.size.x, size.x)
-		draw_rect(box, Color(0.03, 0.05, 0.12, 0.92))
-		draw_rect(box, Color(0.8, 0.92, 1.0, 0.6), false, 2.0 * t.dots())
-		draw_string(font, Vector2(box.position.x + (box.size.x - w.x) * 0.5, box.get_center().y + fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, fs, Color(0.9, 0.8, 0.5))

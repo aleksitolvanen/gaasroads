@@ -2,7 +2,7 @@
 # and gives gas or brake, the right half of the screen jumps and holding it
 # acts as a held Space, and every finger keeps its own role while others lift.
 # Flies the real Ship.tscn over a flat floor with real touch events, then opens
-# the real Game scene for the buttons, the turn-your-phone hint and the cockpit
+# the real Game scene for the buttons, a phone turned mid-level and the cockpit
 # text at 3 dots per point beside a notch.
 #
 # Run:  godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
@@ -262,9 +262,9 @@ func _check_game():
 	_check(_tc.buttons().has("restart") and _tc.buttons().has("menu") and _tc.buttons().has("resume"), "the pause panel offers resume, restart and menu")
 	_check(not _tc.buttons().has("screen"), "no screen button where the browser cannot do it")
 	var sm = root.get_node("ScreenMode")
-	sm.mode = "fullscreen"
+	sm.can_full = true
 	_check(_tc.buttons().has("screen") and safe.encloses(_tc.buttons().screen.rect), "the pause panel offers the screen button inside the safe area")
-	sm.mode = ""
+	sm.can_full = false
 	var glow_before: bool = gs.glow_enabled
 	await _tap(_tc.buttons().glow.rect.get_center())
 	_check(gs.glow_enabled != glow_before and paused, "the pause panel's glow button flips glow and keeps the pause")
@@ -288,25 +288,20 @@ func _check_game():
 		await physics_frame
 	_check(not ship.is_waiting(), "a crash restarts by itself after 1.5 s")
 
-	# Upright phone: hint and a stopped game
-	root.size = Vector2i(PHONE.y, PHONE.x)
-	await process_frame
-	await process_frame
-	_check(_tc._portrait and paused, "an upright phone shows the hint and stops the game")
-	# A phone held upright with its rotation locked still has a way forward
-	var smode = root.get_node("ScreenMode")
-	_check(_tc.buttons().is_empty(), "the hint offers no button where the browser can do nothing")
-	smode.mode = "turn"
-	smode.upright = true
-	var b: Dictionary = _tc.buttons()
-	_check(b.has("screen") and Rect2(Vector2.ZERO, Vector2(PHONE.y, PHONE.x)).encloses(b.screen.rect), "the hint offers the screen button inside the window")
-	_check(b.screen.rect.position.y > float(PHONE.x) * 0.5 + _tc.text_px(20.0) * 1.2, "the button sits below the hint")
-	smode.mode = ""
-	smode.upright = false
-	root.size = PHONE
-	await process_frame
-	await process_frame
-	_check(not _tc._portrait and not paused, "turning the phone sideways carries on")
+	# The phone turns mid-level: the picture's axes move, so held fingers let go,
+	# and nothing pauses or asks the player for anything
+	await _touch(1, Vector2(400, 800), true)
+	await _drag(1, Vector2(520, 800))
+	await _touch(2, Vector2(PHONE.x - 500, 700), true)
+	_check(Input.is_action_pressed("ui_right") and Input.is_action_pressed("ui_accept"), "stick and jump are held before the turn")
+	for turned in [true, false]:
+		sm.turned = turned
+		sm.changed.emit()
+		await process_frame
+		_check(not Input.is_action_pressed("ui_right") and not Input.is_action_pressed("ui_accept"), "turning the phone lets go of held fingers")
+		_check(not paused, "turning the phone does not pause the level")
+	await _touch(1, Vector2(520, 800), false)
+	await _touch(2, Vector2(PHONE.x - 500, 700), false)
 
 	# Restart reloads the level
 	await _tap(_tc.buttons().pause.rect.get_center())
