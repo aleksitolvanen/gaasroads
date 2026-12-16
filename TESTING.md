@@ -121,10 +121,10 @@ Dark Matter run it puts the ship past the black hole's place and requires the
 hole to keep 900 m ahead.
 
 `smoke_ship.gd` flies a generated Worm-theme track (seed 4, the custom
-settings' Worm theme) on autopilot through a twin-bore jump, a
-forced crash and the restart, then presses E and ends on the Hammer hull. It
-holds the default hull to its build budget (one mesh instance, at most four
-surfaces, under 1,000 triangles), requires banking to turn only the drawn hull — never the body or
+settings' Worm theme) on autopilot through a twin-bore jump, a forced crash and
+the restart, then presses E and ends on the Hammer hull. It holds the default
+hull to its build budget (one mesh instance, at most four surfaces, under 1,000
+triangles), requires banking to turn only the drawn hull — never the body or
 its collision box — within its roll, yaw and pitch limits, and fails if a
 wingtip ribbon ever spans more than its 0.11 s of flight (a streak across a
 jump, crash or restart), if a crash leaves the hull in one piece, or if an
