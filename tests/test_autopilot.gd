@@ -117,7 +117,6 @@ func _simulate(content: String, theme: int) -> Dictionary:
 		if current_row < 0 or current_row >= rows:
 			return {"type": "fell", "row": current_row, "col": col_f, "speed": speed, "y": pos.y}
 
-		# Autopilot - the shared heuristic
 		var ap := Autopilot.compute(grid, tunnels, cols, pos, speed, max_speed,
 			lat_speed, on_floor, can_jump, vy, air_time)
 
