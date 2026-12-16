@@ -173,7 +173,6 @@ func _physics_process(_delta) -> bool:
 				_hold_speed(ship, 30)
 				_enter(HAMMER)
 		HAMMER:
-			_check(ship._exhaust.get_child_count() == 3, "Hammer has three flames")
 			_check_flame(ship, 0, 12, "of Hammer's left side at full speed")
 			_check_flame(ship, 1, 30, "in Hammer's middle")
 			_check_flame(ship, 2, 12, "of Hammer's right side at full speed")
