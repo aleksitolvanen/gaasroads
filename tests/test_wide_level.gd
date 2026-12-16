@@ -19,19 +19,19 @@
 # Pass: "WIDE LEVEL OK", exit code 0.
 extends SceneTree
 
-# Level, its columns left of the ten every level has, the star's place, and
-# the most meshes its road may take to draw (0: one for each block)
+# Level, its columns left of the ten every level has, the star's place, the
+# most meshes its road may take to draw (0: one for each block), and the middle
+# of its last row: columns 2 to 7 in Parallax, 0 to 3 in Transit
 const LEVELS := [
-	["solar_parallax", 19, Vector3(-158.0, 80.0, -600.0), 40],
-	["solar_transit", 0, Vector3(-120.0, 80.0, -600.0), 0],
+	["solar_parallax", 19, Vector3(-158.0, 80.0, -600.0), 40, 9.0],
+	["solar_transit", 0, Vector3(-120.0, 80.0, -600.0), 0, 3.0],
 ]
 const RUNWAY_ROWS := 24
 const TILE_M := 2.0
 const STEP_M := 0.5
 const SOLAR := 2
 const WORMHOLE := 7
-# Both levels end on columns 2 to 7, one step high
-const GATE_X := 9.0
+# Both levels end one step high
 const GATE_Y := 0.5
 
 # A pasted track of ten columns: twin bores in columns 2 and 7, from the third row on
@@ -96,7 +96,7 @@ func _add_top(tiles: Dictionary, lo: Vector3, hi: Vector3):
 
 func _run():
 	for entry in LEVELS:
-		await _check_level(entry[0], entry[1], entry[2], entry[3])
+		await _check_level(entry[0], entry[1], entry[2], entry[3], entry[4])
 	await _check_padded_track()
 	root.get_node("GameState").generated_content = ""
 	unload_current_scene()
@@ -106,7 +106,7 @@ func _run():
 		print("WIDE LEVEL OK")
 		quit(0)
 
-func _check_level(level: String, left: int, star_at: Vector3, most_meshes: int):
+func _check_level(level: String, left: int, star_at: Vector3, most_meshes: int, gate_x: float):
 	var game: Node = await _load(SOLAR, level)
 	var solid := {}
 	var drawn := {}
@@ -135,7 +135,7 @@ func _check_level(level: String, left: int, star_at: Vector3, most_meshes: int):
 		_check(meshes == blocks, "%s: %d meshes draw its %d blocks, expected one for each" % [level, meshes, blocks])
 
 	var gate: Vector3 = game._fx.gate_node().global_position
-	_check(is_equal_approx(gate.x, GATE_X) and is_equal_approx(gate.y, GATE_Y), "%s: the finish gate stands at x %.1f, y %.1f, expected %.1f, %.1f" % [level, gate.x, gate.y, GATE_X, GATE_Y])
+	_check(is_equal_approx(gate.x, gate_x) and is_equal_approx(gate.y, GATE_Y), "%s: the finish gate stands at x %.1f, y %.1f, expected %.1f, %.1f" % [level, gate.x, gate.y, gate_x, GATE_Y])
 
 	var stars := 0
 	for body in game.find_children("*", "MeshInstance3D", true, false):
