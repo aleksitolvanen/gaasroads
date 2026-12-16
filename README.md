@@ -96,9 +96,9 @@ quarter turn while the page is taller than wide),
 `GaasRoads.song.mp3` (the same song file as the game plays, which every browser plays),
 and `GaasRoads.webmanifest` with two icons, which let a phone add the page to
 the home screen and open it without browser bars. The export preset's head
-include loads them. On the web a landing thud is also spaced at least 250 ms
-from the one before, as repeated sample playback closed an iPhone page in
-Godot issue 116750.
+include loads them. On the web a landing thud and a jump sound are also
+each spaced at least 250 ms from the one before of their kind, as repeated
+sample playback closed an iPhone page in Godot issue 116750.
 
 - Release: `.\release-web.ps1` — exports the `Web` preset headless and pushes
   it to itch.io with [butler](https://itch.io/docs/butler/) (one-time
@@ -138,9 +138,10 @@ The engine mixes at 48 kHz (`audio/driver/mix_rate`), the song's own rate.
 
 A landing plays one of three takes of a soft, a normal or a hard thud: low
 noise under one smooth swell, with no note in it. A take never plays twice in a
-row. The menu ticks when the chosen row changes and plays two rising notes when
-a level starts. N, the Sounds row in Settings and the Sound button switch all of
-them. The files in `Sounds/` are generated, so they need no credit;
+row. A jump plays one of four takes of a small dip and then a push, made of the
+same low noise and quieter than a landing. The menu ticks when the chosen row
+changes and plays two rising notes when a level starts. N, the Sounds row in
+Settings and the Sound button switch all of them. The files in `Sounds/` are generated, so they need no credit;
 `python3 raw/sounds/make_sounds.py` (needs NumPy) writes them again. Their
 loudness is in the files, so keep their `.import` settings, which are versioned
 with compression off.

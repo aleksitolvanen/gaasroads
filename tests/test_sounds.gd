@@ -1,6 +1,7 @@
 # The game's sound effects, from the owner's picks by ear: a soft, a normal and a
 # hard landing each have takes of their own and no take plays twice in a row;
-# the menu ticks when the chosen row changes, not while a list is dragged, and
+# every jump, tapped or held, plays one of four takes beside the landing and a
+# bounce plays none; the menu ticks when the chosen row changes, not while a list is dragged, and
 # plays two notes when a level starts; switching sounds off silences all of it.
 #
 # The ship is dropped onto a flat track and the menu is driven by key and touch
@@ -18,7 +19,7 @@ const SPEEDS := {"soft": 4.0, "normal": 8.5, "hard": 13.0}
 var _failed := false
 
 func _initialize():
-	create_timer(60.0).timeout.connect(func():
+	create_timer(120.0).timeout.connect(func():
 		printerr("FAIL: timeout")
 		quit(1))
 	_run()
@@ -94,9 +95,77 @@ func _check_landings(gs):
 			takes[last] = true
 	_check(takes.size() == 3, "soft landings use all three takes, not %s" % str(takes.keys()))
 
+	await _check_jumps(gs, ship)
+
 	gs.sfx_enabled = false
 	var silent := await _drop(ship, floor_y, SPEEDS.hard)
 	_check(silent.is_empty(), "with sounds off a landing played %s" % str(silent))
+	gs.sfx_enabled = true
+
+func _space(pressed: bool):
+	var event := InputEventKey.new()
+	event.keycode = KEY_SPACE
+	event.physical_keycode = KEY_SPACE
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+# Runs some ticks and notes each jump the ship made and what its players were given
+func _watch(ship, ticks: int, seen: Dictionary):
+	for i in ticks:
+		await physics_frame
+		# Only a jump leaves the ship at exactly the jump speed
+		var jumped := is_equal_approx(ship._vertical_velocity, ship.jump_velocity)
+		var jump = ship._jump_player.stream
+		if jumped:
+			seen.jumps += 1
+			if jump and ship._land_player.stream:
+				seen.together += 1
+		if jump:
+			_check(jumped, "a jump sound played on a tick with no jump")
+			seen.takes.append(jump.resource_path.get_file())
+		ship._jump_player.stream = null
+		ship._land_player.stream = null
+
+func _seen() -> Dictionary:
+	return {"jumps": 0, "together": 0, "takes": []}
+
+func _check_jumps(gs, ship):
+	ship._jump_player.stream = null
+	ship._land_player.stream = null
+	var tapped := _seen()
+	for i in 5:
+		_space(true)
+		await _watch(ship, 3, tapped)
+		_space(false)
+		# Long enough for the flight and the bounce after it
+		await _watch(ship, 100, tapped)
+	_check(tapped.jumps == 5 and tapped.takes.size() == 5,
+			"five taps jump and sound five times, not %d and %s" % [tapped.jumps, tapped.takes])
+
+	var held := _seen()
+	_space(true)
+	await _watch(ship, 300, held)
+	_space(false)
+	await _watch(ship, 100, held)
+	_check(held.jumps >= 4 and held.takes.size() == held.jumps,
+			"each of %d jumps with Space held sounds once, not %s" % [held.jumps, held.takes])
+	# The first jump starts from a standstill; every later one starts as the ship lands
+	_check(held.together == held.jumps - 1,
+			"the landing and the jump both sound on %d of %d shared ticks" % [held.together, held.jumps - 1])
+
+	var takes: Array = tapped.takes + held.takes
+	for i in range(1, takes.size()):
+		_check(takes[i] != takes[i - 1], "a jump take played twice in a row: %s" % str(takes))
+	for take in 4:
+		_check(takes.has("jump_%d.wav" % (take + 1)), "jump take %d never played: %s" % [take + 1, takes])
+
+	gs.sfx_enabled = false
+	var silent := _seen()
+	_space(true)
+	await _watch(ship, 3, silent)
+	_space(false)
+	await _watch(ship, 100, silent)
+	_check(silent.jumps == 1 and silent.takes.is_empty(), "with sounds off a jump played %s" % str(silent.takes))
 	gs.sfx_enabled = true
 
 func _press(key: Key):

@@ -74,12 +74,21 @@ const LAND_SOUNDS: Array = [
 const LAND_NORMAL_IMPACT := 5.6
 const LAND_HARD_IMPACT := 11.0
 var _land_takes := [0, 0, 0]  # the last take played of each group
+# Four takes, made by the same script; their loudness is in the files
+const JUMP_SOUNDS: Array = [
+	preload("res://Sounds/jump_1.wav"), preload("res://Sounds/jump_2.wav"),
+	preload("res://Sounds/jump_3.wav"), preload("res://Sounds/jump_4.wav"),
+]
+var _jump_take := 0
+var _jump_player: AudioStreamPlayer
 # On the web every play() of a sample adds to what the browser mixes, and a
 # phone's page that kept doing so for minutes was closed by the browser (Godot
-# issue 116750). A landing thud is mostly over within 250 ms, so spacing them by this much
-# drops only what would have been heard as one.
+# issue 116750). A thud or a jump is mostly over within 250 ms, so spacing each
+# kind by this much drops only what would have been heard as one. The two are
+# spaced apart from each other: with Space held they start on the same tick.
 const WEB_SFX_GAP_MSEC := 250
 var _last_land_msec := -WEB_SFX_GAP_MSEC
+var _last_jump_msec := -WEB_SFX_GAP_MSEC
 
 func _ready():
 	add_to_group("ship")
@@ -90,6 +99,8 @@ func _ready():
 	_build_ship_mesh()
 	_land_player = AudioStreamPlayer.new()
 	add_child(_land_player)
+	_jump_player = AudioStreamPlayer.new()
+	add_child(_jump_player)
 
 # True when a landing thud may play now; the web build also keeps a gap between them
 func land_sound_due(web := OS.has_feature("web"), now := Time.get_ticks_msec()) -> bool:
@@ -98,6 +109,15 @@ func land_sound_due(web := OS.has_feature("web"), now := Time.get_ticks_msec()) 
 	if now - _last_land_msec < WEB_SFX_GAP_MSEC:
 		return false
 	_last_land_msec = now
+	return true
+
+# The same for the jump sound
+func jump_sound_due(web := OS.has_feature("web"), now := Time.get_ticks_msec()) -> bool:
+	if not web:
+		return true
+	if now - _last_jump_msec < WEB_SFX_GAP_MSEC:
+		return false
+	_last_jump_msec = now
 	return true
 
 func _part(mesh: Mesh, pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
@@ -257,6 +277,11 @@ func _physics_process(delta):
 		_jumped = true
 		_autopilot_can_jump = false
 		_press_age = JUMP_BUFFER_TICKS + 1
+		if GameState.sfx_enabled and jump_sound_due():
+			PerfMonitor.mark("jump_sfx")
+			_jump_take = (_jump_take + 1) % JUMP_SOUNDS.size()
+			_jump_player.stream = JUMP_SOUNDS[_jump_take]
+			_jump_player.play()
 		if GameState.classical_mode:
 			_jump_airborne = true
 			_locked_lateral = lateral_input

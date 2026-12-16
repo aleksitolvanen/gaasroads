@@ -132,11 +132,14 @@ older hull banks or carries lights.
 
 `test_sounds.gd` drops the ship onto a flat track from the heights of a soft,
 a normal and a hard landing and checks that each plays a take of its own group,
-that no take plays twice in a row and that sounds off silences it. In the menu
+that no take plays twice in a row and that sounds off silences it. It then
+jumps by tap and by held Space: each jump plays one of four takes, none twice in
+a row, the bounce after a landing plays none, the landing and the jump both sound
+when they start together and sounds off silences the jump. In the menu
 it checks a tick for every move of the chosen row by key and tap, none for
 opening, Escape, a changed value or a drag, the two notes when a level starts,
 and silence with sounds off. It reads the sound players, so nothing need be
-heard. About 50 seconds.
+heard. About a minute.
 
     godot --headless --audio-driver Dummy --path . -s tests/test_sounds.gd
 
@@ -188,7 +191,8 @@ after changing a scenery mesh or one of `hull`, `black_hole`, `flora` and
 
 The first checks that a session starts with glow off on a touch screen and on
 on a computer, and that on the web a landing thud 100 ms after another is
-dropped while one 300 ms after plays (the computer keeps every thud). The
+dropped while one 300 ms after plays (the computer keeps every thud), and the
+same for the jump sound, which a landing on the same tick does not hold back. The
 second checks that `publish_web.py` refuses a page folder without the song, with
 a song that is not an MP3 file, a page that does not load the script or
 manifest, or a manifest that opens with browser bars or names an unpublished
