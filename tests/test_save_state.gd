@@ -3,9 +3,9 @@
 # Uses a throwaway save file, never the real user://completed.cfg.
 #
 # Also, from the plan for three levels per world: a save made while records
-# were keyed by world number and place in the list shows its long-level and
-# preset records under the levels' names, shows nothing under any other level,
-# and keeps every old key in the file.
+# were keyed by world number and place in the list shows its long-level records
+# under the levels' names, shows nothing under any other level, and keeps every
+# old key in the file, those of the removed presets included.
 #
 # From the plan for the controls screen: whether it was seen is kept in the save,
 # and a save from before it loads as not seen, so every player sees it once.
@@ -75,11 +75,10 @@ const OLD_SAVE := """[completed]
 
 best_dist=1234.0
 """
-# What that save holds for levels and presets that still exist, by name
+# What that save holds for levels that still exist, by name
 const OLD_SAVE_TIMES := {
 	"nebula_cadence": 71.3, "solar_perihelion": 80.12, "dark_event_horizon": 95.5,
 	"grid_overclock": 69.8, "wreck_breakers_yard": 66.6, "bloom_dandelion_clock": 82.4,
-	"gen_sprint": 12.3, "gen_labyrinth": 33.3,
 }
 
 func _initialize():
@@ -156,7 +155,7 @@ func _check_old_save(gs_script: GDScript) -> int:
 	var c = gs_script.new()
 	c.save_path = TEST_SAVE
 	c._load()
-	# Every level and preset the menu lists: the ones the old save holds show
+	# Every level the menu lists: the ones the old save holds show
 	# their record, all others show none
 	for info in load("res://Scripts/main_menu.gd").GROUPS:
 		for track in info["tracks"]:
@@ -176,7 +175,7 @@ func _check_old_save(gs_script: GDScript) -> int:
 	c.elapsed_time = 60.0
 	c.mark_completed("nebula_cadence")
 	var after_first := _keys(path)
-	for old in ["1_0", "1_1", "1_5", "3_4", "6_0", "7_1", "8_0", "4_2"]:
+	for old in ["1_0", "1_1", "1_5", "3_4", "6_0", "7_1", "8_0", "4_0", "4_2"]:
 		fails += _check(after_first["completed"].has(old), "old key %s stays in the saved file" % old)
 	fails += _check(after_first["times"].has("1_0") and after_first["times"].has("1_5"), "old times stay in the saved file")
 	c.free()

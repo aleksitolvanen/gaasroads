@@ -7,6 +7,12 @@ held upright, shows the game turned a quarter turn, and touches land where
 things are drawn, in the menu and in a level, before and after the phone turns.
 The page script and the safe areas run only in a browser.
 
+Your own track, from the approved plan for moving it to PROCEDURAL: in the
+browser one tap on Paste, or one press of V, starts a copied track; where the
+clipboard is refused a box opens to paste into, with Cancel, Play and Esc; Load
+opens the browser's own file list; and text that is no track starts nothing,
+its row saying so.
+
 It exports a copy of the project with tests/web_probe.gd added, so the game
 needs no hook of its own. Chrome is driven over its debugging pipe, muted.
 
@@ -32,6 +38,10 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent.parent
 UPRIGHT = (390, 664)    # an iPhone 14 held upright, between Safari's bars
 SIDEWAYS = (750, 340)   # the same phone held sideways
+# A share code as C copies it
+SHARE_CODE = "GAAS:300:4:10:15:10:8:0.10:2:777"
+# PROCEDURAL's place among the names, and the places of its two last rows
+OWN, PASTE, LOAD = 6, 8, 9
 # The pause button's centre in points from the picture's top right corner:
 # TouchControls.MIN_MARGIN plus half of TouchControls.BUTTON
 PAUSE_INSET = 12 + 24
@@ -97,6 +107,7 @@ class Chrome:
         self.buffer = b""
         self.number = 0
         self.log = []
+        self.events = []
         self.session = None
         target = next(t for t in self.send("Target.getTargets")["targetInfos"] if t["type"] == "page")
         self.session = self.send("Target.attachToTarget", targetId=target["targetId"], flatten=True)["sessionId"]
@@ -130,6 +141,8 @@ class Chrome:
             answer = self._read(deadline)
             if answer.get("method") == "Runtime.consoleAPICalled":
                 self.log.append(" ".join(str(a.get("value", "")) for a in answer["params"]["args"]))
+            if answer.get("method") == "Page.fileChooserOpened":
+                self.events.append(answer["params"])
             if answer.get("id") == self.number:
                 if "error" in answer:
                     raise RuntimeError("%s: %s" % (method, answer["error"]["message"]))
@@ -314,6 +327,130 @@ def play(chrome, url, check):
     check(s["paused"], "the pause button at the top right pauses", s)
 
 
+def box_open(chrome, wanted=True, seconds=5):
+    deadline = time.monotonic() + seconds
+    while bool(chrome.js("!!document.getElementById('gaas-paste')")) != wanted and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return bool(chrome.js("!!document.getElementById('gaas-paste')"))
+
+
+def press_box(chrome, what):
+    """A tap on a part of the paste box, which stands upright on the screen, not turned with the game."""
+    x, y = chrome.js("(function(){var r=document.querySelector('#gaas-paste %s').getBoundingClientRect();"
+            "return [r.x+r.width/2,r.y+r.height/2]})()" % what)
+    for kind, points in (("touchStart", [{"x": x, "y": y, "id": 1}]), ("touchEnd", [])):
+        chrome.send("Input.dispatchTouchEvent", type=kind, touchPoints=points)
+    time.sleep(0.12)
+
+
+def key(chrome, code, name, number):
+    for kind in ("keyDown", "keyUp"):
+        chrome.send("Input.dispatchKeyEvent", type=kind, code=code, key=name, windowsVirtualKeyCode=number)
+        time.sleep(0.08)
+
+
+def copy_text(chrome, text):
+    chrome.send("Runtime.evaluate", expression="navigator.clipboard.writeText(%s)" % json.dumps(text),
+            awaitPromise=True, userGesture=True)
+
+
+def own_page(chrome, url):
+    """A fresh visit with PROCEDURAL open on the phone; the controls screen was seen on the first one."""
+    chrome.phone(UPRIGHT)
+    # Straight from page to page: after about:blank in between, Chrome delivered no touches
+    chrome.js("window.gaasProbe = null")
+    chrome.send("Page.navigate", url=url)
+    s = chrome.until(lambda s: s["scene"] == "MainMenu" and not s["controls"] and s["turned"], 90)
+    time.sleep(0.5)  # the first frames after loading are slow enough to swallow a tap
+    chrome.tap(*centre(chrome.probe()["names"][OWN]))
+    return chrome.until(lambda s: s["sel"] == OWN and len(s["cells"]) == 10, 5)
+
+
+def pick(chrome, row, path):
+    chrome.events.clear()
+    chrome.tap(*centre(chrome.probe()["cells"][row]))
+    deadline = time.monotonic() + 5
+    while not chrome.events and time.monotonic() < deadline:
+        chrome.js("0")  # reads the events waiting on the pipe
+        time.sleep(0.05)
+    if chrome.events:
+        chrome.send("DOM.setFileInputFiles", files=[str(path)], backendNodeId=chrome.events[0]["backendNodeId"])
+    return bool(chrome.events)
+
+
+def own_track(chrome, url, folder, check):
+    origin = url.rsplit("/", 1)[0]
+    chrome.send("Page.enable")
+    chrome.send("Page.setInterceptFileChooserDialog", enabled=True)
+    chrome.send("Browser.setPermission", permission={"name": "clipboard-read"}, setting="denied", origin=origin)
+
+    s = own_page(chrome, url)
+    check(s.get("sel") == OWN and len(s["cells"]) == 10, "a tap on PROCEDURAL shows the ten rows of your own track", s)
+    chrome.tap(*centre(s["cells"][PASTE]))
+    check(box_open(chrome), "clipboard refused: a tap on Paste opens the box", chrome.log[-5:])
+    press_box(chrome, "button[type=button]")
+    s = chrome.probe()
+    check(not box_open(chrome, False) and s["scene"] == "MainMenu", "Cancel closes the box and starts nothing", s)
+    chrome.tap(*centre(s["cells"][PASTE]))
+    box_open(chrome)
+    press_box(chrome, "textarea")
+    chrome.send("Input.insertText", text=SHARE_CODE)
+    press_box(chrome, "button[type=submit]")
+    s = chrome.until(lambda s: s["scene"] == "Game", 30)
+    check(s["scene"] == "Game" and s["seed"] == 777, "Play in the box starts the pasted track", s)
+
+    chrome.send("Browser.grantPermissions", permissions=["clipboardReadWrite", "clipboardSanitizedWrite"], origin=origin)
+    s = own_page(chrome, url)
+    copy_text(chrome, "see you on Friday")
+    chrome.tap(*centre(s["cells"][PASTE]))
+    s = chrome.until(lambda s: s["rows"][PASTE] == "No track copied", 5)
+    check(s["scene"] == "MainMenu" and s["rows"][PASTE] == "No track copied",
+          "copied text that is no track starts nothing and the row says so", s)
+    copy_text(chrome, SHARE_CODE)
+    chrome.tap(*centre(s["cells"][PASTE]))
+    s = chrome.until(lambda s: s["scene"] == "Game", 30)
+    check(s["scene"] == "Game" and s["seed"] == 777, "one tap on Paste starts a copied track", s)
+
+    s = own_page(chrome, url)
+    wrong = folder / "notes.txt"
+    wrong.write_text("see you on Friday\n")
+    opened = pick(chrome, LOAD, wrong)
+    s = chrome.until(lambda s: s["rows"][LOAD] == "Not a track file", 5)
+    check(opened and s["scene"] == "MainMenu" and s["rows"][LOAD] == "Not a track file",
+          "Load opens the browser's file list; a file that is no track starts nothing", (opened, s))
+    level = PROJECT / "Levels/nebula_prelude.txt"
+    opened = pick(chrome, LOAD, level)
+    s = chrome.until(lambda s: s["scene"] == "Game", 30)
+    check(opened and s["scene"] == "Game" and s["track"].split() == level.read_text().split(),
+          "a picked track file plays its rows", (opened, s.get("scene")))
+
+    # A computer: keys, and PROCEDURAL only highlighted in the list of worlds
+    chrome.send("Emulation.setTouchEmulationEnabled", enabled=False)
+    chrome.send("Emulation.setDeviceMetricsOverride", width=1280, height=720, deviceScaleFactor=1, mobile=False)
+    for allowed in (True, False):
+        if not allowed:
+            chrome.send("Browser.resetPermissions")
+            chrome.send("Browser.setPermission", permission={"name": "clipboard-read"}, setting="denied", origin=origin)
+        chrome.js("window.gaasProbe = null")
+        chrome.send("Page.navigate", url=url)
+        chrome.until(lambda s: s["scene"] == "MainMenu" and not s["turned"], 90)
+        time.sleep(0.5)
+        for _ in range(OWN):
+            key(chrome, "ArrowDown", "ArrowDown", 40)
+        s = chrome.until(lambda s: s["sel"] == OWN, 5)
+        if allowed:
+            copy_text(chrome, SHARE_CODE)
+        key(chrome, "KeyV", "v", 86)
+        if allowed:
+            s = chrome.until(lambda s: s["scene"] == "Game", 30)
+            check(s["scene"] == "Game" and s["seed"] == 777, "one press of V starts a copied track", s)
+        else:
+            check(box_open(chrome), "clipboard refused: V opens the box", chrome.log[-5:])
+            key(chrome, "Escape", "Escape", 27)
+            s = chrome.probe()
+            check(not box_open(chrome, False) and s["scene"] == "MainMenu" and s["sel"] == OWN, "Esc closes the box", s)
+
+
 def main():
     signal.alarm(900)  # nothing here may wait for ever
     check = Checks()
@@ -323,6 +460,7 @@ def main():
         chrome = Chrome(Path(temp) / "profile")
         try:
             play(chrome, url, check)
+            own_track(chrome, url, Path(temp), check)
         finally:
             chrome.close()
             server.shutdown()

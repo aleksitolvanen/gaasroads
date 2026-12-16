@@ -20,8 +20,12 @@ https://tolvanen.dev/gaasroads/
 - Parallax, a fourth track in Solar Burn: 652 rows whose road splits in a wide
   Y, up to 92 m from edge to edge, with a fast, hard way on the left and an
   easier one on the right, and becomes one road again before the finish
-- Procedural presets, custom track settings and endless mode
-- Track sharing: compact paste codes for generated tracks, raw text for the rest
+- PROCEDURAL, your own track: length up to 1000 rows or Endless, height,
+  tunnels, narrow parts, theme, gaps, lane tunnels and sharpness. An endless
+  run gets harder as it goes and keeps one best distance; its scenery ends at
+  about 2,600 m
+- Track sharing: compact paste codes for generated tracks, raw text for the rest,
+  pasted or loaded from a file under PROCEDURAL
 - ASCII text file-based level design
 - Speed control, jumping, lane-based elevation
 - Per-group gravity tuning and visual themes
@@ -47,10 +51,17 @@ https://tolvanen.dev/gaasroads/
 
 The game opens on a controls screen the first time: the keys on a computer, or the stick, the jump half and the pause button at their places on a phone held sideways. Space, Enter, Esc or Q (a tap on touch) closes it, and that it was seen is kept in the save file. Settings has a Controls row that shows it again.
 
+Settings holds Controls, Music, Sounds and Glow. PROCEDURAL holds the track
+settings, "Paste track" and "Load track file". In the browser, Paste reads the
+clipboard, or opens a box to paste into where the browser keeps the clipboard
+from the page, and Load opens the browser's or phone's own file list; the file
+is read on the device and never uploaded.
+
 - Arrow keys or WASD: steer left/right, speed up/down
 - Space: jump. A tap up to 150 ms before landing or any time during the
   landing bounce jumps; holding Space jumps again on every landing
-- C: share track — V (in menu): paste a shared track, L: load a track file
+- C: share track — V: paste a shared track, L: load a track file, both in the
+  menu while PROCEDURAL is the chosen name
 - M: music on/off — N: sounds on/off — G: glow on/off. The status line at the
   bottom right shows all three with their keys, and Settings in the menu has a
   row for each: A/D or Enter switches it, or a tap. The save file keeps each one
@@ -69,8 +80,8 @@ The game opens on a controls screen the first time: the keys on a computer, or t
   upright it is drawn a quarter turn round, for a player who turns the phone to
   the left, and no message asks for that; nothing pauses when the phone turns.
 - On a touch screen the menu works by touch. On a phone all eight names stand in
-  one list with the chosen world's levels on the right, a tap on a level starts
-  it and nothing scrolls. A tablet keeps the menu a computer has, with Back,
+  one list with the chosen world's rows on the right, a tap on a level starts
+  it and nothing scrolls. PROCEDURAL has a "Start this track" button. A tablet keeps the menu a computer has, with Back,
   Music, Sound and Glow buttons.
 - Where the browser can take a page full screen (Android, iPad), a full-screen
   button stands in the menu and in a level's pause panel; it also locks the
@@ -92,7 +103,8 @@ Files in `web/` belong beside the exported page and are not part of the pack:
 press or tap, repeating, switched by M or the Music button; `navigator.audioSession`
 set to `playback` so Safari plays with the silent switch on; and, on a touch
 screen, the canvas drawn at no more than 1.5 dots per point and turned a
-quarter turn while the page is taller than wide),
+quarter turn while the page is taller than wide; and the clipboard read, paste
+box and file list behind the menu's Paste and Load rows),
 `GaasRoads.song.mp3` (the same song file as the game plays, which every browser plays),
 and `GaasRoads.webmanifest` with two icons, which let a phone add the page to
 the home screen and open it without browser bars. The export preset's head
