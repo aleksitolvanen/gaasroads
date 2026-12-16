@@ -30,6 +30,8 @@ var _failed := false
 var _deadline := 0
 
 func _initialize():
+	# No file: G saves its switch, and the player's own save is not to be read or changed
+	root.get_node("GameState").save_path = ""
 	_run()
 
 func _process(_delta) -> bool:

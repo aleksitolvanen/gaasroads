@@ -217,13 +217,15 @@ at six phone sizes.
 ### 4. Save/session state — `tests/test_save_state.gd`
 
 Save-file round-trip (completions, best-time ordering, custom settings,
-endless best, whether the controls screen was seen) and share-code decode validation (malformed and hostile
-codes), against a throwaway save file. It also loads a save written while
+endless best, whether the controls screen was seen, the music, sounds and glow
+switches) and share-code decode validation (malformed and hostile
+codes), against a throwaway save file. A switch never changed must follow its
+default, and the game started with music left off must not start the song. It also loads a save written while
 records were kept by world number and place in the list: its times must show
 under the six long levels and the five presets by name, nothing may show under
 any other level, and its old entries must stay in the file.
 
-    godot --headless --path . -s tests/test_save_state.gd
+    godot --headless --audio-driver Dummy --path . -s tests/test_save_state.gd
 
 Pass: `SAVE STATE OK`, exit code 0.
 

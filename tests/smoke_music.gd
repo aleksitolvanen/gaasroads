@@ -14,6 +14,8 @@ const TIMEOUT_MSEC := 15000
 var _player: AudioStreamPlayer
 
 func _initialize():
+	# No file: M saves its switch, and the player's own save is not to be read or changed
+	root.get_node("GameState").save_path = ""
 	_run()
 
 func _run():

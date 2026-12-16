@@ -276,7 +276,7 @@ func _activate(name: String):
 		"resume":
 			_paused = false
 		"glow":
-			GameState.glow_enabled = not GameState.glow_enabled
+			GameState.flip_glow()
 		"restart":
 			_paused = false
 			_release_all()

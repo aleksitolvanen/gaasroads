@@ -29,9 +29,12 @@ var ship_style := 0
 # check for showing touch controls, touch-sized text and the lighter page.
 var touch_active := false
 signal touch_active_changed
-# Full-screen glow in the six worlds (G, or a button on touch). On at the start
-# of a session on a computer, off on a touch screen, where it costs speed.
+# Full-screen glow in the six worlds (G, or a button on touch). Until the player
+# switches it: on at a computer, off on a touch screen, where it costs speed.
 var glow_enabled := true
+# The switches the player has changed: "music", "sounds" and "glow" -> on. One
+# never changed is missing here and in the save, so it follows its default.
+var settings := {}
 # The name a run's done mark and best time are saved under: world prefix and
 # level id, such as nebula_cadence. Empty for a track with no place in the menu
 # (pasted, loaded from a file, custom settings), which records nothing.
@@ -62,7 +65,7 @@ func _ready():
 # What a session starts with on a touch screen or not
 func start_on_device(touch: bool):
 	touch_active = touch
-	glow_enabled = not touch
+	glow_enabled = settings.get("glow", not touch)
 
 func set_touch_active(on: bool):
 	if touch_active == on:
@@ -138,6 +141,18 @@ func save_controls_seen():
 func save_custom_idx():
 	_save()
 
+func flip_sounds():
+	sfx_enabled = not sfx_enabled
+	save_setting("sounds", sfx_enabled)
+
+func flip_glow():
+	glow_enabled = not glow_enabled
+	save_setting("glow", glow_enabled)
+
+func save_setting(id: String, on: bool):
+	settings[id] = on
+	_save()
+
 func _save():
 	var config := ConfigFile.new()
 	for key in _completed:
@@ -150,6 +165,8 @@ func _save():
 		config.set_value("endless", "best_dist", endless_best_dist)
 	if controls_seen:
 		config.set_value("seen", "controls", true)
+	for id in settings:
+		config.set_value("settings", id, settings[id])
 	config.save(save_path)
 
 func _load():
@@ -166,6 +183,10 @@ func _load():
 				if config.has_section_key("custom", str(i)):
 					custom_idx[i] = config.get_value("custom", str(i))
 		controls_seen = config.get_value("seen", "controls", false)
+		if config.has_section("settings"):
+			for id in config.get_section_keys("settings"):
+				settings[id] = config.get_value("settings", id)
+			sfx_enabled = settings.get("sounds", true)
 		if config.has_section_key("endless", "best_dist"):
 			endless_best_dist = config.get_value("endless", "best_dist")
 	# The old keys stay in the file, read by nothing else: a removed level's
