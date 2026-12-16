@@ -36,7 +36,7 @@ var _warp_tween: Tween
 var _wait_serial := 0
 var _warp_trail: MeshInstance3D
 var _warp_trail_mesh: BoxMesh
-var _land_player: AudioStreamPlayer3D
+var _land_player: AudioStreamPlayer
 var _ship_parts: Array[MeshInstance3D] = []
 var _debris: Array[Node3D] = []
 var _engine_mat: StandardMaterial3D
@@ -63,11 +63,20 @@ const PITCH_UP := 0.26          # rad, climbing
 # How early before landing a tap of Space still jumps: 150 ms
 const JUMP_BUFFER_TICKS := 9
 
-const LAND_SOUND_VARIANTS := 5
-static var _land_sounds: Array[AudioStreamWAV] = []
+# Three takes each of a soft, a normal and a hard landing, made by
+# raw/sounds/make_sounds.py
+const LAND_SOUNDS: Array = [
+	[preload("res://Sounds/land_soft_1.wav"), preload("res://Sounds/land_soft_2.wav"), preload("res://Sounds/land_soft_3.wav")],
+	[preload("res://Sounds/land_normal_1.wav"), preload("res://Sounds/land_normal_2.wav"), preload("res://Sounds/land_normal_3.wav")],
+	[preload("res://Sounds/land_hard_1.wav"), preload("res://Sounds/land_hard_2.wav"), preload("res://Sounds/land_hard_3.wav")],
+]
+# Landing speeds below the first are soft, from the second on hard
+const LAND_NORMAL_IMPACT := 5.6
+const LAND_HARD_IMPACT := 11.0
+var _land_takes := [0, 0, 0]  # the last take played of each group
 # On the web every play() of a sample adds to what the browser mixes, and a
 # phone's page that kept doing so for minutes was closed by the browser (Godot
-# issue 116750). A landing thud lasts 150 ms, so spacing them by this much
+# issue 116750). A landing thud is mostly over within 250 ms, so spacing them by this much
 # drops only what would have been heard as one.
 const WEB_SFX_GAP_MSEC := 250
 var _last_land_msec := -WEB_SFX_GAP_MSEC
@@ -79,12 +88,8 @@ func _ready():
 	add_child(_visual)
 	_build_warp_trail_mesh()
 	_build_ship_mesh()
-	_land_player = _create_sfx_player()
+	_land_player = AudioStreamPlayer.new()
 	add_child(_land_player)
-	if _land_sounds.is_empty():
-		for i in LAND_SOUND_VARIANTS:
-			var freq := lerpf(60.0, 120.0, float(i) / float(LAND_SOUND_VARIANTS - 1))
-			_land_sounds.append(_generate_sound(freq, freq * 0.25, 0.15))
 
 # True when a landing thud may play now; the web build also keeps a gap between them
 func land_sound_due(web := OS.has_feature("web"), now := Time.get_ticks_msec()) -> bool:
@@ -94,33 +99,6 @@ func land_sound_due(web := OS.has_feature("web"), now := Time.get_ticks_msec()) 
 		return false
 	_last_land_msec = now
 	return true
-
-func _create_sfx_player() -> AudioStreamPlayer3D:
-	var p := AudioStreamPlayer3D.new()
-	p.max_distance = 100.0
-	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-	return p
-
-func _generate_sound(start_freq: float, end_freq: float, duration: float) -> AudioStreamWAV:
-	var sample_rate := 22050
-	var samples := int(duration * sample_rate)
-	var data := PackedByteArray()
-	data.resize(samples * 2)
-	var phase := 0.0
-	for i in samples:
-		var t := float(i) / float(samples)
-		var freq := lerpf(start_freq, end_freq, t)
-		var envelope := (1.0 - t) * (1.0 - t)
-		phase += freq / sample_rate
-		var sample := sin(phase * TAU) * envelope
-		var val := int(clampf(sample, -1.0, 1.0) * 32767)
-		data[i * 2] = val & 0xFF
-		data[i * 2 + 1] = (val >> 8) & 0xFF
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = sample_rate
-	stream.data = data
-	return stream
 
 func _part(mesh: Mesh, pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -235,13 +213,13 @@ func _physics_process(delta):
 			_jump_airborne = false
 			_can_jump = true
 			_bouncing = true
-			# Bongo-like landing thud — only for significant impacts
 			if impact > 2.0 and GameState.sfx_enabled and land_sound_due():
 				PerfMonitor.mark("land_sfx")
-				var t := clampf(impact / 15.0, 0.0, 1.0)
-				var vol := clampf(impact / 12.0, 0.3, 0.8)
-				_land_player.stream = _land_sounds[roundi(t * (LAND_SOUND_VARIANTS - 1))]
-				_land_player.volume_db = linear_to_db(vol)
+				var group := 0 if impact < LAND_NORMAL_IMPACT else (1 if impact < LAND_HARD_IMPACT else 2)
+				# Counted per group: a bounce sounds between two landings of a group
+				_land_takes[group] = (_land_takes[group] + 1) % LAND_SOUNDS[group].size()
+				_land_player.stream = LAND_SOUNDS[group][_land_takes[group]]
+				_land_player.volume_db = linear_to_db(clampf(impact / 12.0, 0.3, 0.8))
 				_land_player.play()
 		else:
 			_vertical_velocity = 0

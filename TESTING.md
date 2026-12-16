@@ -130,6 +130,18 @@ wingtip ribbon ever spans more than its 0.11 s of flight (a streak across a
 jump, crash or restart), if a crash leaves the hull in one piece, or if an
 older hull banks or carries lights.
 
+`test_sounds.gd` drops the ship onto a flat track from the heights of a soft,
+a normal and a hard landing and checks that each plays a take of its own group,
+that no take plays twice in a row and that sounds off silences it. In the menu
+it checks a tick for every move of the chosen row by key and tap, none for
+opening, Escape, a changed value or a drag, the two notes when a level starts,
+and silence with sounds off. It reads the sound players, so nothing need be
+heard. About 50 seconds.
+
+    godot --headless --audio-driver Dummy --path . -s tests/test_sounds.gd
+
+Pass: `SOUNDS OK`, exit code 0.
+
 ### 3-1. Track tile materials — `tests/test_tile_materials.gd`
 
 Loads the short level of each of the six worlds and checks that every block
