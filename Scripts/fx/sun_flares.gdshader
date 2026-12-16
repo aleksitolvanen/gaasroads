@@ -139,7 +139,7 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.45, 1.0, abs(v));
 	float gas = exp(-d * d * 3.0) * edge * (0.26 + 0.86 * threads) * mix(0.5, 1.25, clouds);
 	// As the arch sinks its top thins out first
-	float thin = mix(1.0, smoothstep(1.25, 0.25, foot), v_drain * 0.7) * v_fade * smoothstep(0.0, 0.3, foot);
+	float thin = mix(1.0, 1.0 - smoothstep(0.25, 1.25, foot), v_drain * 0.7) * v_fade * smoothstep(0.0, 0.3, foot);
 	// Thin gas glows gold, denser gas yellow, the densest threads pale yellow
 	vec3 c = mix(vec3(1.15, 0.74, 0.05), vec3(1.25, 1.1, 0.25), smoothstep(0.1, 0.5, gas));
 	c = mix(c, vec3(1.35, 1.27, 0.6), smoothstep(0.55, 1.05, gas));
