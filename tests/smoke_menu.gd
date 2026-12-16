@@ -507,8 +507,10 @@ func _five_level_groups(menu) -> Array:
 	var groups: Array = menu.GROUPS.duplicate(true)
 	for info in groups:
 		if info["kind"] == "tracks":
-			for name in ["Dandelion Clock", "Breaker's Yard"]:
-				info["tracks"].append({"id": "spare_%d" % info["tracks"].size(), "name": name})
+			var spare := ["Dandelion Clock", "Breaker's Yard"]
+			while info["tracks"].size() < 5:
+				var n: int = info["tracks"].size()
+				info["tracks"].append({"id": "spare_%d" % n, "name": spare[n % spare.size()]})
 	return groups
 
 func _resize(menu, size: Vector2i, ratio: float):

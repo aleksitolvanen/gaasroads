@@ -287,8 +287,9 @@ tile: where the ship can land, and what is drawn. Parallax's road must take at
 most 40 meshes; Transit keeps one for each block. It also checks that the
 finish gate stands on the last row, that Solar Burn's star and its light stand
 38 m further out over Parallax and where they always were over Transit, and
-that a ten-column track with blank columns on both sides gets the same
-autopilot answer and the same Wormhole teleport as without them.
+that a ten-column track with blank columns on both sides has the same road and
+bores, the same autopilot answer and the same Wormhole teleport as without
+them.
 
     godot --headless --path . -s tests/test_wide_level.gd
 
@@ -346,8 +347,8 @@ tiles left out. Each run prints its own line and both must say `COMPLETABLE`.
 `--way`.
 
 Expected: all 19 authored levels report `COMPLETABLE`, Parallax once for each
-way, and the whole run takes about five minutes. The six short levels, of up to 262 rows, take two
-seconds or less each.
+way, and the whole run takes about five minutes. The six short levels, of up
+to 262 rows, take two seconds or less each.
 
 **Medium and long levels**: the second track of each group is 435 to 500 rows
 long and the third 858 to 975. A level of more than 400 rows is searched with
@@ -525,17 +526,18 @@ For a level of more than 400 rows the tape replay says less. At 15 ticks per
 input its 50 compared entries span 12.5 s instead of 2.5 s, far enough for the
 open-loop drift step 8 describes. It passes on all six short levels, on
 `nebula_interlude`, `solar_transit`, `bloom_blossom`, `nebula_cadence`,
-`solar_perihelion` and `wreck_breakers_yard`, and fails on `dark_photon_ring`,
-`grid_bitstream`, `wreck_salvage`, `dark_event_horizon`, `grid_overclock` and
-`bloom_dandelion_clock`, where the solver's run leans on moves the game does
-not repeat without correction, such as riding the outermost centimetres of a
-plate's side or stopping to hop at the road's edge. Those six failures come
-from the solver's run, not from the level; `dark_photon_ring` and
-`wreck_salvage` pass with a tape found at `--k 3`. When the levels were added,
-and again when Cadence, Overclock and Breaker's Yard were changed, each was
-flown from the menu to the finish in the real game by a scripted pilot that
-corrects speed and line toward a planned run. That pilot is not part of this
-repository, so after editing a level, play it.
+`solar_perihelion`, `wreck_breakers_yard` and both ways of `solar_parallax`,
+and fails on `dark_photon_ring`, `grid_bitstream`, `wreck_salvage`,
+`dark_event_horizon`, `grid_overclock` and `bloom_dandelion_clock`, where the
+solver's run leans on moves the game does not repeat without correction, such
+as riding the outermost centimetres of a plate's side or stopping to hop at
+the road's edge. Those six failures come from the solver's run, not from the
+level; `dark_photon_ring` and `wreck_salvage` pass with a tape found at
+`--k 3`. When the levels were added, and again when Cadence, Overclock and
+Breaker's Yard were changed, each was flown from the menu to the finish in the
+real game by a scripted pilot that corrects speed and line toward a planned
+run. That pilot is not part of this repository, so after editing a level, play
+it.
 
 ### Adding a level
 
@@ -566,9 +568,9 @@ repository, so after editing a level, play it.
 4. Run the catalog test (step 4a). It holds every world to its number of
    levels, so another level in a world also changes `LEVELS` in that test.
 5. Play it from the menu to the finish gate, in its own world, and see its
-   time on its row afterwards. Play a fork once each way. The solver's landings come a tick or two later
-   than the game's, so a jump that clears an edge by a hair in the solver can
-   hit it in the game.
+   time on its row afterwards. Play a fork once each way. The solver's
+   landings come a tick or two later than the game's, so a jump that clears an
+   edge by a hair in the solver can hit it in the game.
 6. Add its row to the table above, and correct the counts and row ranges here
    and in `README.md`.
 

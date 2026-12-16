@@ -6,13 +6,15 @@
 # - A wide level grows to both sides of the road every level starts on. A
 #   ten-column level stands where it always has, its first column at x = 0.
 # - What is drawn is what the ship can land on, tile for tile. A wide level's
-#   road is drawn as a few large meshes, not one per block, and only a mesh
-#   that matches the blocks shows the player where the road is.
+#   road is drawn as a few large meshes, and only a mesh that matches the
+#   blocks shows the player where the road is. A ten-column level keeps one
+#   mesh for each block.
 # - The finish gate stands on the road's last row.
 # - Solar Burn's star stands 38 m further out over the forked level, so the
 #   left way does not run into it. Its light stays with it.
 # - Blank columns on both sides change nothing: the autopilot steers the same,
-#   and a Wormhole bore sends the ship to its twin.
+#   road and bores stand at the same place, and a Wormhole bore sends the ship
+#   to its twin.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/test_wide_level.gd
 # Pass: "WIDE LEVEL OK", exit code 0.
@@ -130,8 +132,10 @@ func _check_level(level: String, left: int, star_at: Vector3, most_meshes: int):
 	var file := _tiles_in_file(level, left)
 	_check_same(level, "the ship can land on", solid, file)
 	_check_same(level, "is drawn at", drawn, file)
-	var expected := most_meshes if most_meshes > 0 else blocks
-	_check(meshes <= expected, "%s: %d meshes draw its %d blocks, expected %d at most" % [level, meshes, blocks, expected])
+	if most_meshes > 0:
+		_check(meshes <= most_meshes, "%s: %d meshes draw its %d blocks, expected %d at most" % [level, meshes, blocks, most_meshes])
+	else:
+		_check(meshes == blocks, "%s: %d meshes draw its %d blocks, expected one for each" % [level, meshes, blocks])
 
 	var gate: Vector3 = game._fx.gate_node().global_position
 	_check(is_equal_approx(gate.x, GATE_X) and is_equal_approx(gate.y, GATE_Y), "%s: the finish gate stands at x %.1f, y %.1f, expected %.1f, %.1f" % [level, gate.x, gate.y, GATE_X, GATE_Y])
@@ -175,14 +179,21 @@ func _check_padded_tracks():
 	_check(answers[0]["dir"] > 0.0, "ten columns: the autopilot must turn right toward the road ahead, steers %.2f" % answers[0]["dir"])
 	_check(answers[0] == answers[1], "the autopilot answers %s on ten columns and %s with blank columns beside them" % answers)
 
+	var solid := []
 	for track in [TWIN_TRACK, _padded(TWIN_TRACK)]:
 		var game: Node = await _load(WORMHOLE, "nebula_prelude", track)
 		game._ship.frozen = true
+		var middles := []
+		for shape in game.get_node("Level").find_children("*", "CollisionShape3D", true, false):
+			middles.append(shape.global_position)
+		middles.sort()
+		solid.append(middles)
 		# In the bore of column 2, whose twin is in column 7
 		game._ship.global_position = Vector3(4.0, 0.65, -2.0 * 27.0)
 		await process_frame
 		await process_frame
 		_check(is_equal_approx(game._ship.global_position.x, 14.0), "%d columns: a ship in the left bore comes out at x %.1f, expected 14.0" % [game._cols, game._ship.global_position.x])
+	_check(solid[0] == solid[1], "the road and its bores stand at %s on ten columns and at %s with blank columns beside them" % solid)
 
 func _padded(track: String) -> String:
 	var lines := PackedStringArray()
