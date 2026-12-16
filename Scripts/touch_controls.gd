@@ -26,6 +26,8 @@ const BUTTON := 48.0  # touch targets in points
 const PANEL_BUTTON := Vector2(220.0, 52.0)
 const MIN_MARGIN := 12.0
 const MIN_TEXT := 14.0
+# A touch screen held sideways and lower than this many points is a phone
+const PHONE_HEIGHT := 500.0
 const GAME_SCENE := "res://Scenes/Game.tscn"
 const MENU_SCENE := "res://Scenes/MainMenu.tscn"
 

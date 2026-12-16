@@ -4,6 +4,9 @@
 # Flies the real Ship.tscn over a flat floor with real touch events, then opens
 # the real Game scene for the buttons, a phone turned mid-level and the cockpit's
 # timer, with a keyboard and at 3 dots per point beside a notch.
+# Sideways cockpit (GAAS-121 plan, from "the cockpit is stretched. I wonder if we
+# could fix the cockpit or remove it in this mode?"): a phone shows only the
+# cockpit's bottom, unstretched; a keyboard or a tablet shows the whole picture.
 #
 # Run:  godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
 # Pass: "TOUCH CONTROLS OK", exit code 0.
@@ -182,15 +185,8 @@ func _check_fingers():
 	_check(jumps >= 2, "a finger held on the right half jumps on every landing (%d jumps)" % jumps)
 
 	# 8. a key press hides the controls
-	var key := InputEventKey.new()
-	key.keycode = KEY_W
-	key.physical_keycode = KEY_W
-	key.pressed = true
-	Input.parse_input_event(key)
-	await process_frame
+	await _key(KEY_W)
 	_check(not gs.touch_active, "a key press hides the controls")
-	key.pressed = false
-	Input.parse_input_event(key)
 
 	ship.queue_free()
 	floor_body.queue_free()
@@ -219,6 +215,72 @@ func _check_timer(game, window: Vector2i, font_size: int):
 	_check(got == font_size, "%s: timer text is %d px, expected %d" % [window, got, font_size])
 	_check(absf(rect.get_center().x - window.x * 0.5) <= 1.0 and rect.position.y >= window.y * 0.885 - 1.0 and rect.end.y <= window.y, "%s: timer on the dark screen, got %s" % [window, rect])
 
+func _check_whole_cockpit(game, window: Vector2i, when: String):
+	var whole := Rect2(Vector2.ZERO, window)
+	_check(game._cockpit.visible and not game._dash.visible and game._cockpit.get_global_rect().is_equal_approx(whole) and game._meters.get_global_rect().is_equal_approx(whole), "%s: the whole cockpit and its meters fill the window, got %s and %s" % [when, game._cockpit.get_global_rect(), game._meters.get_global_rect()])
+
+# Picture row 930, just under the dials, lies this many points above the lower edge
+func _check_cockpit_bottom(game, home_bar: float, when: String):
+	var dash: Rect2 = game._dash.get_global_rect()
+	_check(game._dash.visible and not game._cockpit.visible, "%s: only the cockpit's bottom shows" % when)
+	_check(is_equal_approx(dash.size.x, PHONE.x) and absf(dash.size.x / dash.size.y - 16.0 / 9.0) < 0.001, "%s: the picture spans the screen unstretched, got %s" % [when, dash.size])
+	var row := dash.position.y + 930.0 * PHONE.x / 1920.0
+	_check(absf(row - (PHONE.y - home_bar * DOTS)) < 0.5, "%s: row 930 is at %.1f, expected %.1f" % [when, row, PHONE.y - home_bar * DOTS])
+	_check(game._meters.get_global_rect().is_equal_approx(dash), "%s: the meters lie on the picture, got %s on %s" % [when, game._meters.get_global_rect(), dash])
+
+func _check_phone_cockpit(game, safe: Rect2):
+	_check_cockpit_bottom(game, NOTCH.w, "first touch")
+	var k := PHONE.x / 1920.0
+	var at: Vector2 = game._dash.global_position
+	var picture := func(r: Rect2) -> Rect2: return Rect2(at + r.position * k, r.size * k)
+	var l: Label = game._timer_label
+	var time := Rect2(l.get_global_rect().get_center() - l.get_minimum_size() * 0.5, l.get_minimum_size())
+	# the time's display, the two lamp rows and the number, in picture pixels
+	var display: Rect2 = picture.call(Rect2(486, 853, 232, 74))
+	_check(display.encloses(time), "the time sits in its display: %s not in %s" % [time, display])
+	var shown := {"time": time, "left lamps": picture.call(Rect2(762, 803, 140, 11)), "right lamps": picture.call(Rect2(1017, 803, 140, 11)), "number": picture.call(Rect2(925, 785, 69, 32))}
+	var radius: float = _tc.px(_tc.STICK_RADIUS)
+	for disc in [["stick", _tc.idle_stick_center()], ["JUMP", _tc.jump_center()]]:
+		for what in shown:
+			var r: Rect2 = shown[what]
+			var nearest: Vector2 = disc[1].clamp(r.position, r.end)
+			_check(nearest.distance_to(disc[1]) > radius, "%s does not cover the %s" % [disc[0], what])
+
+	# The page reports the home bar only after the level is up
+	_tc.insets = Vector4(NOTCH.x, 0.0, NOTCH.z, 0.0)
+	await process_frame
+	_check_cockpit_bottom(game, 0.0, "home bar gone")
+	_tc.insets = NOTCH
+	await process_frame
+	_check_cockpit_bottom(game, NOTCH.w, "home bar back")
+
+	await _key(KEY_W)
+	_check_whole_cockpit(game, PHONE, "after a key press")
+	_check_timer(game, PHONE, 37)
+	await _tap(Vector2(300, 700))
+	_check_cockpit_bottom(game, NOTCH.w, "touch after the key press")
+
+	# A tablet held sideways, 1024 x 768 points
+	root.size = Vector2i(3072, 2304)
+	await process_frame
+	await process_frame
+	_check_whole_cockpit(game, root.size, "1024 x 768 touch screen")
+	root.size = PHONE
+	await process_frame
+	await process_frame
+	_check_cockpit_bottom(game, NOTCH.w, "back at phone size")
+
+func _key(code: Key):
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	key.pressed = true
+	Input.parse_input_event(key)
+	await process_frame
+	key.pressed = false
+	Input.parse_input_event(key)
+	await process_frame
+
 func _check_game():
 	var gs = root.get_node("GameState")
 	var status = root.get_node("StatusOverlay")
@@ -237,6 +299,7 @@ func _check_game():
 	var hint: Label = game._share_hint
 	_check(hint.visible and hint.get_theme_font_size("font_size") == 11 and is_equal_approx(hint.offset_left, 10.0), "keyboard game: share hint shown at its old size and place")
 	_check(game._meters.min_text == 0.0, "keyboard game: the speed number has no point floor")
+	_check_whole_cockpit(game, PHONE, "keyboard game in a phone-shaped window")
 	_check_timer(game, PHONE, 37)
 	# 3.2 % of the window's height, and never under 14 px
 	for shape in [[Vector2i(1024, 768), 25], [Vector2i(640, 360), 14], [PHONE, 37]]:
@@ -257,6 +320,7 @@ func _check_game():
 	_check(safe.encloses(used), "timer sits inside the safe area: %s not in %s" % [used, safe])
 	_check(not hint.visible, "the key hints are hidden on touch")
 	_check(not status._label.visible, "the status line is hidden on touch")
+	await _check_phone_cockpit(game, safe)
 	_check(game._meters.min_text == 14.0 * DOTS, "the speed number asks for 14 points: %s px" % game._meters.min_text)
 	_check(ship.get_parent() == game and not _tc.buttons().is_empty(), "buttons are offered in the game")
 

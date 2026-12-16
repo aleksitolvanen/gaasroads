@@ -210,6 +210,10 @@ level goes on), a speed number that asks for
 14 points and timer text of at least 14 points inside a notch's safe area. Also
 checks the key hints and the timer on the cockpit's dark screen with a
 keyboard, also after the window is resized.
+On the phone it checks that only the cockpit's bottom shows, unstretched and
+above a home bar (also one the page reports late), with the meters on it, the
+time in its display, and the stick and JUMP clear of time, lamps and number; a
+key press and a 1024 x 768 touch screen bring back the whole cockpit.
 
     godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
 
