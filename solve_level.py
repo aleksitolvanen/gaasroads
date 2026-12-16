@@ -21,6 +21,10 @@ usual 3 ticks the search of a level that long runs out of its limits before
 the goal. A tape found at 15 ticks is also a run at 3, since each of its
 inputs is five 3-tick inputs in a row.
 
+A level whose road forks marks the tiles only one way uses (see TESTING.md). It
+is solved once for each way, with the other way's tiles left out: one run
+through the whole level would prove only the way it happened to take.
+
 Usage:
   python solve_level.py                    # all Levels/*.txt
   python solve_level.py Levels/nebula_prelude.txt --budget 120
@@ -53,6 +57,9 @@ GROUP_GRAVITY = [20.0, 20.0, 12.0, 8.0, 16.0, 24.0, 7.0, 14.0]
 GROUP_JUMP = [8.0, 8.0, 10.0, 7.8, 8.5, 9.5, 7.0, 9.0]
 THEMES = {"cosmic": 0, "nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5, "bloom": 6, "wormhole": 7}
 
+# A level is at least this many columns wide
+STANDARD_COLS = 10
+
 # Search defaults by level length (rows in the file, runway not counted):
 # ticks each input is held, wall-clock seconds
 LONG_LEVEL_ROWS = 400
@@ -63,25 +70,45 @@ LONG_K, LONG_BUDGET = 15, 300.0
 INPUTS = [(t, l, j) for t in (1, 0, -1) for l in (0, -1, 1) for j in (False, True)]
 
 
-def load_level(path):
+def load_level(path, way=None):
+    """Rows of tile tops and of tunnel flags, the game's runway in front.
+
+    way is "left" or "right": the tiles marked as the other way's are left out."""
     tops, tun = [], []
-    runway = [0.5 if 2 <= c <= 7 else 0.0 for c in range(10)]
+    lines = Path(path).read_text().splitlines()
+    ncols = max([STANDARD_COLS] + [len(line.rstrip()) // 2 for line in lines])
+    left = left_cols(ncols)
+    other = {"left": "R", "right": "L"}.get(way)
+    runway = [0.5 if 2 <= c - left <= 7 else 0.0 for c in range(ncols)]
     for _ in range(24):
         tops.append(runway)
-        tun.append([False] * 10)
-    for line in Path(path).read_text().splitlines():
+        tun.append([False] * ncols)
+    for line in lines:
         if not line.strip():
             continue
-        row, trow = [0.0] * 10, [False] * 10
-        for ci in range(0, min(len(line), 20), 2):
+        row, trow = [0.0] * ncols, [False] * ncols
+        for ci in range(0, min(len(line), 2 * ncols), 2):
             ch = line[ci]
-            if "1" <= ch <= "9":
+            mark = line[ci + 1] if ci + 1 < len(line) else "."
+            if "1" <= ch <= "9" and mark != other:
                 row[ci // 2] = int(ch) * 0.5
-            if ci + 1 < len(line) and line[ci + 1] in "Tt":
+            if mark in "Tt":
                 trow[ci // 2] = True
         tops.append(row)
         tun.append(trow)
     return tops, tun
+
+
+def left_cols(ncols):
+    """Columns left of the standard ten: a wider level grows to both sides and
+    keeps its middle at x = 9 (game.gd::_start_track)."""
+    return (ncols - STANDARD_COLS) // 2
+
+
+def ways_of(path):
+    """The ways of a level whose road forks, from the marks on its tiles."""
+    marks = {ch for line in Path(path).read_text().splitlines() for ch in line[1::2]}
+    return [way for way, mark in (("left", "L"), ("right", "R")) if mark in marks]
 
 
 def find_portal_swaps(tops, tun):
@@ -94,10 +121,10 @@ def find_portal_swaps(tops, tun):
     for r in range(len(tops)):
         runs = []
         c = 0
-        while c < 10:
+        while c < len(tun[r]):
             if tun[r][c]:
                 start = c
-                while c < 10 and tun[r][c]:
+                while c < len(tun[r]) and tun[r][c]:
                     c += 1
                 entry = all(r == 0 or not tun[r - 1][cc] for cc in range(start, c))
                 runs.append((start, c - 1, entry))
@@ -116,7 +143,9 @@ def find_portal_swaps(tops, tun):
 def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=True, stall_limit=400_000, classical=True, trace_path=None, portal_swaps=None):
     rows = len(tops)
     goal_u = (rows - 1) * 2.0
-    ncols = 10
+    ncols = len(tops[0])
+    # x of the first column's middle; a row of ten starts at x = 0
+    x0 = -2.0 * left_cols(ncols)
 
     def in_coyote(y, vy, lfy):
         if classical:
@@ -127,8 +156,8 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
         return bn and y > lfy - 0.05
 
     def cols_at(x):
-        c0 = int(math.floor((x - HALF_W + 1.0) / 2.0))
-        c1 = int(math.floor((x + HALF_W + 1.0) / 2.0))
+        c0 = int(math.floor((x - x0 - HALF_W + 1.0) / 2.0))
+        c1 = int(math.floor((x - x0 + HALF_W + 1.0) / 2.0))
         return max(0, c0), min(ncols - 1, c1)
 
     def rows_at(u):
@@ -246,7 +275,7 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             # pair teleports the ship laterally into the partner bore
             if portal_swaps and r in portal_swaps:
                 for c0, c1, pdx in portal_swaps[r]:
-                    if c0 * 2.0 - 1.0 <= nx <= c1 * 2.0 + 1.0:
+                    if c0 * 2.0 - 1.0 <= nx - x0 <= c1 * 2.0 + 1.0:
                         nx += pdx
                         nc0, nc1 = cols_at(nx)
                         break
@@ -260,7 +289,7 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
                 t = tops[r][c]
                 if tun[r][c] and t > 0.0:
                     fatal_speed = 8.0
-                    misaligned = abs(nx - c * 2.0) > TUNNEL_OPEN
+                    misaligned = abs(nx - x0 - c * 2.0) > TUNNEL_OPEN
                     if nbottom > t + WALL_EPS or misaligned or vy > 0.5:
                         blocked = True  # arch face, roof span, or bad approach
                 elif t > cross_bottom + WALL_EPS:
@@ -389,6 +418,42 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
     return "NOT COMPLETABLE", best_u, states, None
 
 
+def report(f, theme, way, args):
+    """Solve a level, or one way of it, and print the verdict. True if completable."""
+    tops, tun = load_level(f, way)
+    long_level = len(tops) - 24 > LONG_LEVEL_ROWS
+    k = args.k if args.k is not None else (LONG_K if long_level else DEFAULT_K)
+    budget = args.budget if args.budget is not None else (LONG_BUDGET if long_level else DEFAULT_BUDGET)
+    t0 = time.monotonic()
+    swaps = find_portal_swaps(tops, tun) if theme == 7 else None
+    verdict, u, states, tape = solve(
+        tops, tun, GROUP_GRAVITY[theme], GROUP_JUMP[theme], budget,
+        k, strict=not args.exploits, stall_limit=args.stall,
+        classical=not args.normal, trace_path=args.dump_trace,
+        portal_swaps=swaps
+    )
+    dt = time.monotonic() - t0
+    row = u / 2.0 - 24  # file-relative row reached
+    if verdict == "COMPLETABLE":
+        extra = f"tape {len(tape)} inputs ({len(tape) * k / 60.0:.1f}s)"
+        if args.tape:
+            keys = {1: "W", 0: ".", -1: "S"}
+            lines = [
+                keys[INPUTS[i][0]]
+                + {0: ".", -1: "A", 1: "D"}[INPUTS[i][1]]
+                + ("J" if INPUTS[i][2] else ".")
+                for i in tape
+            ]
+            Path(args.tape).write_text("\n".join(lines) + "\n")
+            extra += f" -> {args.tape}"
+    else:
+        extra = f"furthest row {row:.0f}"
+    mode = "normal" if args.normal else "classical"
+    name = Path(f).name + (f" {way} way" if way else "")
+    print(f"{name:<30} theme={theme} {mode:<9} {verdict:<16} {dt:6.1f}s {states:>8} states  {extra}")
+    return verdict == "COMPLETABLE"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="*")
@@ -405,6 +470,8 @@ def main():
     ap.add_argument("--normal", action="store_true",
                     help="simulate normal mode (free air steering) instead of classical")
     ap.add_argument("--stall", type=int, default=400_000)
+    ap.add_argument("--way", choices=("left", "right"), default=None,
+                    help="solve only this way of a level whose road forks (default: each way, one after the other)")
     args = ap.parse_args()
 
     # expand wildcards ourselves - Windows shells pass them through literally
@@ -418,42 +485,21 @@ def main():
         if theme is None:
             theme = THEMES.get(Path(f).stem.split("_")[0], 0)
         try:
-            tops, tun = load_level(f)
+            ways = ways_of(f)
         except OSError as e:
             print(f"{Path(f).name:<26} unreadable: {e}", file=sys.stderr)
             any_fail = True
             continue
-        long_level = len(tops) - 24 > LONG_LEVEL_ROWS
-        k = args.k if args.k is not None else (LONG_K if long_level else DEFAULT_K)
-        budget = args.budget if args.budget is not None else (LONG_BUDGET if long_level else DEFAULT_BUDGET)
-        t0 = time.monotonic()
-        swaps = find_portal_swaps(tops, tun) if theme == 7 else None
-        verdict, u, states, tape = solve(
-            tops, tun, GROUP_GRAVITY[theme], GROUP_JUMP[theme], budget,
-            k, strict=not args.exploits, stall_limit=args.stall,
-            classical=not args.normal, trace_path=args.dump_trace,
-            portal_swaps=swaps
-        )
-        dt = time.monotonic() - t0
-        row = u / 2.0 - 24  # file-relative row reached
-        extra = ""
-        if verdict == "COMPLETABLE":
-            extra = f"tape {len(tape)} inputs ({len(tape) * k / 60.0:.1f}s)"
-            if args.tape:
-                keys = {1: "W", 0: ".", -1: "S"}
-                lines = [
-                    keys[INPUTS[i][0]]
-                    + {0: ".", -1: "A", 1: "D"}[INPUTS[i][1]]
-                    + ("J" if INPUTS[i][2] else ".")
-                    for i in tape
-                ]
-                Path(args.tape).write_text("\n".join(lines) + "\n")
-                extra += f" -> {args.tape}"
-        else:
+        if args.way and args.way not in ways:
+            print(f"{Path(f).name:<26} has no tiles marked for the {args.way} way", file=sys.stderr)
             any_fail = True
-            extra = f"furthest row {row:.0f}"
-        mode = "normal" if args.normal else "classical"
-        print(f"{Path(f).name:<26} theme={theme} {mode:<9} {verdict:<16} {dt:6.1f}s {states:>8} states  {extra}")
+            continue
+        if len(ways) > 1 and not args.way and (args.tape or args.dump_trace):
+            print(f"{Path(f).name:<26} has two ways: --tape and --dump-trace need --way", file=sys.stderr)
+            any_fail = True
+            continue
+        for way in [args.way] if args.way else ways or [None]:
+            any_fail |= not report(f, theme, way, args)
     sys.exit(1 if any_fail else 0)
 
 

@@ -272,12 +272,36 @@ reports its real length (`PERF MONITOR OK`).
 
 The menu's list and `Levels/` hold the same levels: every listed level has its
 file, every file is listed, no two entries share a name to save under, each
-world lists three levels, and the worlds stand in the order asked for, The Grid
-first.
+world lists as many levels as was asked for (four in Solar Burn, three in every
+other), and the worlds stand in the order asked for, The Grid first.
 
     godot --headless --path . -s tests/test_level_catalog.gd
 
 Pass: `LEVEL CATALOG OK`, exit code 0.
+
+### 4b. Wide levels — `tests/test_wide_level.gd`, `tests/test_solve_wide.py`
+
+A level whose road forks is wider than ten columns. `test_wide_level.gd` loads
+Parallax and Transit in the game and compares both with their files, tile for
+tile: where the ship can land, and what is drawn. Parallax's road must take at
+most 40 meshes; Transit keeps one for each block. It also checks that the
+finish gate stands on the last row, that Solar Burn's star and its light stand
+38 m further out over Parallax and where they always were over Transit, and
+that a ten-column track with blank columns on both sides gets the same
+autopilot answer and the same Wormhole teleport as without them.
+
+    godot --headless --path . -s tests/test_wide_level.gd
+
+Pass: `WIDE LEVEL OK`, exit code 0.
+
+`test_solve_wide.py` holds the solver to the same: blank columns on both sides
+of Aphelion change neither its search nor its tape, and a fork with a hole too
+long to jump in its right way fails, although its left way can be flown. About
+ten seconds.
+
+    python tests/test_solve_wide.py
+
+Pass: `OK`, exit code 0.
 
 ### 5. Reachability solver — `solve_level.py`
 
@@ -312,9 +336,17 @@ Flags:
 | `--normal` | simulate normal mode (free air steering) instead of classical |
 | `--tape F` | write the winning input tape (`W/S` + `A/D` + `J` per line) |
 | `--dump-trace F` | write the winning tape's per-entry trajectory (reference for the tape-replay harness) |
+| `--way left`, `--way right` | solve only that way of a level whose road forks (default: both, one after the other) |
 
-Expected: all 18 authored levels report `COMPLETABLE`, and the whole run
-takes about four minutes. The six short levels, of up to 262 rows, take two
+**Forked roads**: a solver that may take either way proves only the one it
+took. The level file therefore marks the tiles that belong to one way (see
+"Adding a level"), and the solver runs once for each way with the other way's
+tiles left out. Each run prints its own line and both must say `COMPLETABLE`.
+`--tape` and `--dump-trace` write one file, so on such a level they need
+`--way`.
+
+Expected: all 19 authored levels report `COMPLETABLE`, Parallax once for each
+way, and the whole run takes about five minutes. The six short levels, of up to 262 rows, take two
 seconds or less each.
 
 **Medium and long levels**: the second track of each group is 435 to 500 rows
@@ -330,7 +362,8 @@ is five 3-tick inputs in a row. Search times of the medium levels:
 5 s, `bloom_blossom` about 15 s and `dark_photon_ring` 40 s. Of the long ones:
 `nebula_cadence` about 5 s, `solar_perihelion` 14 s, `dark_event_horizon`
 80 s, `grid_overclock` 5 s, `wreck_breakers_yard` 2 s and
-`bloom_dandelion_clock` 55 s.
+`bloom_dandelion_clock` 55 s. `solar_parallax`, between the two in length,
+takes 25 s for its left way and 15 s for its right.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
 jumps) can hide behind millions of states — before trusting a "no" on a
@@ -433,8 +466,9 @@ Pass: `PACK OK`, exit code 0.
 
 ## The authored levels
 
-Eighteen levels, three in each world, listed in the menu easiest first: a
-short one, a medium one and a long one. All are drawn by hand and none has a
+Nineteen levels, listed in the menu easiest first: a short one, a medium one
+and a long one in each world, and in Solar Burn also Parallax, the only one
+whose road forks in a wide Y. All are drawn by hand and none has a
 seed, so nothing regenerates them — edit the text files directly and never
 overwrite them with generator output.
 
@@ -445,7 +479,8 @@ overwrite them with generator output.
 | `Levels/nebula_cadence.txt` | Nebula Run 3, Cadence | 885 | rhythm and direction: held Space jumps on every landing, so the pads set the beat, and the arrow held at takeoff picks the next pad as the pads change sides, climb, sweep across three lanes and run in two broken lines |
 | `Levels/solar_aphelion.txt` | Solar Burn 1, Aphelion | 258 | long, high jumps: an early jump for a wall six tiles tall, and a jump from the top that flies a long way |
 | `Levels/solar_transit.txt` | Solar Burn 2, Transit | 489 | the height of the next top sets how far a jump goes: a high top comes sooner, a low one later |
-| `Levels/solar_perihelion.txt` | Solar Burn 3, Perihelion | 860 | height as timing: walls up to eight tiles tall want an early jump, and every drop ends in a bounce to jump from |
+| `Levels/solar_parallax.txt` | Solar Burn 3, Parallax | 652 | a choice: the road splits into two ways, up to 92 m from edge to edge, that meet again before the finish. The left way is harder and about 1.8 s faster |
+| `Levels/solar_perihelion.txt` | Solar Burn 4, Perihelion | 860 | height as timing: walls up to eight tiles tall want an early jump, and every drop ends in a bounce to jump from |
 | `Levels/dark_accretion.txt` | Dark Matter 1, Accretion | 246 | a bore as a doorway one tile wide: line up early, drive through, and it aims the next jump |
 | `Levels/dark_photon_ring.txt` | Dark Matter 2, Photon Ring | 500 | bores that set the line and pods that break a glide in two: aim, float, touch down, float again |
 | `Levels/dark_event_horizon.txt` | Dark Matter 3, Event Horizon | 975 | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
@@ -459,7 +494,7 @@ overwrite them with generator output.
 | `Levels/bloom_blossom.txt` | The Bloom 2, Blossom | 500 | pods at different heights and sides: a pod above comes sooner, a pod below later, and the throttle in the air trims the glide |
 | `Levels/bloom_dandelion_clock.txt` | The Bloom 3, Dandelion Clock | 899 | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
 
-All eighteen are mostly jumping, with jumps that differ from one to the next,
+All nineteen are mostly jumping, with jumps that differ from one to the next,
 places to breathe, and nothing that makes the player slow down for long.
 
 A short level has four or five sections and shows its world's jump on long,
@@ -478,6 +513,11 @@ last section. Cadence and Breaker's Yard are carried by their jumps: an
 obstacle comes only now and then, and nothing makes the player slow down for
 long. Those two and Overclock have places to breathe, short bends without a
 jump between some of their sections.
+
+Parallax starts as one road with two jumps. At row 104 the road splits in front
+of a tower nine tiles tall, and the two ways part in long bends without a jump.
+They meet again at row 446, and one road with six jumps leads to the gate. The
+left way has ten jumps of its own and the right way seven.
 
 After editing one, rerun the solver on it and the tape replay (step 8).
 
@@ -505,18 +545,28 @@ repository, so after editing a level, play it.
    second is `T` for a tunnel over the tile, else `.`. The game puts a 24-row
    runway before the first row and the finish gate after the last, centred on
    the last row's tiles.
+
+   A road that forks needs more columns: add as many on the left as on the
+   right, in every row. The game and the solver count the extra columns and
+   keep the middle of the level where the runway is. Mark the tiles that only
+   the left way uses with `L` as their second character and those of the right
+   way with `R`, and leave the road both ways share unmarked. The game ignores
+   the marks and the solver needs them. A marked tile cannot have a tunnel. A
+   level has at most one fork of this kind, and its road must be one again
+   before the last row, where the finish gate stands.
 2. Add `{"id": "<id>", "name": "<name on screen>"}` to the world's `tracks` in
    `GROUPS` (`Scripts/main_menu.gd`), at its place in play order, easiest
    first. The file and the saved record are both named `<prefix>_<id>`. Pick
    an id no level of that world has had, and never change it afterwards or
    give it to another level: players' records are kept under it. The name on
    screen and the order can change freely.
-3. Run the solver on the file. It must say `COMPLETABLE`. Then run the tape
-   replay (step 8).
-4. Run the catalog test (step 4a). It holds every world to three levels, so a
-   fourth level in a world also changes `LEVELS_PER_WORLD` in that test.
+3. Run the solver on the file. It must say `COMPLETABLE`, and for a road that
+   forks it must say so for each way. Then run the tape replay (step 8), for a
+   fork with one tape for each way (`--way left`, `--way right`).
+4. Run the catalog test (step 4a). It holds every world to its number of
+   levels, so another level in a world also changes `LEVELS` in that test.
 5. Play it from the menu to the finish gate, in its own world, and see its
-   time on its row afterwards. The solver's landings come a tick or two later
+   time on its row afterwards. Play a fork once each way. The solver's landings come a tick or two later
    than the game's, so a jump that clears an edge by a hair in the solver can
    hit it in the game.
 6. Add its row to the table above, and correct the counts and row ranges here

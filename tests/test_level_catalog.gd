@@ -1,17 +1,17 @@
 # Level catalog test: the menu's list and the Levels/ folder hold the same
 # levels. From the plan for three levels per world: every listed level has its
 # file, every file in Levels/ is listed, no two entries share a name to save
-# under, and each world lists three levels. The worlds stand in the order the
-# owner asked for, The Grid first.
+# under, and each world lists as many levels as the owner asked for. The worlds
+# stand in the order the owner asked for, The Grid first.
 #
 # Run:  godot --headless --path . -s tests/test_level_catalog.gd
 # Pass: "LEVEL CATALOG OK", exit code 0.
 extends SceneTree
 
-# The owner asked for three levels in every world, easiest first. Adding a
-# fourth to a world is a new decision, and this number changes with it.
-const LEVELS_PER_WORLD := 3
-const WORLDS := ["THE GRID", "NEBULA RUN", "SOLAR BURN", "DARK MATTER", "THE GRAVEYARD", "THE BLOOM"]
+# The owner asked for three levels in every world, easiest first, and later for
+# one more in Solar Burn, whose road forks. Another level in a world is a new
+# decision, and that world's number changes with it.
+const LEVELS := {"THE GRID": 3, "NEBULA RUN": 3, "SOLAR BURN": 4, "DARK MATTER": 3, "THE GRAVEYARD": 3, "THE BLOOM": 3}
 
 func _initialize():
 	var fails := 0
@@ -31,9 +31,10 @@ func _initialize():
 				fails += _check(FileAccess.file_exists(path), "%s (%s) has no file %s" % [track["name"], info["name"], path])
 		if info["kind"] == "tracks":
 			worlds.append(info["name"])
-			fails += _check(tracks.size() == LEVELS_PER_WORLD,
-					"%s lists %d levels, expected %d" % [info["name"], tracks.size(), LEVELS_PER_WORLD])
-	fails += _check(worlds == WORLDS, "the worlds stand in the order %s, expected %s" % [worlds, WORLDS])
+			var asked: int = LEVELS.get(info["name"], 0)
+			fails += _check(tracks.size() == asked,
+					"%s lists %d levels, expected %d" % [info["name"], tracks.size(), asked])
+	fails += _check(worlds == LEVELS.keys(), "the worlds stand in the order %s, expected %s" % [worlds, LEVELS.keys()])
 	var files := 0
 	for file in DirAccess.get_files_at("res://Levels"):
 		if file.get_extension() != "txt":

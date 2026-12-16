@@ -465,6 +465,7 @@ func reset_ship():
 func _compute_autopilot() -> Dictionary:
 	var game = get_parent()
 	return Autopilot.compute(game._grid, game._tunnels, game._cols,
-		global_position, current_speed, max_speed, lateral_speed,
+		global_position + Vector3(game._col0 * game.TILE_SIZE, 0.0, 0.0),
+		current_speed, max_speed, lateral_speed,
 		is_on_floor(), _autopilot_can_jump, _vertical_velocity,
 		2.0 * jump_velocity / gravity, game._row_base)
