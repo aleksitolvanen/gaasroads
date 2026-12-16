@@ -6,14 +6,8 @@ extends Control
 
 # focus: the share of the picture kept in view when the window cuts it (x, y);
 # tall_x: the part that stands in the middle of an upright window
-const SCENES := {
-	"a": {"ship": Vector2(0.795, 0.735), "ship_w": 0.30, "focus": Vector2(0.70, 0.50), "tall_x": 0.70, "flow": 0.018, "pace": 0.085, "live": 0, "rows": Vector2(0.30, 0.72), "sway": 1.0},
-	"b": {"ship": Vector2(0.765, 0.70), "ship_w": 0.46, "focus": Vector2(0.70, 0.50), "tall_x": 0.74, "flow": 0.020, "pace": 0.075, "live": 0, "rows": Vector2(0.45, 0.74), "sway": 1.6},
-	"c": {"ship": Vector2(0.79, 0.60), "ship_w": 0.26, "focus": Vector2(0.70, 0.50), "tall_x": 0.72, "flow": 0.0, "pace": 1.0, "live": 1, "rows": Vector2(0.45, 0.66), "sway": 0.8},
-	"d": {"ship": Vector2(0.789, 0.735), "ship_w": 0.26, "focus": Vector2(0.70, 0.55), "tall_x": 0.72, "flow": 0.0, "pace": 1.0, "live": 2, "rows": Vector2(0.50, 0.74), "sway": 1.0},
-}
+const SCENE := {"ship": Vector2(0.765, 0.70), "ship_w": 0.46, "focus": Vector2(0.70, 0.50), "tall_x": 0.74, "flow": 0.020, "pace": 0.075, "rows": Vector2(0.45, 0.74), "sway": 1.6}
 
-var scene: Dictionary
 # With reduced motion nothing moves; the menu sets it every frame
 var still := false:
 	set(v):
@@ -30,20 +24,18 @@ var _rows_mat := ShaderMaterial.new()
 var _clock := 0.0
 var _box := Rect2()
 
-func _init(id: String):
-	scene = SCENES[id]
+func _init():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for part in [[_sky, "sky"], [_ship, "ship"], [_flame, "flame"]]:
 		var r: TextureRect = part[0]
-		r.texture = GameState.backdrop_picture(id, part[1])
+		r.texture = GameState.backdrop_picture(part[1])
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		r.stretch_mode = TextureRect.STRETCH_SCALE
 		r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(r)
 	_mat.shader = load("res://Scripts/menu_backdrop.gdshader")
-	if scene["flow"] > 0.0:
-		_mat.set_shader_parameter("flow", GameState.backdrop_picture(id, "flow"))
+	_mat.set_shader_parameter("flow", GameState.backdrop_picture("flow"))
 	_sky.material = _mat
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -63,10 +55,10 @@ func place(window: Vector2, wide: bool, dark_to: float, clear_from: float, touch
 	var tex := _sky.texture.get_size()
 	var k := maxf(window.x / tex.x, window.y / tex.y) * 1.02
 	var pic := tex * k
-	var f: Vector2 = scene["focus"]
+	var f: Vector2 = SCENE["focus"]
 	var at := (window - pic) * f
 	if not wide:
-		at.x = clampf(window.x * 0.5 - pic.x * scene["tall_x"], window.x - pic.x, 0.0)
+		at.x = clampf(window.x * 0.5 - pic.x * SCENE["tall_x"], window.x - pic.x, 0.0)
 	_box = Rect2(at, pic)
 	_mat.set_shader_parameter("window", window)
 	_mat.set_shader_parameter("shade_x", Vector2(dark_to, clear_from))
@@ -82,7 +74,7 @@ func place(window: Vector2, wide: bool, dark_to: float, clear_from: float, touch
 	_move()
 
 func shade_rows(rect: Rect2, fade: float, long: bool):
-	var strength: float = scene["rows"].y if long else scene["rows"].x
+	var strength: float = SCENE["rows"].y if long else SCENE["rows"].x
 	_rows.visible = rect.size.x > 1.0 and strength > 0.0
 	var r := rect.grow(fade)
 	_rows.position = r.position
@@ -102,16 +94,15 @@ func _move():
 	var drift := Vector2(sin(t * 0.11), sin(t * 0.083 + 1.0)) * h * 0.004
 	_sky.position = _box.position + drift
 	_sky.size = _box.size
-	_mat.set_shader_parameter("clock", t * scene["pace"] + 0.5)
-	_mat.set_shader_parameter("flow_by", 0.0 if still else scene["flow"])
-	_mat.set_shader_parameter("live", 0 if still else scene["live"])
-	var sway: float = scene["sway"]
-	var w: float = scene["ship_w"] * _box.size.x
+	_mat.set_shader_parameter("clock", t * SCENE["pace"] + 0.5)
+	_mat.set_shader_parameter("flow_by", 0.0 if still else SCENE["flow"])
+	var sway: float = SCENE["sway"]
+	var w: float = SCENE["ship_w"] * _box.size.x
 	var ship_size := Vector2(w, w * _ship.texture.get_height() / _ship.texture.get_width())
 	var off := Vector2(sin(t * 0.37) + 0.4 * sin(t * 0.91 + 2.0), sin(t * 0.53 + 0.6) + 0.35 * sin(t * 1.27)) * h * 0.0045 * sway
 	for r in [_ship, _flame]:
 		r.size = ship_size
 		r.pivot_offset = ship_size * 0.5
-		r.position = _box.position + _box.size * scene["ship"] - ship_size * 0.5 + off
+		r.position = _box.position + _box.size * SCENE["ship"] - ship_size * 0.5 + off
 		r.rotation = sin(t * 0.29 + 0.4) * 0.011 * sway
 	_flame.modulate = Color(1, 1, 1) * (0.90 + 0.07 * sin(t * 23.0) + 0.05 * sin(t * 37.0 + 1.0)) * _ship.modulate.v if not still else Color(1, 1, 1) * 0.9 * _ship.modulate.v

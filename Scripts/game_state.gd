@@ -3,12 +3,6 @@ extends Node
 # Held here so the textures stay cached for the whole session instead of
 # being re-decoded on every scene change.
 var cockpit_texture: Texture2D = preload("res://cockpit.png")
-
-# The menu's background: one of these, picked at random when the game opens and
-# kept for the whole visit. GAAS_BACKDROP (a computer) or ?backdrop= (the web
-# page) forces one for tests and checks; no setting or key does.
-const BACKDROPS := ["a", "b", "c", "d"]
-var backdrop_id := ""
 var _backdrop_pictures := {}
 
 var selected_level := "res://Levels/nebula_prelude.txt"
@@ -58,9 +52,6 @@ var _completed: Dictionary = {}
 var _best_times: Dictionary = {}
 
 func _ready():
-	backdrop_id = _forced_backdrop()
-	if backdrop_id == "":
-		backdrop_id = BACKDROPS[randi() % BACKDROPS.size()]
 	_load()
 	# A phone or tablet starts in touch mode, so the first tap already lands on the menu
 	if OS.has_feature("web"):
@@ -186,18 +177,9 @@ func _load():
 		if _best_times.has(old) and not _best_times.has(key):
 			_best_times[key] = _best_times[old]
 
-func _forced_backdrop() -> String:
-	var id := ""
-	if OS.has_feature("web"):
-		id = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('backdrop') || ''"))
-	else:
-		id = OS.get_environment("GAAS_BACKDROP")
-	return id if id in BACKDROPS else ""
-
-# One layer of a backdrop ("sky", "ship", "flame" or "flow"). Kept here so only
-# the picked backdrop's pictures are decoded, and only once per session.
-func backdrop_picture(id: String, part: String) -> Texture2D:
-	var key := id + "_" + part
-	if not _backdrop_pictures.has(key):
-		_backdrop_pictures[key] = load("res://Backdrop/%s.png" % key)
-	return _backdrop_pictures[key]
+# One layer of the menu's background ("sky", "ship", "flame" or "flow"), decoded
+# once per session.
+func backdrop_picture(part: String) -> Texture2D:
+	if not _backdrop_pictures.has(part):
+		_backdrop_pictures[part] = load("res://Backdrop/b_%s.png" % part)
+	return _backdrop_pictures[part]

@@ -2,7 +2,8 @@
 #   godot --headless --path . -s tests/check_pack.gd -- Builds/GaasRoads.pck
 extends SceneTree
 
-const FOLDERS := [".godot/", "Backdrop/", "Levels/", "Scenes/", "Scripts/"]
+# The menu has one background, b; the pictures of any other only add to the download
+const FOLDERS := [".godot/", "Backdrop/b_", "Levels/", "Scenes/", "Scripts/"]
 # The web page plays the song from its own file; in the pack the engine would decode it whole, about 250 MB on a phone
 const KEPT_OUT := "pointless_return"
 const ROOT_FILES := ["project.binary", "cockpit.png.import", "icon.svg", "icon.svg.import"]

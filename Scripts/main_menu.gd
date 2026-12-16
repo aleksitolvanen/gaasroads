@@ -264,7 +264,7 @@ func _open_controls(first: bool):
 func _show_controls_backdrop():
 	for c in _controls.get_children():
 		c.queue_free()
-	var c := MenuBackdrop.new(GameState.backdrop_id)
+	var c := MenuBackdrop.new()
 	c.still = reduce_motion
 	c.show_behind_parent = true
 	c.calm = true
@@ -304,7 +304,7 @@ func _on_touch_active_changed():
 	_layout()
 
 func _build():
-	_backdrop = MenuBackdrop.new(GameState.backdrop_id)
+	_backdrop = MenuBackdrop.new()
 	add_child(_backdrop)
 
 	_title = _label("GaasRoads", Color(0.95, 0.82, 0.5))

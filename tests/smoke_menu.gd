@@ -376,7 +376,10 @@ func _check_backdrop_motion(menu):
 	var later: Array = seen.call()
 	for i in moving.size():
 		_check(later[i] != moving[i], "the background moves: part %d" % i)
-	_check(root.get_node("GameState").backdrop_id in root.get_node("GameState").BACKDROPS, "the game opened on one of the four backgrounds")
+	# From the owner's ask to use only the blue black hole with the ship close to the camera
+	for layer in [back._sky, back._ship, back._flame]:
+		var picture: String = layer.texture.resource_path
+		_check(picture.begins_with("res://Backdrop/b_"), "the menu shows the blue black hole, not %s" % picture)
 
 func _event(index: int, pressed: bool, at: Vector2) -> InputEventScreenTouch:
 	var event := InputEventScreenTouch.new()
