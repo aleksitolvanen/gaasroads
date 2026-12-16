@@ -160,8 +160,8 @@ func _run():
 	while not current_scene is Node3D:
 		await process_frame
 	_check(gs.selected_group == 1, "nebula group expected, got %d" % gs.selected_group)
-	_check(gs.selected_level == "res://Levels/nebula_interlude.txt", "wrong level: %s" % gs.selected_level)
-	_check(gs.record_key == "nebula_interlude", "the run is saved under its level's name, not %s" % gs.record_key)
+	_check(gs.selected_level == "res://Levels/nebula_refrain.txt", "wrong level: %s" % gs.selected_level)
+	_check(gs.record_key == "nebula_refrain", "the run is saved under its level's name, not %s" % gs.record_key)
 	var status: Label = root.get_node("StatusOverlay")._label
 	_check(status.get_theme_font_size("font_size") == 11 and status.autowrap_mode == TextServer.AUTOWRAP_OFF,
 			"the status line in a level is 11 px on one line")
@@ -231,7 +231,7 @@ func _check_return_by_keys(size: Vector2i, ratio: float, finish: bool):
 		await _press(key)
 	while not current_scene is Node3D:
 		await process_frame
-	_check(root.get_node("GameState").selected_level == "res://Levels/solar_transit.txt", "the keys start Transit")
+	_check(root.get_node("GameState").selected_level == "res://Levels/solar_skip_entry.txt", "the keys start Skip Entry")
 	if finish:
 		while not current_scene._level_ready:
 			await process_frame
@@ -240,7 +240,7 @@ func _check_return_by_keys(size: Vector2i, ratio: float, finish: bool):
 	else:
 		await _press(KEY_ESCAPE)
 	await _menu_opens(ratio)
-	await _check_back_on("SOLAR BURN", ["Aphelion", "Transit", "Parallax"], "DARK MATTER",
+	await _check_back_on("SOLAR BURN", ["Aphelion", "Skip Entry", "Transit"], "DARK MATTER",
 			"after %s at %d x %d" % ["the finish" if finish else "Escape", size.x, size.y])
 
 # A tap on a world and then on a track starts that track; the pause button leaves it
@@ -258,7 +258,7 @@ func _check_return_by_touch():
 	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
 	while not current_scene is Node3D:
 		await process_frame
-	_check(gs.selected_level == "res://Levels/grid_bitstream.txt", "a tap on a track starts it: %s" % gs.selected_level)
+	_check(gs.selected_level == "res://Levels/grid_crosstalk.txt", "a tap on a track starts it: %s" % gs.selected_level)
 	await process_frame
 	for button in ["pause", "menu"]:
 		var at: Vector2 = controls.buttons()[button].rect.get_center()
@@ -267,7 +267,7 @@ func _check_return_by_touch():
 			await process_frame
 	await _menu_opens(3.0)
 	_check(gs.touch_active, "the menu is in touch mode after the pause button")
-	await _check_back_on("THE GRID", ["Bootstrap", "Bitstream", "Overclock"], "NEBULA RUN", "after the pause button")
+	await _check_back_on("THE GRID", ["Bootstrap", "Crosstalk", "Bitstream"], "NEBULA RUN", "after the pause button")
 	controls.scale_override = 0.0
 
 # The menu as it stands after the second of a world's levels, before any key;
@@ -691,7 +691,7 @@ func _check_touch(menu):
 	gs.set_touch_active(true)
 	await process_frame
 	var long_lists: Array = menu.groups
-	menu.groups = _five_level_groups(menu)
+	menu.groups = menu.GROUPS.duplicate(true)  # the game's own lists again, not 12 tracks a world
 	_fill_save(gs, menu.groups)
 	# Each phone page twice: with the Fullscreen button, as on Android, and with
 	# the home-screen line instead, as on an iPhone
@@ -741,18 +741,6 @@ func _check_touch(menu):
 	root.size = Vector2i(1280, 720)
 	await process_frame
 	await process_frame
-
-# The worlds with the five levels the phone list is planned for, under the
-# longest names the game has
-func _five_level_groups(menu) -> Array:
-	var groups: Array = menu.GROUPS.duplicate(true)
-	for info in groups:
-		if info["kind"] == "tracks":
-			var spare := ["Dandelion Clock", "Breaker's Yard"]
-			while info["tracks"].size() < 5:
-				var n: int = info["tracks"].size()
-				info["tracks"].append({"id": "spare_%d" % n, "name": spare[n % spare.size()]})
-	return groups
 
 func _resize(menu, size: Vector2i, ratio: float):
 	menu.pixel_ratio = ratio
