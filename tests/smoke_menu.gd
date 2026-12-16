@@ -19,10 +19,19 @@
 #
 # Touch, from the ask to make the menu playable on a phone: with
 # GameState.touch_active, tapping a world opens it, tapping a track starts it,
-# dragging scrolls long lists, and back, music and sound are buttons. Rows are
-# 44 points apart, no key hint shows, and no two texts overlap or leave the
-# window at 844 x 390 and 390 x 844 points with three pixels per point, and at
-# two more phone sizes. A computer's menu has no touch buttons and keeps its hint.
+# and music, sound and glow are buttons. No key hint shows. A computer's menu has
+# no touch buttons and keeps its hint.
+#
+# Phone, from the ask "the worlds should fit on the screen on one list and the
+# levels listed on the right like desktop version": at 18 phone page sizes, five
+# levels a world with the longest times, all eight names share the height, at
+# most 54 points apart, the chosen world's description heads the right side, up
+# to five rows stand in one column and more in two, at most 52 points apart, no
+# text overlaps, leaves the window or is under 12 points, and there is no Back
+# button and nothing to scroll.
+#
+# Tablet: the menu keeps its Back button and rows 44 points apart. In a window
+# too short for its lists, which now is neither, they scroll by dragging.
 #
 # Subtitle, from the owner's ask to make the worlds' descriptions shorter: each one,
 # with its count of finished tracks, takes one line at every size checked here.
@@ -59,6 +68,10 @@ const HEIGHTS := [300, 360, 420, 480, 540, 600, 648, 720, 800, 900, 1080, 1440, 
 # Smallest size of each kind of text, in screen points
 const FLOORS := {"title": 26, "chosen name": 20, "name": 15, "row": 14, "note": 12, "status": 11}
 const MAX_REPORTED := 12
+# Page sizes in points of phones held sideways. An "upright" one is the picture a
+# phone held upright draws, between its browser's bars.
+const PHONE_PAGES := [[664, 390], [750, 340], [739, 430], [814, 380], [629, 375], [712, 327], [553, 375], [667, 331], [844, 390],
+		[839, 412], [863, 360], [863, 308], [915, 412], [660, 360], [780, 360], [780, 280], [658, 320], [460, 320]]
 # The on/off rows of the settings in order, with the key and the touch button of each
 const SWITCHES := [["Music", KEY_M, "music"], ["Sounds", KEY_N, "sound"], ["Glow", KEY_G, "glow"]]
 # With its count it needs two lines in most windows and one at 640 x 300
@@ -204,10 +217,8 @@ func _check_return_by_touch():
 	await _menu_opens(3.0)
 	var menu = current_scene
 	var grid := _world(menu, "grid")
-	# The worlds scroll on a screen this low
-	await _drag(menu, menu._name_bands[menu._sel].get_center(), Vector2(0, menu._names_step * menu.groups.size()))
 	await _tap(menu, menu._name_bands[grid].get_center())
-	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == grid, "a tap on a world opens it")
+	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == grid, "a tap on a world opens it on a phone")
 	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
 	while not current_scene is Node3D:
 		await process_frame
@@ -443,6 +454,7 @@ func _first_shown(list: Array) -> String:
 func _check_touch(menu):
 	var gs = root.get_node("GameState")
 	var music = root.get_node("Music")
+	var sm = root.get_node("ScreenMode")
 	gs.set_touch_active(false)
 	menu.pixel_ratio = 1.0
 	root.size = Vector2i(1280, 720)
@@ -453,55 +465,71 @@ func _check_touch(menu):
 
 	gs.set_touch_active(true)
 	await process_frame
-	menu.pixel_ratio = 3.0
-	for size in [Vector2i(844, 390), Vector2i(390, 844)]:
-		await _check_size(menu, size * 3, 3)
-	menu.pixel_ratio = 2.0
-	await _check_size(menu, Vector2i(360, 640) * 2, 2)
+	var long_lists: Array = menu.groups
+	menu.groups = _five_level_groups(menu)
+	_fill_save(gs, menu.groups)
+	# Each phone page twice: with the Fullscreen button, as on Android, and with
+	# the home-screen line instead, as on an iPhone
+	for can_full in [true, false]:
+		sm.can_full = can_full
+		sm.browser = true
+		for page in PHONE_PAGES:
+			for ratio in [1.5, 3.0]:
+				if ratio == 3.0 and page != [750, 340]:
+					continue
+				menu.pixel_ratio = ratio
+				await _check_size(menu, Vector2i(Vector2(page[0], page[1]) * ratio), ratio)
+				_check(menu._fit.phone, "%s is a phone page" % [page])
+				_check(menu._buttons["screen"].visible == false or can_full, "no screen button where the browser cannot do it")
+	sm.can_full = false
+	sm.browser = false
 	menu.pixel_ratio = 1.0
-	await _check_size(menu, Vector2i(1024, 768), 1)
+	for size in [Vector2i(1024, 768), Vector2i(1180, 820)]:
+		await _check_size(menu, size, 1)
+		_check(not menu._fit.phone, "a tablet at %s keeps its menu" % size)
 
-	# The full-screen button (GAAS-57): on Android-like phones at both ways of
-	# holding the phone, and on an iPhone with the picture turned, where the
-	# home-screen line shows too
-	var sm = root.get_node("ScreenMode")
-	for case in [["fullscreen", false, Vector2i(844, 390), 3], ["fullscreen", true, Vector2i(390, 844), 3],
-			["fullscreen", false, Vector2i(360, 640), 2], ["turn", false, Vector2i(390, 844), 3],
-			["turn", true, Vector2i(664, 390), 3], ["turn", true, Vector2i(568, 320), 2]]:
-		sm.mode = case[0]
-		sm.on = case[1]
-		sm.upright = case[0] == "turn" and not case[1]
-		menu.pixel_ratio = float(case[3])
-		await _check_size(menu, case[2] * case[3], case[3])
-		var b: Label = menu._buttons["screen"]
-		_check(b.visible and (b.text == sm.button_label() or b.text == sm.button_label(true)), "the screen button shows as %s for %s" % [sm.button_label(), case])
-		_check(sm.tip() == "" or menu.size.y < 340.0 * case[3] or menu._hint.text == sm.tip(), "the home-screen line shows beside a turned picture")
-	sm.mode = "turn"
-	sm.on = false
-	sm.upright = false
-	menu.pixel_ratio = 3.0
-	await _check_size(menu, Vector2i(844, 390) * 3, 3)
-	_check(not menu._buttons["screen"].visible, "an iPhone held sideways has no screen button: it could do nothing")
-	sm.mode = ""
-	sm.on = false
+	await _check_tablet_taps(menu)
+	await _check_phone_taps(menu)
+	menu.groups = long_lists
+	await _check_scrolling(menu)
 	menu.pixel_ratio = 1.0
-	await _check_size(menu, Vector2i(1024, 768), 1)
-	_check(not menu._buttons["screen"].visible, "no screen button where the browser can do nothing")
-
-	menu.pixel_ratio = 3.0
-	root.size = Vector2i(844, 390) * 3
+	gs.set_touch_active(false)
+	root.size = Vector2i(1280, 720)
 	await process_frame
 	await process_frame
+
+# The worlds with the five levels the phone list is planned for, under the
+# longest names the game has
+func _five_level_groups(menu) -> Array:
+	var groups: Array = menu.GROUPS.duplicate(true)
+	for info in groups:
+		if info["kind"] == "tracks":
+			for name in ["Dandelion Clock", "Breaker's Yard"]:
+				info["tracks"].append({"id": "spare_%d" % info["tracks"].size(), "name": name})
+	return groups
+
+func _resize(menu, size: Vector2i, ratio: float):
+	menu.pixel_ratio = ratio
+	root.size = size
+	menu._layout()
+	await process_frame
+	await process_frame
+
+# On a tablet Back appears once a world is open, and music, sound and glow are buttons
+func _check_tablet_taps(menu):
+	var gs = root.get_node("GameState")
+	var music = root.get_node("Music")
+	await _resize(menu, Vector2i(1024, 768), 1.0)
 	menu._sel = 0
 	menu._update_home()
 	menu._close_sub()
+	await process_frame  # the list opens room under the chosen name
 	var buttons: Dictionary = menu._buttons
-	# Back appears once a world is open and brings the worlds back
-	await _tap(menu, menu._name_bands[menu._names_top + 1].get_center())
-	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == menu._names_top + 1, "a tap on a world opens it")
+	var second := _world(menu, "nebula")
+	await _tap(menu, menu._name_bands[second].get_center())
+	_check(menu._screen == menu.SCREEN_TRACKS and menu._sel == second, "a tap on a world opens it on a tablet")
 	await _tap(menu, buttons["back"].get_global_rect().get_center())
 	_check(menu._screen == menu.SCREEN_HOME, "Back closes the world")
-	# Music and sound buttons flip their settings
 	var was_music: bool = music.enabled
 	var was_sound: bool = gs.sfx_enabled
 	await _tap(menu, buttons["music"].get_global_rect().get_center())
@@ -517,23 +545,69 @@ func _check_touch(menu):
 	music.enabled = was_music
 	music._player.stream_paused = not was_music
 	gs.sfx_enabled = was_sound
-	# A drag scrolls the world list and taps nothing
-	_check(menu._fit.shown < menu.groups.size(), "the worlds need scrolling at 844 x 390")
+	# After Back the rows stand beside the worlds and still take a tap
+	menu._open_group(menu.groups.size() - 1)
+	await process_frame
+	_check(buttons["start"].visible, "Start shows on the settings screen")
+	menu._close_sub()
+	var music_on := _is_on(0)
+	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
+	_check_shown(menu, 0, not music_on, "a tap on its row beside the worlds")
+	music.toggle()
+
+# On a phone nothing scrolls and the settings' rows take a tap each
+func _check_phone_taps(menu):
+	var gs = root.get_node("GameState")
+	await _resize(menu, Vector2i(750, 340) * 3, 3.0)
+	menu._open_group(0)
+	await process_frame
+	var name_at: float = menu._home_names[0].position.y
+	var row_at: float = menu._sub_labels[0].position.y
+	await _drag(menu, menu._name_bands[4].get_center(), Vector2(0, -menu._name_bands[0].size.y * 3))
+	await _drag(menu, menu._sub_labels[2].get_global_rect().get_center(), Vector2(0, -menu._name_bands[0].size.y * 3))
+	_check(menu._home_names[0].position.y == name_at and menu._sub_labels[0].position.y == row_at and menu._sel == 0,
+			"a drag on a phone scrolls and chooses nothing")
+	_check(current_scene == menu, "a drag on a phone starts nothing")
+	await _tap(menu, menu._name_bands[menu.groups.size() - 1].get_center())
+	_check(menu._screen == menu.SCREEN_SETTINGS, "a tap on Settings shows its rows")
+	for i in SWITCHES.size():
+		var on := _is_on(i)
+		await _tap(menu, menu._sub_labels[i + 1].get_global_rect().get_center())
+		_check_shown(menu, i, not on, "a tap on its row")
+		await _tap(menu, menu._sub_labels[i + 1].get_global_rect().get_center())
+		_check_shown(menu, i, on, "a second tap on its row")
+	for row in [4, menu._sub_labels.size() - 1]:  # Length and Sharpness, one in each column
+		var custom: int = row - 4
+		var before: int = menu._cidx(custom)
+		await _tap(menu, menu._sub_labels[row].get_global_rect().get_center())
+		_check(menu._cidx(custom) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a custom track's row %d changes it" % row)
+		gs.custom_idx[custom] = before
+	_check(menu._buttons["start"].visible, "Start shows with the settings")
+
+# Where lists still scroll, a finger drags them and taps nothing
+func _check_scrolling(menu):
+	await _resize(menu, Vector2i(340, 360) * 3, 3.0)
+	menu._sel = 0
+	menu._update_home()
+	menu._close_sub()
+	_check(not menu._fit.phone and menu._fit.shown < menu.groups.size(), "the worlds need scrolling at 340 x 360")
 	var top: int = menu._names_top
 	await _drag(menu, menu._name_bands[top].get_center(), Vector2(0, -menu._names_step * 1.2))
 	_check(menu._names_top == top + 1 and menu._screen == menu.SCREEN_HOME, "dragging up moves the world list one row")
 	await _drag(menu, menu._name_bands[menu._names_top].get_center(), Vector2(0, menu._names_step * 1.2))
 	_check(menu._names_top == top, "dragging down moves it back")
 	var two_rows := Vector2(0, menu._names_step * 2.3)
-	await _check_description_scrolls(menu, "NEBULA RUN", -two_rows)
-	await _drag(menu, menu._name_bands[menu._names_top].get_center(), -two_rows)
-	await _tap(menu, menu._name_bands[_world(menu, "gen")].get_center())
-	await _tap(menu, buttons["back"].get_global_rect().get_center())
+	await _check_description_scrolls(menu, "THE GRID", -two_rows)
+	menu._sel = _world(menu, "gen")
+	menu._names_first = -1  # the list follows the chosen world again, as after a key
+	menu._update_home()
+	await process_frame
 	await _check_description_scrolls(menu, "PROCEDURAL", two_rows)
 	await _drag(menu, menu._name_bands[menu._names_top].get_center(), Vector2(0, menu._names_step * (menu._names_top + 1.3)))
 	_check(_first_shown(menu._home_names) == "THE GRID",
 			"dragged one row past the first, the worlds start at THE GRID, not %s" % _first_shown(menu._home_names))
 	# A 12-track list scrolls under the finger and starts nothing
+	await _resize(menu, Vector2i(1024, 540), 1.0)
 	menu._open_group(0)
 	await process_frame
 	_check(menu._rows_top == 0 and menu._sub_labels[0].visible, "the list opens at its first row")
@@ -541,40 +615,18 @@ func _check_touch(menu):
 	await _drag(menu, rows.get_center(), Vector2(0, -menu._row_step * 2.3))
 	_check(menu._rows_top == 2 and menu._screen == menu.SCREEN_TRACKS, "dragging up moves the track list two rows")
 	_check(not menu._sub_labels[0].visible and menu._sub_labels[2].visible, "the rows follow the drag")
-	# Settings rows change on a tap and Start launches
-	var settings: int = menu.groups.size() - 1
-	menu._open_group(settings)
+	menu._open_group(menu.groups.size() - 1)
 	await process_frame
-	for i in SWITCHES.size():
-		var on := _is_on(i)
-		await _tap(menu, menu._sub_labels[i + 1].get_global_rect().get_center())
-		_check_shown(menu, i, not on, "a tap on its row")
-		await _tap(menu, buttons[SWITCHES[i][2]].get_global_rect().get_center())
-		_check_shown(menu, i, on, "a tap on its button")
-	var before: int = menu._cidx(0)
-	await _tap(menu, menu._sub_labels[4].get_global_rect().get_center())
-	_check(menu._cidx(0) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a custom track's row changes it")
-	gs.custom_idx[0] = before
-	var sharpness: int = menu._cidx(7)
 	await _drag(menu, menu._rows_rect.get_center(), Vector2(0, -menu._row_step * menu._sub_labels.size()))
+	var gs = root.get_node("GameState")
+	var sharpness: int = menu._cidx(7)
 	await _tap(menu, menu._sub_labels.back().get_global_rect().get_center())
 	_check(_chosen_row() == "Sharpness", "a tap chooses the last of the settings, not '%s'" % _chosen_row())
 	gs.custom_idx[7] = sharpness
 	await _drag(menu, menu._rows_rect.get_center(), Vector2(0, menu._row_step * (menu._rows_top + 1.3)))
 	_check(_first_shown(menu._sub_labels) == "Controls",
 			"dragged one row past the first, the settings start at Controls, not %s" % _first_shown(menu._sub_labels))
-	_check(buttons["start"].visible, "Start shows on the settings screen")
 	menu._close_sub()
-	# After Back the rows stand beside the worlds and still take a tap
-	var music_on := _is_on(0)
-	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
-	_check_shown(menu, 0, not music_on, "a tap on its row beside the worlds")
-	music.toggle()
-	menu.pixel_ratio = 1.0
-	gs.set_touch_active(false)
-	root.size = Vector2i(1280, 720)
-	await process_frame
-	await process_frame
 
 func _check_resize_wait(menu):
 	root.size = Vector2i(1280, 720)
@@ -621,7 +673,7 @@ func _check_layout(menu):
 	menu.pixel_ratio = 1.0
 	print("layout checked at %d window sizes" % (WIDTHS.size() * HEIGHTS.size() + 9))
 
-func _check_size(menu, size: Vector2i, ratio: int):
+func _check_size(menu, size: Vector2i, ratio: float):
 	root.size = size
 	# A layout pass at an unchanged size too, for a new pixel ratio
 	menu._layout()
@@ -635,7 +687,7 @@ func _check_size(menu, size: Vector2i, ratio: int):
 			shown += int(name_node.is_visible_in_tree())
 		_check_state(menu, size, ratio, "%d chosen" % g,
 				"" if shown == worlds or _scrolls(menu, shown) else "only %d of %d names show" % [shown, worlds])
-		_check(menu._sub.get_line_count() == 1, "%dx%d @%d: '%s' takes %d lines"
+		_check(menu._sub.get_line_count() == 1, "%dx%d @%.1f: '%s' takes %d lines"
 				% [size.x, size.y, ratio, menu._sub.text, menu._sub.get_line_count()])
 	for g in worlds:
 		menu._open_group(g)
@@ -660,7 +712,7 @@ func _check_size(menu, size: Vector2i, ratio: int):
 func _scrolls(menu, shown: int) -> bool:
 	return root.get_node("GameState").touch_active and shown == menu._fit.shown and shown >= 5
 
-func _check_state(menu, size: Vector2i, ratio: int, state: String, problem: String):
+func _check_state(menu, size: Vector2i, ratio: float, state: String, problem: String):
 	var problems: Array[String] = []
 	if problem != "":
 		problems.append(problem)
@@ -672,11 +724,12 @@ func _check_state(menu, size: Vector2i, ratio: int, state: String, problem: Stri
 	if absf(sky.size.x / sky.size.y - sky.texture.get_width() / float(sky.texture.get_height())) > 0.001:
 		problems.append("the sky is squashed")
 	var texts := _texts(menu)
+	var phone: bool = root.get_node("GameState").touch_active and menu._fit.phone
 	for i in texts.size():
 		var box: Rect2 = texts[i].box
 		if not Rect2(-1, -1, size.x + 2, size.y + 2).encloses(box):
 			problems.append("'%s' leaves the window" % texts[i].text)
-		if texts[i].px < FLOORS[texts[i].kind] * ratio - 0.5:
+		if texts[i].px < (12 if phone else FLOORS[texts[i].kind]) * ratio - 0.5:
 			problems.append("'%s' is %d px" % [texts[i].text, texts[i].px])
 		for j in range(i + 1, texts.size()):
 			var common := box.intersection(texts[j].box)
@@ -684,17 +737,15 @@ func _check_state(menu, size: Vector2i, ratio: int, state: String, problem: Stri
 				problems.append("'%s' overlaps '%s'" % [texts[i].text, texts[j].text])
 	if not problems.is_empty():
 		_failed_states += 1
-		_failures.append("%dx%d @%d, %s: %s" % [size.x, size.y, ratio, state, ", ".join(problems.slice(0, 3))])
+		_failures.append("%dx%d @%.1f, %s: %s" % [size.x, size.y, ratio, state, ", ".join(problems.slice(0, 3))])
 
-func _check_touch_state(menu, ratio: int, problems: Array[String]):
-	var sm = root.get_node("ScreenMode")
-	var allowed: String = sm.tip() if sm.button_shown() and menu.size.y >= 340.0 * ratio else ""
-	if menu._hint.text != allowed:
-		problems.append("a key hint shows on touch")
-	for id in ["music", "sound", "glow"]:
-		var b: Label = menu._buttons[id]
-		if not b.visible or b.size.y < 44.0 * ratio - 1.0 or b.size.x < 44.0 * ratio - 1.0:
-			problems.append("the %s button is missing or under 44 points" % id)
+func _check_touch_state(menu, ratio: float, problems: Array[String]):
+	if menu._fit.phone:
+		_check_phone_state(menu, ratio, problems)
+		return
+	if menu._hint.text != "":
+		problems.append("a hint shows on touch")
+	_check_buttons(menu, ["music", "sound", "glow"], ratio, problems)
 	var last := -1.0
 	for label in menu._sub_labels:
 		if label.visible:
@@ -702,6 +753,49 @@ func _check_touch_state(menu, ratio: int, problems: Array[String]):
 				problems.append("rows are not 44 points apart")
 				break
 			last = label.position.y
+
+func _check_buttons(menu, ids: Array, ratio: float, problems: Array[String]):
+	for id in ids:
+		var b: Label = menu._buttons[id]
+		if not b.visible or b.size.y < 44.0 * ratio - 1.0 or b.size.x < 44.0 * ratio - 1.0:
+			problems.append("the %s button is missing or under 44 points" % id)
+
+func _check_phone_state(menu, ratio: float, problems: Array[String]):
+	var sm = root.get_node("ScreenMode")
+	var settings: bool = menu.groups[menu._sel]["kind"] == "settings"
+	var tip: String = "" if settings else sm.tip()
+	if menu._hint.text.replace("\n", " ") != tip or menu._hint.is_visible_in_tree() != (tip != ""):
+		problems.append("the home-screen line reads '%s'" % menu._hint.text)
+	if menu._buttons["back"].visible:
+		problems.append("a phone has a Back button")
+	if settings:
+		_check_buttons(menu, ["start"], ratio, problems)
+		for id in ["music", "sound", "glow"]:
+			if menu._buttons[id].visible:
+				problems.append("the %s button doubles its settings row" % id)
+	else:
+		_check_buttons(menu, ["music", "sound", "glow"] + (["screen"] if sm.button_shown() else []), ratio, problems)
+	for i in range(1, menu._home_names.size()):
+		var apart: float = menu._name_bands[i].position.y - menu._name_bands[i - 1].position.y
+		if apart > 54.0 * ratio + 1.0 or absf(apart - menu._name_bands[0].size.y) > 1.0:
+			problems.append("the names are %.1f points apart" % (apart / ratio))
+			break
+	var columns := {}
+	var first: float = INF
+	for i in menu._sub_labels.size():
+		var label: Label = menu._sub_labels[i]
+		if not label.is_visible_in_tree():
+			problems.append("row %d needs scrolling" % i)
+		columns[roundi(label.position.x)] = true
+		first = minf(first, label.position.y)
+		if columns.size() == 1 and i > 0 and label.position.y - menu._sub_labels[i - 1].position.y > 52.0 * ratio + 1.0:
+			problems.append("rows are over 52 points apart")
+	var wanted := 2 if menu._sub_labels.size() > 5 else 1
+	if columns.size() != wanted:
+		problems.append("%d rows stand in %d columns" % [menu._sub_labels.size(), columns.size()])
+	var sub: Label = menu._sub
+	if not sub.is_visible_in_tree() or sub.position.y >= first or absf(sub.position.x - menu._sub_labels[0].position.x) > 1.0:
+		problems.append("the description does not head the right side")
 
 # Every text on screen with the box its ink takes
 func _texts(menu) -> Array:
@@ -750,7 +844,7 @@ func _texts(menu) -> Array:
 
 func _lines(label: Label, px: int) -> Array:
 	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
-		return [label.text]
+		return Array(label.text.split("\n"))
 	var paragraph := TextParagraph.new()
 	paragraph.width = label.size.x
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE

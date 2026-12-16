@@ -54,16 +54,18 @@ The game opens on a controls screen the first time: the keys on a computer, or t
   jumps, and holding it acts as holding Space. The pause button opens resume,
   restart, glow and menu; GO ON skips the wait after a crash. The controls show once
   the screen is touched and hide on a key press.
-- On a touch screen the menu works by touch: tap a world, tap a track to start
-  it, drag a long list to scroll, and use the Back, Music, Sound and Glow
-  buttons.
-- A full-screen button sits beside them in the menu and in a level's pause
-  screen, on touch screens only. Where the browser can do it (Android), it
-  takes the page full screen and locks the screen sideways; leaving full screen
-  ends both. iPhone Safari offers a page neither, so while the phone is held
-  upright the button turns the game's own picture a quarter turn instead,
-  with touches mapped to match; adding the page to the home screen removes
-  Safari's bars. Held sideways, the iPhone shows no button.
+- On a phone or tablet the picture is always sideways. While the page is held
+  upright it is drawn a quarter turn round, for a player who turns the phone to
+  the left, and no message asks for that; nothing pauses when the phone turns.
+- On a touch screen the menu works by touch. On a phone all eight names stand in
+  one list with the chosen world's levels on the right, a tap on a level starts
+  it and nothing scrolls. A tablet keeps the menu a computer has, with Back,
+  Music, Sound and Glow buttons.
+- Where the browser can take a page full screen (Android, iPad), a full-screen
+  button stands in the menu and in a level's pause panel; it also locks the
+  screen sideways, and leaving full screen ends both. iPhone Safari offers a
+  page neither, so there the menu says that adding the page to the Home Screen
+  hides the browser bars.
 
 ## Web build
 
@@ -78,7 +80,8 @@ Files in `web/` belong beside the exported page and are not part of the pack:
 `GaasRoads.page.js` (the audio player for the song, started at the first key
 press or tap, repeating, switched by M or the Music button; `navigator.audioSession`
 set to `playback` so Safari plays with the silent switch on; and, on a touch
-screen, the canvas drawn at no more than 1.5 dots per point),
+screen, the canvas drawn at no more than 1.5 dots per point and turned a
+quarter turn while the page is taller than wide),
 `GaasRoads.song.mp3` (the same song file as the game plays, which every browser plays),
 and `GaasRoads.webmanifest` with two icons, which let a phone add the page to
 the home screen and open it without browser bars. The export preset's head

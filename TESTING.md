@@ -73,19 +73,22 @@ that names are redrawn only once a resize has rested, that the menu's background
 covers the window unsquashed at every size and holds still with reduced motion
 (it moves otherwise), that it is the blue black hole, and that the controls
 screen draws one copy of it. With
-`GameState.touch_active` it repeats the layout checks at 844 x 390 and 390 x 844
-points (three pixels per point) and two more sizes, requiring rows 44 points
-apart, no key hint and 44-point music and sound buttons, and it taps, drags and
-presses the buttons. On touch, a window too short for eight names 44 points
-apart scrolls them instead, and a chosen world dragged out of the list must take
-its description with it and bring it back. A list dragged past its first row,
-with a later one chosen, must stay there. Every world's description must take
+`GameState.touch_active` it lays the phone menu out at 18 phone page sizes,
+with five levels a world, once with the full-screen button and once with the
+home-screen line: all names share the height, the levels stand on the right in
+one column (two for more than five rows), nothing needs scrolling, there is no
+Back button and no text is under 12 points. At two tablet sizes it requires the
+computer's layout with rows 44 points apart, and it taps and presses the
+buttons on both. In a tall, short touch window, where lists still scroll, a
+chosen world dragged out of the list must take its description with it and
+bring it back, and a list dragged past its first row, with a later one chosen,
+must stay there. Every world's description must take
 one line at all these sizes, so keep a new one to a few words. A longer text,
 which the test puts in itself, must wrap when the menu opens on its world and
 when a resize leaves no room for one line. It also starts a level and leaves it
-by Escape (at 1280 x 720 and both phone sizes), by the finish gate and by the
+by Escape (at 1280 x 720 and two phone sizes), by the finish gate and by the
 touch pause button, and requires the menu to come back with that level chosen in
-its world's list, where Up and Down move between the levels at once. About 30
+its world's list, where Up and Down move between the levels at once. About 45
 seconds. It writes a throwaway save file, never `completed.cfg`. Headless runs
 draw nothing, so look at the menu in a window after changing
 `Scripts/menu_text.gdshader`.
@@ -150,7 +153,8 @@ dots per point (see the pull request).
 Real touch events on the real ship and Game scene at 844 x 390 points and 3
 dots per point: the stick's dead zones and the slanted-push rule, the right
 half jumping and holding like Space, several fingers lifting independently,
-pause/restart/menu/go-on, the turn-your-phone hint, and speed and timer text of
+pause/restart/menu/go-on, a phone turned mid-level (held fingers let go and the
+level goes on), and speed and timer text of
 at least 14 points inside a notch's safe area. Also checks that the keyboard
 HUD keeps its old sizes and places.
 
@@ -167,19 +171,30 @@ straight up at 15 and lower right at 30.
 
 Pass: `COCKPIT NEEDLE OK`. The cockpit picture's sources are in `raw/cockpit/`.
 
-### 3c. Full-screen button — `tests/test_screen_mode.gd`
+### 3c. Turned picture and full screen — `tests/test_screen_mode.gd`, `tests/test_web_touch.py`
 
-The turned picture an iPhone gets instead of full screen: touches on it land
-where they are drawn (stick, jump half), safe-area insets turn with it, and the
-button shows only where it can do something. The page script (full screen plus
-sideways lock on Android, the quarter turn on iPhone) runs only in a browser:
-export the web build, serve it with `serve_web.py` and open it with touch
-emulation at 844 x 390 and 390 x 844.
+The first checks that touches on the turned picture land where they are drawn
+(stick, jump half), that safe-area insets turn with it, and when the
+full-screen button and the home-screen line are offered.
 
     godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_screen_mode.gd
 
-Pass: `SCREEN MODE OK`. `smoke_menu.gd` also lays the menu out with the button
-at six phone sizes.
+Pass: `SCREEN MODE OK`.
+
+The second runs the page script for real. It exports a copy of the game with
+`tests/web_probe.gd` added, serves it on this computer and drives Chrome, posing
+as a phone, with touch events: the menu's rows, the stick and jump half, turning
+in mid-level, the safe areas and the pause button. It needs Godot's web export
+templates and Chrome or Chromium (`$CHROME` or PATH), and takes a few minutes.
+
+    python tests/test_web_touch.py
+
+Pass: `WEB TOUCH OK`. Full screen and the sideways lock are not in it; try them
+on an Android phone.
+
+If a `.gd` test never ends, look at its output for a script error: the script
+stops before it can quit. A fresh checkout first needs
+`godot --headless --path . --import`.
 
 ### 4. Save/session state — `tests/test_save_state.gd`
 

@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Touch play on the turned picture, in a real browser.
+
+From the ask "what if we just rendered the game sideways always and assumed
+that user understands to turn phone sideways?": Chrome, posing as a phone
+held upright, shows the game turned a quarter turn, and touches land where
+things are drawn, in the menu and in a level, before and after the phone turns.
+The page script and the safe areas run only in a browser.
+
+It exports a copy of the project with tests/web_probe.gd added, so the game
+needs no hook of its own. Chrome is driven over its debugging pipe, muted.
+
+Run:  python tests/test_web_touch.py
+Pass: "WEB TOUCH OK", exit code 0. Needs Godot 4.6 with its web export
+templates ($GODOT or PATH) and Chrome or Chromium ($CHROME or PATH).
+"""
+import base64
+import json
+import os
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parent.parent
+UPRIGHT = (390, 664)    # an iPhone 14 held upright, between Safari's bars
+SIDEWAYS = (750, 340)   # the same phone held sideways
+# The pause button's centre in points from the picture's top right corner:
+# TouchControls.MIN_MARGIN plus half of TouchControls.BUTTON
+PAUSE_INSET = 12 + 24
+
+
+def export(folder):
+    """Export a copy of the project with the probe as an autoload; returns the build folder."""
+    godot = os.environ.get("GODOT") or shutil.which("godot")
+    if not godot:
+        sys.exit("WEB TOUCH: Godot not found; set GODOT")
+    copy = folder / "project"
+    shutil.copytree(PROJECT, copy, ignore=shutil.ignore_patterns(".git", "Builds", "tests", "raw"))
+    shutil.copy(PROJECT / "tests/web_probe.gd", copy / "Scripts/web_probe.gd")
+    settings = (copy / "project.godot").read_text()
+    settings = settings.replace("[autoload]\n", '[autoload]\n\nWebProbe="*res://Scripts/web_probe.gd"\n', 1)
+    (copy / "project.godot").write_text(settings)
+    build = copy / "Builds"
+    build.mkdir()
+    run = [godot, "--headless", "--audio-driver", "Dummy", "--path", str(copy)]
+    subprocess.run(run + ["--import"], check=True, capture_output=True, timeout=300)
+    subprocess.run(run + ["--export-release", "Web", "Builds/GaasRoads.html"], check=True, capture_output=True, timeout=300)
+    for source in (PROJECT / "web").glob("GaasRoads.*"):
+        shutil.copy(source, build)
+    return build
+
+
+class Handler(SimpleHTTPRequestHandler):
+    extensions_map = SimpleHTTPRequestHandler.extensions_map | {".wasm": "application/wasm"}
+
+    def log_message(self, *args):
+        pass
+
+
+def serve(build):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(build)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, "http://127.0.0.1:%d/GaasRoads.html" % server.server_address[1]
+
+
+class Chrome:
+    """One page of a headless Chrome, over its debugging pipe."""
+
+    def __init__(self, profile):
+        binary = os.environ.get("CHROME") or next(filter(None, map(shutil.which,
+                ["google-chrome-stable", "google-chrome", "chromium", "chromium-browser"])), None)
+        if not binary:
+            sys.exit("WEB TOUCH: Chrome not found; set CHROME")
+        to_chrome, self.out = os.pipe()
+        self.inp, from_chrome = os.pipe()
+
+        def wire():  # Chrome reads commands on file 3 and answers on file 4
+            a, b = os.dup(to_chrome), os.dup(from_chrome)
+            os.dup2(a, 3)
+            os.dup2(b, 4)
+
+        self.process = subprocess.Popen(
+            [binary, "--headless=new", "--remote-debugging-pipe", "--mute-audio", "--no-first-run",
+             "--enable-unsafe-swiftshader", "--user-data-dir=%s" % profile, "about:blank"],
+            preexec_fn=wire, close_fds=False, start_new_session=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.close(to_chrome)
+        os.close(from_chrome)
+        self.buffer = b""
+        self.number = 0
+        self.log = []
+        self.session = None
+        target = next(t for t in self.send("Target.getTargets")["targetInfos"] if t["type"] == "page")
+        self.session = self.send("Target.attachToTarget", targetId=target["targetId"], flatten=True)["sessionId"]
+        self.send("Runtime.enable")
+        self.fingers = {}
+
+    def close(self):
+        os.killpg(self.process.pid, signal.SIGKILL)
+        self.process.wait(timeout=10)
+
+    def _read(self, deadline):
+        while b"\0" not in self.buffer:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([self.inp], [], [], left)[0]:
+                raise TimeoutError("Chrome did not answer")
+            chunk = os.read(self.inp, 1 << 16)
+            if not chunk:
+                raise RuntimeError("Chrome closed")
+            self.buffer += chunk
+        message, self.buffer = self.buffer.split(b"\0", 1)
+        return json.loads(message)
+
+    def send(self, method, **params):
+        self.number += 1
+        message = {"id": self.number, "method": method, "params": params}
+        if self.session:
+            message["sessionId"] = self.session
+        os.write(self.out, json.dumps(message).encode() + b"\0")
+        deadline = time.monotonic() + 60
+        while True:
+            answer = self._read(deadline)
+            if answer.get("method") == "Runtime.consoleAPICalled":
+                self.log.append(" ".join(str(a.get("value", "")) for a in answer["params"]["args"]))
+            if answer.get("id") == self.number:
+                if "error" in answer:
+                    raise RuntimeError("%s: %s" % (method, answer["error"]["message"]))
+                return answer["result"]
+
+    def js(self, expression):
+        return self.send("Runtime.evaluate", expression=expression, returnByValue=True)["result"].get("value")
+
+    def phone(self, size):
+        self.send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=3, mobile=True)
+        self.send("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
+
+    def probe(self):
+        return self.js("window.gaasProbe") or {}
+
+    def until(self, condition, seconds=10):
+        """The game's state once it meets the condition, or as it is when time runs out."""
+        deadline = time.monotonic() + seconds
+        while True:
+            state = self.probe()
+            try:
+                if condition(state):
+                    return state
+            except (KeyError, IndexError):
+                pass
+            if time.monotonic() > deadline:
+                return state
+            time.sleep(0.05)
+
+    def screen(self, x, y):
+        """Where a point of the picture is on the phone's screen."""
+        state = self.probe()
+        # Turned, the picture's top is at the screen's right edge and its left at the screen's top
+        return (state["size"][1] - y, x) if state["turned"] else (x, y)
+
+    def _touch(self, kind):
+        points = [{"x": p[0], "y": p[1], "id": i} for i, p in self.fingers.items()]
+        self.send("Input.dispatchTouchEvent", type=kind, touchPoints=points)
+        time.sleep(0.12)
+
+    def down(self, finger, x, y):
+        self.fingers[finger] = self.screen(x, y)
+        self._touch("touchStart")
+
+    def move(self, finger, x, y):
+        self.fingers[finger] = self.screen(x, y)
+        self._touch("touchMove")
+
+    def up(self, finger):
+        # Chrome keeps a finger a touchMove leaves out; touchEnd lifts the one it names
+        x, y = self.fingers.pop(finger)
+        self.send("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[{"x": x, "y": y, "id": finger}])
+        time.sleep(0.12)
+
+    def drop(self):
+        self.fingers = {}
+        self._touch("touchCancel")
+
+    def tap(self, x, y):
+        self.down(9, x, y)
+        self.up(9)
+
+    def shot(self, path):
+        Path(path).write_bytes(base64.b64decode(self.send("Page.captureScreenshot", format="png")["data"]))
+
+
+def centre(rect):
+    return rect[0] + rect[2] / 2, rect[1] + rect[3] / 2
+
+
+class Checks:
+    def __init__(self):
+        self.failed = 0
+
+    def __call__(self, ok, what, seen=""):
+        self.failed += not ok
+        print("%s %s%s" % ("ok  " if ok else "FAIL", what, "" if ok else "  [%s]" % (seen,)), flush=True)
+
+
+def play(chrome, url, check):
+    chrome.phone(UPRIGHT)
+    chrome.send("Page.navigate", url=url)
+    s = chrome.until(lambda s: s["controls"] and s["turned"], 90)
+    if not s.get("controls"):
+        check(False, "the game starts on its controls screen", (s, chrome.log[-5:]))
+        return
+    chrome.tap(300, 150)
+    s = chrome.until(lambda s: not s["controls"])
+    check(not s["controls"] and s["turned"] and s["size"] == list(reversed(UPRIGHT)),
+          "upright page: the picture is sideways and a tap closes the controls screen", s)
+
+    opened = []
+    for i, band in enumerate(s["names"]):
+        chrome.tap(*centre(band))
+        opened.append(chrome.until(lambda s: s["sel"] == i, 3)["sel"])
+    check(opened == list(range(8)), "upright page: a tap on each of the 8 rows opens that world", opened)
+
+    missed = []
+    for i, (x, y, w, h) in enumerate(chrome.probe()["names"]):
+        for at in (y + 3, y + h - 3):
+            chrome.tap(x + w - 30, y + h / 2)  # choose it from another row first, then the edge
+            chrome.tap(*centre(chrome.probe()["names"][(i + 3) % 8]))
+            chrome.until(lambda s: s["sel"] == (i + 3) % 8, 3)
+            chrome.tap(x + w - 30, at)
+            seen = chrome.until(lambda s: s["sel"] == i, 3)["sel"]
+            if seen != i:
+                missed.append((i, at, seen))
+    check(not missed, "upright page: taps 3 points inside each row's edges open the right world", missed)
+
+    chrome.tap(*centre(chrome.probe()["names"][0]))
+    s = chrome.until(lambda s: s["sel"] == 0 and len(s["cells"]) == 3, 3)
+    chrome.tap(*centre(s["cells"][0]))
+    s = chrome.until(lambda s: s["scene"] == "Game" and s["ready"], 60)
+    check(s["scene"] == "Game" and not s["paused"], "a tap on the first level starts it, and the upright page does not pause it", s)
+
+    chrome.down(1, 120, 300)
+    s = chrome.until(lambda s: abs(s["stick"][0] - 120) < 1, 3)
+    check(abs(s["stick"][0] - 120) < 1 and abs(s["stick"][1] - 300) < 1, "the stick starts under the thumb", s["stick"])
+    for to, held, what in [((180, 300), ["right"], "pushed right steers right"), ((60, 300), ["left"], "pushed left steers left"),
+                           ((120, 230), ["up"], "pushed up gives gas"), ((120, 370), ["down"], "pulled down brakes")]:
+        chrome.move(1, 120, 300)
+        chrome.move(1, *to)
+        s = chrome.until(lambda s: s["held"] == held, 3)
+        check(s["held"] == held, "thumb " + what, s["held"])
+    chrome.move(1, 120, 300)
+    chrome.move(1, 180, 300)
+    chrome.down(2, 520, 300)
+    s = chrome.until(lambda s: s["held"] == ["right", "accept"], 3)
+    check(s["held"] == ["right", "accept"], "a second finger on the right half jumps while steering", s["held"])
+    chrome.up(2)
+    s = chrome.until(lambda s: s["held"] == ["right"], 3)
+    check(s["held"] == ["right"], "lifting the jump finger keeps steering", s["held"])
+    chrome.down(2, chrome.probe()["size"][0] / 2 + 6, 200)
+    s = chrome.until(lambda s: "accept" in s["held"], 3)
+    check("accept" in s["held"], "just right of the middle jumps", s["held"])
+    chrome.up(1)
+    s = chrome.until(lambda s: s["held"] == ["accept"], 3)
+    check(s["held"] == ["accept"], "lifting the stick thumb keeps the jump held", s["held"])
+    chrome.up(2)
+    s = chrome.until(lambda s: s["held"] == [], 3)
+    check(s["held"] == [], "lifting all releases everything", s["held"])
+
+    chrome.down(1, 120, 300)
+    chrome.move(1, 180, 300)
+    chrome.down(2, 520, 300)
+    chrome.until(lambda s: s["held"] == ["right", "accept"], 3)
+    chrome.phone(SIDEWAYS)
+    s = chrome.until(lambda s: not s["turned"] and s["held"] == [])
+    canvas = chrome.js("(function(){var r=document.getElementById('canvas').getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()")
+    check(s["held"] == [] and s["scene"] == "Game" and not s["paused"] and canvas == [0, 0, *SIDEWAYS],
+          "turned sideways mid-level: touches let go, the picture fills the page, the level goes on", (s, canvas))
+    chrome.drop()
+    chrome.down(1, 120, 260)
+    chrome.move(1, 180, 260)
+    s = chrome.until(lambda s: s["held"] == ["right"], 3)
+    check(s["held"] == ["right"], "sideways page: thumb pushed right steers right", s["held"])
+    chrome.up(1)
+    chrome.down(2, 600, 260)
+    s = chrome.until(lambda s: s["held"] == ["accept"], 3)
+    check(s["held"] == ["accept"], "sideways page: right half jumps", s["held"])
+    chrome.up(2)
+
+    chrome.phone(UPRIGHT)
+    chrome.until(lambda s: s["turned"] and s["size"] == list(reversed(UPRIGHT)))
+    time.sleep(0.06)
+    chrome.down(2, 520, 300)
+    s = chrome.until(lambda s: "accept" in s["held"], 3)
+    check(s["turned"] and "accept" in s["held"], "60 ms after turning back upright a finger on the right half still jumps", s)
+    chrome.up(2)
+    s = chrome.probe()
+    check(not s["paused"], "turning upright does not pause", s)
+
+    # Safe areas of the upright screen: the camera at its top, the home bar at its bottom
+    chrome.send("Emulation.setSafeAreaInsetsOverride", insets={"top": 47, "bottom": 34})
+    s = chrome.until(lambda s: s["insets"] == [47, 0, 34, 0], 5)
+    check(s["insets"] == [47, 0, 34, 0], "upright: the camera side is the picture's left, the home bar its right", s["insets"])
+    chrome.send("Emulation.setSafeAreaInsetsOverride", insets={})
+    s = chrome.until(lambda s: s["insets"] == [0, 0, 0, 0], 5)
+
+    chrome.tap(s["size"][0] - PAUSE_INSET, PAUSE_INSET)
+    s = chrome.until(lambda s: s["paused"], 3)
+    check(s["paused"], "the pause button at the top right pauses", s)
+
+
+def main():
+    signal.alarm(900)  # nothing here may wait for ever
+    check = Checks()
+    with tempfile.TemporaryDirectory(prefix="gaas-web-") as temp:
+        build = export(Path(temp))
+        server, url = serve(build)
+        chrome = Chrome(Path(temp) / "profile")
+        try:
+            play(chrome, url, check)
+        finally:
+            chrome.close()
+            server.shutdown()
+    print("WEB TOUCH %s" % ("OK" if not check.failed else "FAIL (%d checks)" % check.failed))
+    return 1 if check.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
