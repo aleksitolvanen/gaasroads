@@ -81,6 +81,10 @@ const JUMP_SOUNDS: Array = [
 ]
 var _jump_take := 0
 var _jump_player: AudioStreamPlayer
+# Playback levels below the files' own: the landing thud sits this many dB under
+# the impact's level, and the jump sits at JUMP_VOLUME_DB
+const LAND_QUIETER_DB := 6.0
+const JUMP_VOLUME_DB := -2.0
 # On the web every play() of a sample adds to what the browser mixes, and a
 # phone's page that kept doing so for minutes was closed by the browser (Godot
 # issue 116750). A thud or a jump is mostly over within 250 ms, so spacing each
@@ -100,6 +104,7 @@ func _ready():
 	_land_player = AudioStreamPlayer.new()
 	add_child(_land_player)
 	_jump_player = AudioStreamPlayer.new()
+	_jump_player.volume_db = JUMP_VOLUME_DB
 	add_child(_jump_player)
 
 # True when a landing thud may play now; the web build also keeps a gap between them
@@ -239,7 +244,7 @@ func _physics_process(delta):
 				# Counted per group: a bounce sounds between two landings of a group
 				_land_takes[group] = (_land_takes[group] + 1) % LAND_SOUNDS[group].size()
 				_land_player.stream = LAND_SOUNDS[group][_land_takes[group]]
-				_land_player.volume_db = linear_to_db(clampf(impact / 12.0, 0.3, 0.8))
+				_land_player.volume_db = linear_to_db(clampf(impact / 12.0, 0.3, 0.8)) - LAND_QUIETER_DB
 				_land_player.play()
 		else:
 			_vertical_velocity = 0
