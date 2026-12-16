@@ -88,9 +88,9 @@ func _run():
 	_check(gs.glow_enabled, "glow must be on when a session starts")
 
 	# --- Finish gate placement
-	# nebula_prelude: 225 rows after the runway, last row has tiles in columns 2 to 7
+	# nebula_prelude: 225 rows after the runway, last row has tiles in columns 0 to 5
 	var game: Node = await _load(1, "nebula_prelude")
-	_check_gate(game, Vector3(9.0, 0.5, -500.0), "nebula_prelude")
+	_check_gate(game, Vector3(5.0, 0.5, -500.0), "nebula_prelude")
 	# bloom_blossom: 500 rows, last row has tiles in columns 2 to 7
 	game = await _load(6, "bloom_blossom")
 	_check_gate(game, Vector3(9.0, 0.5, -1050.0), "bloom_blossom")
