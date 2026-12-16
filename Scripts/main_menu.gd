@@ -74,44 +74,33 @@ const GROUPS := [
 	},
 	{
 		"name": "PROCEDURAL",
-		"sub": "generated tracks",
+		"sub": "your own track",
 		"color": Color(0.85, 0.75, 0.35),
-		"prefix": "gen", "theme": -1, "kind": "procedural", "endless_track": 5,
-		"tracks": [
-			{"id": "sprint", "name": "Sprint"},
-			{"id": "marathon", "name": "Marathon"},
-			{"id": "labyrinth", "name": "Labyrinth"},
-			{"id": "tightrope", "name": "Tightrope"},
-			{"id": "gauntlet", "name": "Gauntlet"},
-			{"id": "endless", "name": "ENDLESS"},
-		],
+		"prefix": "gen", "theme": -1, "kind": "own",
+		"tracks": [],
 	},
 	{
 		"name": "SETTINGS",
-		"sub": "controls, sound, glow, your own track",
+		"sub": "controls, sound, glow",
 		"color": Color(0.6, 0.6, 0.68),
 		"prefix": "custom", "theme": -1, "kind": "settings",
 		"tracks": [],
 	},
 ]
 
-const GEN_PRESETS := [
-	{"length": 120, "max_height": 3, "tunnel_weight": 5, "narrow_weight": 10, "gap_weight": 8, "tunnel_lane_weight": 5, "sharpness": 0.12, "theme": 1},
-	{"length": 600, "max_height": 4, "tunnel_weight": 10, "narrow_weight": 15, "gap_weight": 10, "tunnel_lane_weight": 8, "sharpness": 0.10, "theme": 2},
-	{"length": 300, "max_height": 3, "tunnel_weight": 25, "narrow_weight": 10, "gap_weight": 5, "tunnel_lane_weight": 20, "sharpness": 0.10, "theme": 3},
-	{"length": 300, "max_height": 5, "tunnel_weight": 5, "narrow_weight": 30, "gap_weight": 10, "tunnel_lane_weight": 10, "sharpness": 0.08, "theme": 1},
-	{"length": 500, "max_height": 6, "tunnel_weight": 20, "narrow_weight": 25, "gap_weight": 15, "tunnel_lane_weight": 15, "sharpness": 0.08, "theme": 2},
-	{"length": 0, "max_height": 5, "tunnel_weight": 15, "narrow_weight": 20, "gap_weight": 12, "tunnel_lane_weight": 10, "sharpness": 0.10, "theme": 3, "endless": true},
-]
-
-# The on/off rows at the top of the settings, by the id of the touch button that
-# flips the same state
+# The settings' on/off rows, by the id of the touch button that flips the same
+# state
 const SWITCHES := ["controls", "music", "sound", "glow"]
 const SWITCH_NAMES := ["Controls", "Music", "Sounds", "Glow"]
 
 const CUSTOM_NAMES := ["Length", "Max Height", "Tunnels", "Narrow", "Theme", "Gaps", "Lane Tunnels", "Sharpness"]
+# Under the track's own settings: a track from somewhere else
+const SOURCES := ["Paste track", "Load track file"]
+const SOURCE_KEYS := ["V", "L"]
+const SOURCE_REFUSED := ["No track copied", "Not a track file"]
+# Endless stands last, so a saved choice keeps its place
 const CUSTOM_OPTIONS := [
-	[100, 200, 300, 500, 700, 1000],
+	[100, 200, 300, 500, 700, 1000, 0],  # 0: endless
 	[2, 3, 4, 5, 6, 8],
 	[0, 8, 15, 25],
 	[0, 10, 20, 35],
@@ -121,17 +110,17 @@ const CUSTOM_OPTIONS := [
 	[0.05, 0.08, 0.12, 0.20],
 ]
 const CUSTOM_DISPLAY := [
-	["100", "200", "300", "500", "700", "1000"],
+	["100", "200", "300", "500", "700", "1000", "Endless"],
 	["2", "3", "4", "5", "6", "8"],
-	["None", "Low", "Medium", "High"],
-	["None", "Low", "Medium", "High"],
+	["None", "Low", "Mid", "High"],
+	["None", "Low", "Mid", "High"],
 	["Nebula", "Solar", "Dark", "Grid", "Wreck", "Bloom", "Worm"],
-	["None", "Low", "Medium", "High"],
-	["None", "Low", "Medium", "High"],
+	["None", "Low", "Mid", "High"],
+	["None", "Low", "Mid", "High"],
 	["Gentle", "Normal", "Sharp", "Extreme"],
 ]
 
-enum { SCREEN_HOME, SCREEN_TRACKS, SCREEN_SETTINGS }
+enum { SCREEN_HOME, SCREEN_TRACKS, SCREEN_SETTINGS, SCREEN_OWN }
 
 # World prefix -> the look menu_text.gdshader gives that world's name
 const FX := {"nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5, "bloom": 6, "gen": 7, "custom": 8}
@@ -166,7 +155,9 @@ var _hint: Label
 var _more: Label
 var _rule: ColorRect
 var _controls: ControlsView
-var _split: ColorRect  # between the on/off rows and the custom track's
+var _split: ColorRect  # above the paste and load rows
+var _source_note := ["", ""]  # what a paste or a load that started no track says
+var _page_answer: JavaScriptObject  # held while the page may still call it
 var _home_names: Array[MenuName] = []
 var _grow: Array[float] = []
 var _sub_labels: Array[Label] = []
@@ -576,28 +567,38 @@ func _text_width(text: String, px: int) -> float:
 func _font(l: Label, px: int):
 	l.add_theme_font_size_override("font_size", px)
 
-# The key hint of each screen in the SCREEN_ order, then the one for an on/off row
+# The key hint of each screen in the SCREEN_ order, then those for the paste and
+# load rows
 func _key_hints() -> Array[String]:
 	if size.x > 620.0 * pixel_ratio:
-		return ["Enter: select   |   V: paste track   |   L: load track file",
+		return ["",
 				"Enter: launch   |   Esc: back",
+				"A/D or Enter: switch   |   Esc: back",
 				"A/D or Z/X: adjust   |   Enter: launch   |   Esc: back",
-				"A/D or Enter: switch   |   Esc: back"]
-	return ["Enter: select  |  V: paste  |  L: load",
+				"Enter: paste and launch   |   Esc: back",
+				"Enter: choose a file   |   Esc: back"]
+	return ["",
 			"Enter: launch   |   Esc: back",
+			"A/D or Enter: switch  |  Esc: back",
 			"A/D: adjust  |  Enter: launch  |  Esc: back",
-			"A/D or Enter: switch  |  Esc: back"]
+			"Enter: paste and launch  |  Esc: back",
+			"Enter: choose a file  |  Esc: back"]
 
 func _set_hint(f: Fit):
 	if f.touch:
 		# On a window this low the line would cost the list a name; the pause screen has it
 		_hint.text = ScreenMode.tip() if size.y >= 340.0 * pixel_ratio else ""
 		return
-	_hint.text = _key_hints()[3 if _on_switch() else _screen]
+	var row := _row_source() if _screen == SCREEN_OWN else -1
+	_hint.text = _key_hints()[_screen if row < 0 else SCREEN_OWN + 1 + row]
 
 func _rows() -> Array:
-	if groups[_sel]["kind"] == "settings":
-		return SWITCH_NAMES + CUSTOM_NAMES
+	match groups[_sel]["kind"]:
+		"settings":
+			return SWITCH_NAMES
+		"own":
+			return CUSTOM_NAMES + range(SOURCES.size()).map(
+					func(i): return SOURCES[i] if _source_note[i] == "" else _source_note[i])
 	return groups[_sel]["tracks"].map(func(track): return track["name"])
 
 func _level_key(info: Dictionary, track: int) -> String:
@@ -702,8 +703,7 @@ func _place_phone():
 	# The chosen world's description heads its levels
 	_sub.visible = true
 	_sub.modulate.a = 1.0
-	# The Endless row shows its best itself
-	_sub.text = _group_subtitle(_sel, false)
+	_sub.text = _group_subtitle(_sel)
 	_sub.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_font(_sub, _shrink(f.sub, _text_width(_sub.text, f.sub), f.rows_width))
 	_sub.position = Vector2(f.x2, f.y_list + 3.0 * d)
@@ -713,15 +713,15 @@ func _place_phone():
 
 	# Up to five levels make one column; more, and the settings, make two
 	var names := _rows()
-	var settings: bool = info["kind"] == "settings"
+	var own_track: bool = info["kind"] == "own"
 	f.columns = 2 if names.size() > 5 else 1
 	var lines := ceili(names.size() / float(f.columns))
-	var tip := "" if settings else ScreenMode.tip()
+	var tip := "" if own_track else ScreenMode.tip()  # ten rows leave no room for it
 	if _text_width(tip, f.note) > f.rows_width:
 		tip = tip.replace(" to hide", "\nto hide")
 	var tip_height := f.note * (0.6 + 1.4 * (tip.count("\n") + 1)) if tip != "" else 0.0
 	room -= tip_height  # the home-screen line stands over the buttons
-	var own := 10.0 * d if settings else 0.0  # space above the custom track's rows
+	var own := 10.0 * d if own_track else 0.0  # space above the paste and load rows
 	f.step = minf((room - own) / lines, 52.0 * d)
 	var col_gap := (26.0 if f.rows_width > 340.0 * d else 14.0) * d
 	var col := (f.rows_width - col_gap * (f.columns - 1)) / f.columns
@@ -736,15 +736,13 @@ func _place_phone():
 	px = _shrink(px, widest, col)
 	for i in names.size():
 		var line := i / f.columns
-		var below := own if settings and i >= SWITCHES.size() else 0.0
+		var below := own if own_track and i >= CUSTOM_NAMES.size() else 0.0
 		var cell := Rect2(f.x2 + (i % f.columns) * (col + col_gap), top + line * f.step + below, col, f.step)
 		_cells.append(cell)
 		var label := _sub_labels[i]
 		var value := _values[i]
 		var chosen := i == _played
 		var color := Color.WHITE if chosen else Color(0.84, 0.84, 0.89)
-		if info.get("endless_track", -1) == i:
-			color = Color(1.0, 0.5, 0.47) if chosen else Color(0.95, 0.6, 0.57)
 		label.visible = true
 		value.visible = true
 		_font(label, px)
@@ -762,8 +760,8 @@ func _place_phone():
 	_rule.color = Color(info["color"], 0.9)
 	_rule.position = Vector2(f.x2 - 16.0 * d, f.y_list + 4.0 * d)
 	_rule.size = Vector2(2.0 * d, 26.0 * d + f.step * lines + own)
-	_split.visible = settings
-	_split.position = Vector2(f.x2, top + f.step * SWITCHES.size() / 2.0 + own * 0.5)
+	_split.visible = own_track
+	_split.position = Vector2(f.x2, top + f.step * CUSTOM_NAMES.size() / 2.0 + own * 0.5)
 	_split.size = Vector2(f.rows_width, maxf(1.0, d))
 	_place_bar()
 	_hint.text = tip
@@ -807,8 +805,8 @@ func _place_rows(opened: bool, replaced: bool):
 	_rule.color = Color(info["color"], 0.9 if opened else 0.35)
 	_rule.position = Vector2(f.x2 - 22.0 * f.scale, top_y)
 	_rule.size = Vector2(maxf(2.0, 2.0 * f.scale), step * fit)
-	var above := SWITCHES.size() - top
-	_split.visible = shown and info["kind"] == "settings" and above > 0 and above < fit
+	var above := CUSTOM_NAMES.size() - top
+	_split.visible = shown and info["kind"] == "own" and above > 0 and above < fit
 	_split.position = Vector2(f.x2, top_y + above * step)
 	_split.size = Vector2(f.rows_width, maxf(1.0, pixel_ratio))
 
@@ -821,8 +819,6 @@ func _place_rows(opened: bool, replaced: bool):
 			continue
 		var chosen := opened and i == _track
 		var color := Color.WHITE if chosen else Color(0.72, 0.72, 0.78)
-		if info.get("endless_track", -1) == i:
-			color = Color(1.0, 0.5, 0.47) if chosen else Color(0.9, 0.52, 0.5)
 		label.text = ("> %s" if chosen else "%s") % names[i]
 		# On touch each row is a band, its text in the middle
 		var lift := (step - ThemeDB.fallback_font.get_height(f.row)) * 0.5 if f.touch else 0.0
@@ -855,18 +851,14 @@ func _place_bar():
 		"glow": "Glow on" if GameState.glow_enabled else "Glow off",
 		"screen": ScreenMode.button_label(),
 	}
-	var shown := {"back": _screen != SCREEN_HOME, "start": _screen == SCREEN_SETTINGS,
+	var shown := {"back": _screen != SCREEN_HOME, "start": _screen == SCREEN_OWN,
 			"music": true, "sound": true, "glow": true, "screen": ScreenMode.button_shown()}
 	var from := 0.0
 	var upto := size.x
 	if f.phone:
-		# Nothing to go back from, and the settings have their own music, sound and glow rows
-		var settings: bool = groups[_sel]["kind"] == "settings"
-		texts["start"] = "Start this track"
+		# Nothing to go back from
 		shown["back"] = false
-		shown["start"] = settings
-		for id in ["music", "sound", "glow"]:
-			shown[id] = not settings
+		shown["start"] = groups[_sel]["kind"] == "own"
 		from = f.x2
 		upto = f.x2 + f.rows_width
 	var gap := 8.0 * d
@@ -919,14 +911,13 @@ func _place_bar():
 func _row_value(i: int) -> String:
 	var info: Dictionary = groups[_sel]
 	if info["kind"] == "settings":
-		if i < SWITCHES.size():
-			if SWITCHES[i] == "controls":
-				return "Show"
-			return "On" if _is_on(SWITCHES[i]) else "Off"
-		var row := i - SWITCHES.size()
-		return CUSTOM_DISPLAY[row][_cidx(row)]
-	if info.get("endless_track", -1) == i:
-		return "%dm" % int(GameState.endless_best_dist) if GameState.endless_best_dist > 0.0 else ""
+		if SWITCHES[i] == "controls":
+			return "Show"
+		return "On" if _is_on(SWITCHES[i]) else "Off"
+	if info["kind"] == "own":
+		if i < CUSTOM_NAMES.size():
+			return CUSTOM_DISPLAY[i][_cidx(i)]
+		return "" if GameState.touch_active else SOURCE_KEYS[i - CUSTOM_NAMES.size()]
 	var key := _level_key(info, i)
 	var best := GameState.get_best_time(key)
 	if best > 0.0:
@@ -951,8 +942,14 @@ func _input(event):
 			_input_home(event)
 		SCREEN_TRACKS:
 			_input_tracks(event)
-		SCREEN_SETTINGS:
+		SCREEN_SETTINGS, SCREEN_OWN:
 			_input_settings(event)
+	# While PROCEDURAL is the chosen name, opened or not, its two keys work
+	if groups[_sel]["kind"] == "own":
+		if _key(event, KEY_V):
+			_import_share_code()
+		elif _key(event, KEY_L):
+			_open_load_dialog()
 
 # A finger that stays put taps; one that moves scrolls the list it started on
 func _input_touch(event):
@@ -1014,23 +1011,18 @@ func _tap(at: Vector2):
 		for i in _cells.size():
 			if _cells[i].grow_individual(8.0 * pixel_ratio, 0.0, 8.0 * pixel_ratio, 0.0).has_point(at):
 				_track = i
-				if groups[_sel]["kind"] == "settings":
-					_adjust_setting(1)
-				else:
-					_start_game()
+				_take_row()
 				return
 	elif _rows_rect.has_point(at):
 		var row := _rows_top + int((at.y - _rows_rect.position.y) / _row_step)
 		# Rows carry a mark only once their world is open
-		var moved := _screen == SCREEN_SETTINGS and row != _track
+		var moved := _screen in [SCREEN_SETTINGS, SCREEN_OWN] and row != _track
 		_track = row
-		if groups[_sel]["kind"] == "settings":
-			_adjust_setting(1)
-			# After the switch, so the Sounds row has the say
-			if moved:
-				MenuSounds.tick()
-		else:
-			_start_game()
+		_take_row()
+		# After a switch, so the Sounds row has the say; a paste or load row
+		# starts a track or nothing
+		if moved and _row_source() < 0:
+			MenuSounds.tick()
 		return
 	for i in _name_bands.size():
 		if _name_bands[i].has_point(at):
@@ -1039,6 +1031,15 @@ func _tap(at: Vector2):
 			if _screen == SCREEN_HOME or i != _sel:
 				_open_group(i)
 			return
+
+# A tap on the row _track
+func _take_row():
+	if groups[_sel]["kind"] == "tracks":
+		_start_game()
+	elif _row_source() >= 0:
+		_take_source(_row_source())
+	else:
+		_adjust_setting(1)
 
 func _press_button(id: String):
 	match id:
@@ -1082,10 +1083,6 @@ func _input_home(event):
 		MenuSounds.tick()
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_right") or _key(event, KEY_D):
 		_open_group(_sel)
-	elif _key(event, KEY_V):
-		_import_share_code()
-	elif _key(event, KEY_L):
-		_open_load_dialog()
 
 func _input_tracks(event):
 	var count := _rows().size()
@@ -1117,24 +1114,33 @@ func _input_settings(event):
 	elif event.is_action_pressed("ui_left") or _key(event, KEY_A) or _key(event, KEY_Z):
 		_adjust_setting(-1)
 	elif event.is_action_pressed("ui_accept"):
-		if _on_switch():
+		if _screen == SCREEN_SETTINGS:
 			_adjust_setting(1)
+		elif _row_source() >= 0:
+			_take_source(_row_source())
 		else:
 			_start_game()
 	elif event.is_action_pressed("ui_cancel") or _key(event, KEY_Q):
 		_close_sub()
 
-func _on_switch() -> bool:
-	return _screen == SCREEN_SETTINGS and _track < SWITCHES.size()
+# The paste or load row under the cursor as its place in SOURCES, or -1
+func _row_source() -> int:
+	return maxi(-1, _track - CUSTOM_NAMES.size()) if groups[_sel]["kind"] == "own" else -1
+
+func _take_source(source: int):
+	if source == 0:
+		_import_share_code()
+	else:
+		_open_load_dialog()
 
 func _adjust_setting(dir: int):
-	# Not _on_switch(): on touch the rows also take a tap while the worlds are in charge
-	if _track < SWITCHES.size():
+	# The chosen world's kind, not _screen: on touch the rows also take a tap
+	# while the worlds are in charge
+	if groups[_sel]["kind"] == "settings":
 		_flip(SWITCHES[_track])
-	else:
-		var row := _track - SWITCHES.size()
-		var opts: int = CUSTOM_OPTIONS[row].size()
-		GameState.custom_idx[row] = (_cidx(row) + dir + opts) % opts
+	elif _track < CUSTOM_NAMES.size():
+		var opts: int = CUSTOM_OPTIONS[_track].size()
+		GameState.custom_idx[_track] = (_cidx(_track) + dir + opts) % opts
 		GameState.save_custom_idx()
 	_place()
 
@@ -1143,12 +1149,11 @@ func _cidx(row: int) -> int:
 
 # ---------------- screens ----------------
 
-func _group_subtitle(g: int, with_best := true) -> String:
+func _group_subtitle(g: int) -> String:
 	var info: Dictionary = groups[g]
 	var sub: String = info["sub"]
-	if info["tracks"].size() > 0:
-		# ENDLESS can never be marked completed - keep it out of the count
-		var total: int = info["tracks"].size() - (1 if info.has("endless_track") else 0)
+	var total: int = info["tracks"].size()
+	if total > 0:
 		var done := 0
 		for t in total:
 			if GameState.is_completed(_level_key(info, t)):
@@ -1156,12 +1161,13 @@ func _group_subtitle(g: int, with_best := true) -> String:
 		if done > 0:
 			# The no-break space keeps the count with its dash when the line wraps
 			sub += "  -\u00a0%d/%d" % [done, total]
-	if with_best and info.has("endless_track") and GameState.endless_best_dist > 0.0:
+	if info["kind"] == "own" and GameState.endless_best_dist > 0.0:
 		sub += "  -  endless best %dm" % int(GameState.endless_best_dist)
 	return sub
 
 # A new selection: its rows replace the old ones
 func _update_home():
+	_source_note = ["", ""]
 	_build_rows()
 	_place()
 
@@ -1172,12 +1178,13 @@ func _open_group(g: int):
 	GameState.menu_group = groups[g]["prefix"]
 	_track = 0
 	_rows_first = -1
+	_source_note = ["", ""]
 	_screen = _sub_screen(g)
 	_build_rows()
 	_place()
 
 func _sub_screen(g: int) -> int:
-	return SCREEN_SETTINGS if groups[g]["kind"] == "settings" else SCREEN_TRACKS
+	return {"settings": SCREEN_SETTINGS, "own": SCREEN_OWN}.get(groups[g]["kind"], SCREEN_TRACKS)
 
 func _close_sub():
 	_screen = SCREEN_HOME
@@ -1194,20 +1201,9 @@ func _start_game():
 	GameState.menu_track = _track
 
 	var info: Dictionary = groups[_sel]
-	# Custom-settings tracks have no stable identity to record against
-	GameState.record_key = "" if info["kind"] == "settings" else _level_key(info, _track)
-	if info["kind"] == "procedural":
-		var preset: Dictionary = GEN_PRESETS[_track].duplicate()
-		preset["seed"] = randi()
-		preset["min_height"] = 1
-		GameState.selected_group = preset["theme"]
-		GameState.gen_params = preset.duplicate()
-		if preset.get("endless", false):
-			GameState.is_endless = true
-			preset["length"] = 300
-			GameState.endless_params = preset.duplicate()
-		GameState.generated_content = LevelGenerator.generate(preset)
-	elif info["kind"] == "settings":
+	# A track of the player's own has no stable identity to record against
+	GameState.record_key = "" if info["kind"] == "own" else _level_key(info, _track)
+	if info["kind"] == "own":
 		var params := {
 			"length": CUSTOM_OPTIONS[0][_cidx(0)],
 			"min_height": 1,
@@ -1221,6 +1217,10 @@ func _start_game():
 			"seed": randi(),
 		}
 		GameState.selected_group = params["theme"]
+		if params["length"] == 0:
+			GameState.is_endless = true
+			params["length"] = 300  # the first piece; the level adds more as it is flown
+			GameState.endless_params = params.duplicate()
 		GameState.gen_params = params.duplicate()
 		GameState.generated_content = LevelGenerator.generate(params)
 	else:
@@ -1230,49 +1230,70 @@ func _start_game():
 	get_tree().change_scene_to_file("res://Scenes/Game.tscn")
 
 func _open_load_dialog():
+	if OS.has_feature("web"):
+		_ask_page("load", 1)
+		return
 	var dialog := FileDialog.new()
 	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.filters = PackedStringArray(["*.txt ; Track Files"])
 	dialog.title = "Load Track"
 	dialog.size = Vector2i(600, 400)
-	dialog.file_selected.connect(func(path: String):
-		var file := FileAccess.open(path, FileAccess.READ)
-		if file == null:
-			printerr("Failed to open track file: %s" % path)
-			return
-		var content := file.get_as_text()
-		file.close()
-		if content.strip_edges() == "":
-			printerr("Track file is empty: %s" % path)
-			return
-		GameState.record_key = ""
-		GameState.is_endless = false
-		GameState.gen_params = {}
-		GameState.selected_group = 1
-		GameState.generated_content = content
-		MenuSounds.start()
-		get_tree().change_scene_to_file("res://Scenes/Game.tscn")
-	)
+	dialog.file_selected.connect(func(path: String): _play_text(FileAccess.get_file_as_string(path), 1))
 	add_child(dialog)
 	dialog.popup_centered()
 
 func _import_share_code():
-	var clipboard := DisplayServer.clipboard_get().strip_edges()
-	if clipboard == "":
+	if OS.has_feature("web"):
+		_ask_page("paste", 0)
+		return
+	_play_text(DisplayServer.clipboard_get(), 0)
+
+# The browser hands over the copied text or the picked file later, through the
+# page's script
+func _ask_page(what: String, source: int):
+	_page_answer = JavaScriptBridge.create_callback(func(args):
+		if args[0] != null:
+			_play_text.call_deferred(str(args[0]), source))
+	# Called directly: JavaScriptObject's call() would reach JavaScript's own
+	# Function.call and lose the callback
+	var page := JavaScriptBridge.get_interface("gaasTrack")
+	if what == "paste":
+		page.paste(_page_answer)
+	else:
+		page.load(_page_answer)
+
+# A share code or a track's own rows; anything else starts nothing, and the row
+# it came from says so
+func _play_text(text: String, source: int):
+	text = text.strip_edges(false, true)
+	var params := GameState.decode_share_code(text)
+	if params.is_empty() and not _is_track(text):
+		# A narrow window shows no rows beside the worlds, so the world opens
+		if _screen == SCREEN_HOME and not _fit.beside:
+			_open_group(_sel)
+		_source_note[source] = SOURCE_REFUSED[source]
+		_place()
 		return
 	GameState.record_key = ""
 	GameState.is_endless = false
-	GameState.gen_params = {}
-
-	var params := GameState.decode_share_code(clipboard)
-	if not params.is_empty():
-		GameState.gen_params = params.duplicate()
-		GameState.selected_group = params.get("theme", 1)
-		GameState.generated_content = LevelGenerator.generate(params)
-	else:
-		GameState.selected_group = 1
-		GameState.generated_content = clipboard
-
+	GameState.gen_params = params.duplicate()
+	GameState.selected_group = params.get("theme", 1)
+	GameState.generated_content = text if params.is_empty() else LevelGenerator.generate(params)
+	GameState.menu_group = groups[_sel]["prefix"]
+	GameState.menu_track = CUSTOM_NAMES.size() + source
 	MenuSounds.start()
 	get_tree().change_scene_to_file("res://Scenes/Game.tscn")
+
+# Rows of tiles, two characters each: a height (a dot, a space or 1 to 9) and a
+# mark (a dot, a space or T)
+func _is_track(text: String) -> bool:
+	var row := RegEx.create_from_string("^([. 1-9][. Tt])+$")
+	var floors := 0
+	for line in text.replace("\r", "").split("\n"):
+		if line.strip_edges() == "":
+			continue
+		if row.search(line) == null:
+			return false
+		floors += 1
+	return floors > 0 and text.length() > 2

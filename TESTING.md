@@ -62,7 +62,13 @@ Each prints `... SMOKE OK` on success.
 GET READY and then flies, and the eight fighters stand at their fixed places
 or circle above the ship at their four heights, with lasers in flight.
 
-`smoke_menu.gd` opens every menu screen, launches a track, switches music,
+`smoke_menu.gd` opens every menu screen, launches a track, holds Settings to
+its four rows and PROCEDURAL to your own track's ten, requires no key hint
+under the list of worlds and V and L only while PROCEDURAL is chosen, pastes and
+loads (text that is no track says so on its row, a share code and a level's rows
+play and the menu returns to that row), runs Endless from the menu and leaves it
+by Escape, Q and the pause panel's menu and restart, each saving the distance
+and autopilot saving none, switches music,
 sounds and glow by their settings rows, keys and touch buttons (the row, the
 button and the status line must agree after each), presses every letter key to
 check that none leaves classical mode or turns the autopilot on, checks the
@@ -242,8 +248,10 @@ Pass: `SCREEN MODE OK`.
 The second runs the page script for real. It exports a copy of the game with
 `tests/web_probe.gd` added, serves it on this computer and drives Chrome, posing
 as a phone, with touch events: the menu's rows, the stick and jump half, turning
-in mid-level, the safe areas and the pause button. It needs Godot's web export
-templates and Chrome or Chromium (`$CHROME` or PATH), and takes a few minutes.
+in mid-level, the safe areas, the pause button, and PROCEDURAL's Paste and Load
+with the clipboard granted and refused; then V and Esc as a computer. It needs
+Godot's web export templates and Chrome or Chromium (`$CHROME` or PATH), and
+takes a few minutes.
 
     python tests/test_web_touch.py
 
@@ -262,8 +270,8 @@ switches) and share-code decode validation (malformed and hostile
 codes), against a throwaway save file. A switch never changed must follow its
 default, and the game started with music left off must not start the song. It also loads a save written while
 records were kept by world number and place in the list: its times must show
-under the six long levels and the five presets by name, nothing may show under
-any other level, and its old entries must stay in the file.
+under the six long levels by name, nothing may show under any other level, and
+its old entries, the removed presets' included, must stay in the file.
 
     godot --headless --audio-driver Dummy --path . -s tests/test_save_state.gd
 

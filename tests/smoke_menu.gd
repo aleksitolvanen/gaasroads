@@ -11,6 +11,17 @@
 # From a later ask, to take the autopilot away from players if it cannot easily
 # be made to fly the levels: no letter key turns it on.
 #
+# Your own track, from the owner's ask to keep Settings for the game's settings,
+# move "your own track" to PROCEDURAL in place of its preset levels, with V and L
+# there for pasting and loading, and drop the "Enter: select" line: Settings has
+# four rows; PROCEDURAL has the eight track settings, Paste track and Load track
+# file; the list of worlds has no key hint; V and L work only while PROCEDURAL is
+# the chosen name. From the approved plan: text that is no track starts nothing
+# and its row says so, the menu comes back to the row a loaded track was started
+# from, and Length ends in Endless, which starts an endless run with the other
+# settings and saves its distance on every way out except on autopilot. The
+# browser's paste and load are in test_web_touch.py.
+#
 # Layout, from the owner's ask to rework the first menu, "tighter and clearer" at
 # every window size, as the approved plan spells it out: at 156 window sizes no
 # two texts overlap and none leaves the window, with each world chosen and
@@ -22,7 +33,7 @@
 # Touch, from the ask to make the menu playable on a phone: with
 # GameState.touch_active, tapping a world opens it, tapping a track starts it,
 # and music, sound and glow are buttons. No key hint shows. A computer's menu has
-# no touch buttons and keeps its hint.
+# no touch buttons and keeps the hints of its opened pages.
 #
 # Phone, from the ask "the worlds should fit on the screen on one list and the
 # levels listed on the right like desktop version": at 18 phone page sizes, five
@@ -77,6 +88,10 @@ const PHONE_PAGES := [[664, 390], [750, 340], [739, 430], [814, 380], [629, 375]
 # The on/off rows of the settings in order, with the key and the touch button of each
 const SWITCHES := [["Music", KEY_M, "music"], ["Sounds", KEY_N, "sound"], ["Glow", KEY_G, "glow"]]
 # With its count it needs two lines in most windows and one at 640 x 300
+const OWN_ROWS := ["Length", "Max Height", "Tunnels", "Narrow", "Theme", "Gaps", "Lane Tunnels", "Sharpness",
+		"Paste track", "Load track file"]
+# A share code as C copies it: 300 rows, Solar Burn's theme
+const SHARE_CODE := "GAAS:300:4:10:15:10:8:0.10:2:777"
 const LONG_SUB := "riding the datastream - narrow lanes, pixel-perfect jumps"
 
 var _font: Font = ThemeDB.fallback_font
@@ -99,21 +114,26 @@ func _run():
 
 	_check(menu._home_names.size() == menu.GROUPS.size(), "one home entry per group")
 	_check(_chosen_world() == "THE GRID" and _chosen_row() == "", "the game opens on the worlds with The Grid chosen, not %s" % _chosen_world())
-	var settings := -1
+	root.size = Vector2i(1280, 720)
+	await process_frame
+	await process_frame
+	var settings := _world(menu, "custom")
 	for g in menu.GROUPS.size():
-		if menu.GROUPS[g]["kind"] == "settings":
-			settings = g
-			continue
 		menu._open_group(g)
 		_check(menu._sub_labels.size() > 0, "rows for group %d" % g)
 		menu._close_sub()
 	menu._open_group(settings)
-	_check(menu._sub_labels.size() == 12, "Controls, 3 on/off rows and 8 rows for a custom track in the settings, not %d" % menu._sub_labels.size())
+	_check(_row_names(menu) == ["Controls", "Music", "Sounds", "Glow"], "the settings are the game's own, not %s" % [_row_names(menu)])
+	menu._close_sub()
+	menu._open_group(_world(menu, "gen"))
+	_check(_row_names(menu) == OWN_ROWS, "PROCEDURAL holds your own track, not %s" % [_row_names(menu)])
 	menu._close_sub()
 
 	await _check_settings(menu, settings)
 	if current_scene != menu:
 		return
+	await _check_hints(menu)
+	await _check_length_keys(menu)
 	await _check_motion(menu)
 	await _check_resize_wait(menu)
 	await _check_layout(menu)
@@ -142,6 +162,8 @@ func _run():
 	await _check_return_by_keys(Vector2i(844, 390) * 3, 3.0, false)
 	await _check_return_by_keys(Vector2i(390, 844) * 3, 3.0, false)
 	await _check_return_by_touch()
+	await _check_paste_and_load()
+	await _check_endless()
 
 	await _check_long_subtitle(Vector2i(1280, 720))
 	await _check_long_subtitle(Vector2i(360, 640))
@@ -309,6 +331,195 @@ func _check_shown(menu, i: int, on: bool, after: String):
 	if button.visible:
 		_check(button.text.ends_with(" on" if on else " off"), "the %s button says '%s' after %s" % [name, button.text, after])
 
+func _row_names(menu) -> Array:
+	return menu._sub_labels.map(func(label): return label.text.trim_prefix("> "))
+
+# No line under the list of worlds; each opened page says its own keys
+func _check_hints(menu):
+	menu._sel = _world(menu, "gen")
+	menu._update_home()
+	_check(menu._hint.text == "", "the list of worlds shows no key hint, not '%s'" % menu._hint.text)
+	menu._open_group(_world(menu, "gen"))
+	for row in [[0, "A/D or Z/X: adjust   |   Enter: launch   |   Esc: back", "300"],
+			[8, "Enter: paste and launch   |   Esc: back", "V"], [9, "Enter: choose a file   |   Esc: back", "L"]]:
+		menu._track = row[0]
+		menu._place()
+		_check(menu._hint.text == row[1], "%s: the hint reads '%s'" % [OWN_ROWS[row[0]], menu._hint.text])
+		if row[0] > 0:
+			_check(menu._values[row[0]].text == row[2], "%s shows its key, not '%s'" % [OWN_ROWS[row[0]], menu._values[row[0]].text])
+	menu._close_sub()
+	menu._open_group(_world(menu, "custom"))
+	_check(menu._hint.text == "A/D or Enter: switch   |   Esc: back", "the settings' hint reads '%s'" % menu._hint.text)
+	menu._close_sub()
+
+func _check_length_keys(menu):
+	menu._open_group(_world(menu, "gen"))
+	var length: String = menu._values[0].text
+	await _press(KEY_RIGHT)
+	_check(menu._sub_labels[0].text == "> Length" and menu._values[0].text != length, "Right changes your own track's length")
+	await _press(KEY_LEFT)
+	_check(menu._values[0].text == length, "Left changes it back")
+	menu._close_sub()
+
+func _load_dialog() -> FileDialog:
+	for child in current_scene.get_children():
+		if child is FileDialog and not child.is_queued_for_deletion():
+			return child
+	return null
+
+func _pick(path: String):
+	var dialog := _load_dialog()
+	dialog.file_selected.emit(path)
+	dialog.free()
+
+func _leave_level():
+	await _press(KEY_ESCAPE)
+	await _menu_opens(1.0)
+
+# The checks that follow need the menu, so a track that starts ends the run
+func _stayed(menu, after: String) -> bool:
+	if current_scene == menu:
+		return true
+	printerr("FAIL: %s started a track" % after)
+	quit(1)
+	return false
+
+# A headless run has an empty clipboard, which is the "nothing copied" case
+func _check_paste_and_load():
+	var gs = root.get_node("GameState")
+	root.size = Vector2i(1280, 720)
+	await _menu_opens(1.0)
+	var menu = current_scene
+	menu._close_sub()
+	menu._sel = _world(menu, "grid")
+	menu._update_home()
+	await _press(KEY_L)
+	_check(_load_dialog() == null, "L opens nothing while THE GRID is the chosen name")
+	await _press(KEY_V)
+	menu._sel = _world(menu, "gen")
+	menu._update_home()
+	_check(_row_names(menu) == OWN_ROWS, "V did nothing while THE GRID was chosen: %s" % [_row_names(menu)])
+
+	await _press(KEY_V)
+	if not _stayed(menu, "V with nothing copied"):
+		return
+	_check(menu._sub_labels[8].text == "No track copied",
+			"V with nothing copied says so, not '%s'" % menu._sub_labels[8].text)
+	await _press(KEY_L)
+	_pick("res://project.godot")
+	await process_frame
+	if not _stayed(menu, "a file that is no track"):
+		return
+	_check(menu._sub_labels[9].text == "Not a track file",
+			"a file that is no track says so, not '%s'" % menu._sub_labels[9].text)
+
+	var share := "user://smoke_menu_share.txt"
+	var file := FileAccess.open(share, FileAccess.WRITE)
+	file.store_string(SHARE_CODE + "\n")
+	file.close()
+	# A share code, a level's own rows, and the latter with Windows line ends
+	var rows := FileAccess.get_file_as_string("res://Levels/nebula_prelude.txt").replace("\r", "")
+	var windows := "user://smoke_menu_rows.txt"
+	file = FileAccess.open(windows, FileAccess.WRITE)
+	file.store_string(rows.replace("\n", "\r\n"))
+	file.close()
+	for case in [[share, 2], [windows, 1]]:
+		await _press(KEY_L)
+		_pick(case[0])
+		while not current_scene is Node3D:
+			await process_frame
+		_check(gs.selected_group == case[1] and gs.record_key == "" and not gs.is_endless,
+				"%s plays in theme %d with no record, not theme %d '%s'" % [case[0], case[1], gs.selected_group, gs.record_key])
+		if case[0] == share:
+			_check(gs.gen_params.get("seed") == 777, "the share code's own track plays")
+		else:
+			_check(gs.generated_content.replace("\r", "") == rows.strip_edges(false, true), "the file's own rows play")
+		await _leave_level()
+		menu = current_scene
+		_check(_chosen_world() == "PROCEDURAL" and _chosen_row() == "Load track file",
+				"after a loaded track the menu is on its row, not %s '%s'" % [_chosen_world(), _chosen_row()])
+		DirAccess.remove_absolute(case[0])
+	menu._close_sub()
+
+# Flies the run to `dist` metres and leaves it by `way`; returns the saved best
+func _endless_run(way: String, dist: float) -> float:
+	var gs = root.get_node("GameState")
+	var menu = current_scene
+	menu._open_group(_world(menu, "gen"))
+	await _press(KEY_ENTER)
+	while not current_scene is Node3D:
+		await process_frame
+	while not current_scene._level_ready:
+		await process_frame
+	current_scene._ship.frozen = true
+	current_scene._ship.position.z = -dist
+	match way:
+		"Escape":
+			await _press(KEY_ESCAPE)
+		"Q":
+			var event := InputEventKey.new()
+			event.physical_keycode = KEY_Q
+			event.pressed = true
+			Input.parse_input_event(event)
+			await _menu_opens(1.0)
+			event = event.duplicate()
+			event.pressed = false
+			Input.parse_input_event(event)
+		_:
+			var controls = root.get_node("TouchControls")
+			gs.set_touch_active(true)
+			await process_frame
+			for button in ["pause", way]:
+				var at: Vector2 = controls.buttons()[button].rect.get_center()
+				for pressed in [true, false]:
+					Input.parse_input_event(_event(0, pressed, at))
+					await process_frame
+			if way == "restart":
+				while not (current_scene is Node3D and current_scene._level_ready):
+					await process_frame
+				await _press(KEY_ESCAPE)  # a key also puts the touch version away
+	await _menu_opens(1.0)
+	gs.set_touch_active(false)  # only now: the level left behind still listens until it is freed
+	await process_frame
+	var saved = load("res://Scripts/game_state.gd").new()
+	saved.save_path = TEST_SAVE
+	saved._load()
+	var best: float = saved.endless_best_dist
+	saved.free()
+	return best
+
+func _check_endless():
+	var gs = root.get_node("GameState")
+	root.size = Vector2i(1280, 720)
+	await _menu_opens(1.0)
+	current_scene._close_sub()
+	var kept: Array = gs.custom_idx.duplicate()
+	gs.custom_idx[0] = 6  # the seventh Length
+	gs.custom_idx[4] = 5  # the sixth Theme, The Bloom's number 6
+	current_scene._open_group(_world(current_scene, "gen"))
+	_check(current_scene._values[0].text == "Endless", "the last Length is Endless, not '%s'" % current_scene._values[0].text)
+	await _press(KEY_RIGHT)
+	_check(current_scene._values[0].text == "100", "after Endless, Length starts over")
+	await _press(KEY_LEFT)
+	current_scene._close_sub()
+
+	gs.endless_best_dist = 0.0
+	var far := 100.0
+	for way in ["Escape", "Q", "menu", "restart"]:
+		var best: float = await _endless_run(way, far)
+		_check(absf(best - far) < 1.0, "leaving an endless run by %s saves its %d m, not %d m" % [way, far, best])
+		_check(gs.is_endless and gs.selected_group == 6 and gs.endless_params.get("theme") == 6,
+				"Endless runs with the other settings, theme %d" % gs.selected_group)
+		current_scene._close_sub()
+		far += 100.0
+	gs.autopilot = true
+	var after: float = await _endless_run("Escape", 5000.0)
+	gs.autopilot = false
+	_check(absf(after - (far - 100.0)) < 1.0, "an autopilot run saves nothing, the best became %d m" % after)
+	current_scene._close_sub()
+	gs.custom_idx.assign(kept)
+	gs.menu_group = "grid"  # the checks after these open on The Grid
+
 func _check_settings(menu, settings: int):
 	var gs = root.get_node("GameState")
 	menu._open_group(settings)
@@ -323,15 +534,12 @@ func _check_settings(menu, settings: int):
 				return
 			_check_shown(menu, i, not was, "%s on its row" % OS.get_keycode_string(key))
 		await _press(KEY_DOWN)
-	var length: String = menu._values[4].text
-	await _press(KEY_RIGHT)
-	_check(menu._sub_labels[4].text == "> Length" and menu._values[4].text != length, "Right changes the custom track's length")
-	await _press(KEY_LEFT)
-	_check(menu._values[4].text == length, "Left changes it back")
 
+	menu._track = 1  # off the Controls row, which D would open
+	menu._place()
 	var ship: int = gs.ship_style
 	for key in range(KEY_A, KEY_Z + 1):
-		# Q goes back to the worlds, where V and L open other things
+		# Q goes back to the worlds, where letters choose and open other worlds
 		if key != KEY_Q:
 			await _press(key)
 			_check(gs.classical_mode, "%s turns classical mode off" % OS.get_keycode_string(key))
@@ -463,7 +671,9 @@ func _check_touch(menu):
 	root.size = Vector2i(1280, 720)
 	await process_frame
 	await process_frame
-	_check(menu._hint.text != "", "a computer's menu keeps its key hint")
+	menu._open_group(0)
+	_check(menu._hint.text != "", "a computer's menu keeps the key hint of an opened world")
+	menu._close_sub()
 	_check(not menu._buttons["music"].visible and not menu._buttons["back"].visible, "a computer's menu has no touch buttons")
 
 	gs.set_touch_active(true)
@@ -551,16 +761,21 @@ func _check_tablet_taps(menu):
 	music._player.stream_paused = not was_music
 	gs.sfx_enabled = was_sound
 	# After Back the rows stand beside the worlds and still take a tap
+	menu._open_group(_world(menu, "gen"))
+	await process_frame
+	_check(buttons["start"].visible, "Start shows with your own track")
+	menu._close_sub()
 	menu._open_group(menu.groups.size() - 1)
 	await process_frame
-	_check(buttons["start"].visible, "Start shows on the settings screen")
+	_check(not buttons["start"].visible, "the settings have nothing to start")
 	menu._close_sub()
 	var music_on := _is_on(0)
 	await _tap(menu, menu._sub_labels[1].get_global_rect().get_center())
 	_check_shown(menu, 0, not music_on, "a tap on its row beside the worlds")
 	music.toggle()
 
-# On a phone nothing scrolls and the settings' rows take a tap each
+# On a phone nothing scrolls and the rows of the settings and of your own track
+# take a tap each
 func _check_phone_taps(menu):
 	var gs = root.get_node("GameState")
 	await _resize(menu, Vector2i(750, 340) * 3, 3.0)
@@ -581,13 +796,15 @@ func _check_phone_taps(menu):
 		_check_shown(menu, i, not on, "a tap on its row")
 		await _tap(menu, menu._sub_labels[i + 1].get_global_rect().get_center())
 		_check_shown(menu, i, on, "a second tap on its row")
-	for row in [4, menu._sub_labels.size() - 1]:  # Length and Sharpness, one in each column
-		var custom: int = row - 4
-		var before: int = menu._cidx(custom)
+	await _tap(menu, menu._name_bands[_world(menu, "gen")].get_center())
+	for row in [0, 7]:  # Length and Sharpness, one in each column
+		var before: int = menu._cidx(row)
 		await _tap(menu, menu._sub_labels[row].get_global_rect().get_center())
-		_check(menu._cidx(custom) != before and menu._screen == menu.SCREEN_SETTINGS, "a tap on a custom track's row %d changes it" % row)
-		gs.custom_idx[custom] = before
-	_check(menu._buttons["start"].visible, "Start shows with the settings")
+		_check(menu._cidx(row) != before and menu._screen == menu.SCREEN_OWN, "a tap on your own track's row %d changes it" % row)
+		gs.custom_idx[row] = before
+	await _tap(menu, menu._sub_labels[8].get_global_rect().get_center())
+	_check(menu._sub_labels[8].text == "No track copied", "a tap on Paste with nothing copied says so, not '%s'" % menu._sub_labels[8].text)
+	_check(menu._buttons["start"].visible, "Start shows with your own track")
 
 # Where lists still scroll, a finger drags them and taps nothing
 func _check_scrolling(menu):
@@ -620,17 +837,17 @@ func _check_scrolling(menu):
 	await _drag(menu, rows.get_center(), Vector2(0, -menu._row_step * 2.3))
 	_check(menu._rows_top == 2 and menu._screen == menu.SCREEN_TRACKS, "dragging up moves the track list two rows")
 	_check(not menu._sub_labels[0].visible and menu._sub_labels[2].visible, "the rows follow the drag")
-	menu._open_group(menu.groups.size() - 1)
+	menu._open_group(_world(menu, "gen"))
 	await process_frame
 	await _drag(menu, menu._rows_rect.get_center(), Vector2(0, -menu._row_step * menu._sub_labels.size()))
 	var gs = root.get_node("GameState")
 	var sharpness: int = menu._cidx(7)
-	await _tap(menu, menu._sub_labels.back().get_global_rect().get_center())
-	_check(_chosen_row() == "Sharpness", "a tap chooses the last of the settings, not '%s'" % _chosen_row())
+	await _tap(menu, menu._sub_labels[7].get_global_rect().get_center())
+	_check(_chosen_row() == "Sharpness", "a tap chooses the last of the track settings, not '%s'" % _chosen_row())
 	gs.custom_idx[7] = sharpness
 	await _drag(menu, menu._rows_rect.get_center(), Vector2(0, menu._row_step * (menu._rows_top + 1.3)))
-	_check(_first_shown(menu._sub_labels) == "Controls",
-			"dragged one row past the first, the settings start at Controls, not %s" % _first_shown(menu._sub_labels))
+	_check(_first_shown(menu._sub_labels).trim_prefix("> ") == "Length",
+			"dragged one row past the first, your own track starts at Length, not %s" % _first_shown(menu._sub_labels))
 	menu._close_sub()
 
 func _check_resize_wait(menu):
@@ -695,7 +912,11 @@ func _check_size(menu, size: Vector2i, ratio: float):
 				% [size.x, size.y, ratio, menu._sub.text, menu._sub.get_line_count()])
 	for g in worlds:
 		menu._open_group(g)
-		var settings: bool = menu.groups[g]["kind"] == "settings"
+		var kind: String = menu.groups[g]["kind"]
+		var settings: bool = kind == "settings"
+		if kind == "own":
+			# The longest rows: both say they started no track
+			menu._source_note = ["No track copied", "Not a track file"]
 		if settings:
 			# The layout a key like M makes while an on/off row and its short hint show
 			menu._layout()
@@ -766,19 +987,16 @@ func _check_buttons(menu, ids: Array, ratio: float, problems: Array[String]):
 
 func _check_phone_state(menu, ratio: float, problems: Array[String]):
 	var sm = root.get_node("ScreenMode")
-	var settings: bool = menu.groups[menu._sel]["kind"] == "settings"
-	var tip: String = "" if settings else sm.tip()
+	var own_track: bool = menu.groups[menu._sel]["kind"] == "own"
+	var tip: String = "" if own_track else sm.tip()
 	if menu._hint.text.replace("\n", " ") != tip or menu._hint.is_visible_in_tree() != (tip != ""):
 		problems.append("the home-screen line reads '%s'" % menu._hint.text)
 	if menu._buttons["back"].visible:
 		problems.append("a phone has a Back button")
-	if settings:
-		_check_buttons(menu, ["start"], ratio, problems)
-		for id in ["music", "sound", "glow"]:
-			if menu._buttons[id].visible:
-				problems.append("the %s button doubles its settings row" % id)
-	else:
-		_check_buttons(menu, ["music", "sound", "glow"] + (["screen"] if sm.button_shown() else []), ratio, problems)
+	_check_buttons(menu, ["music", "sound", "glow"] + (["screen"] if sm.button_shown() else [])
+			+ (["start"] if own_track else []), ratio, problems)
+	if not own_track and menu._buttons["start"].visible:
+		problems.append("Start shows with nothing to start")
 	for i in range(1, menu._home_names.size()):
 		var apart: float = menu._name_bands[i].position.y - menu._name_bands[i - 1].position.y
 		if apart > 54.0 * ratio + 1.0 or absf(apart - menu._name_bands[0].size.y) > 1.0:

@@ -218,8 +218,9 @@ func _check_menu(gs):
 	menu._open_group(settings)
 	_check(await _heard(tick, _press.bind(KEY_DOWN)), "Down on the settings ticks")
 	_check(await _heard(tick, _press.bind(KEY_UP)), "Up on the settings ticks")
-	for i in 4:
-		await _press(KEY_DOWN)
+	await _press(KEY_ESCAPE)
+	var own := settings - 1
+	menu._open_group(own)
 	_check(not await _heard(tick, _press.bind(KEY_RIGHT)), "changing a value does not tick")
 	await _press(KEY_ESCAPE)
 
@@ -228,6 +229,10 @@ func _check_menu(gs):
 	await process_frame
 	var other: int = menu._sel - 1
 	_check(await _heard(tick, _touch.bind(menu, menu._name_bands[other].get_center())), "a tap on another world ticks")
+	menu._open_group(own)
+	await process_frame
+	var tunnels: Vector2 = menu._sub_labels[2].get_global_rect().get_center()
+	_check(await _heard(tick, _touch.bind(menu, tunnels)), "a tap on another track row ticks")
 	menu._open_group(settings)
 	await process_frame
 	var music: Vector2 = menu._sub_labels[1].get_global_rect().get_center()
@@ -258,3 +263,11 @@ func _check_menu(gs):
 	tick.stop()
 	_check(await _heard(sounds._start, menu._start_game), "starting a level plays the two notes")
 	_check(not tick.playing, "starting a level does not tick")
+	while not current_scene is Node3D:
+		await process_frame
+	change_scene_to_file("res://Scenes/MainMenu.tscn")
+	while not current_scene is Control:
+		await process_frame
+	menu = current_scene
+	menu._open_group(own)
+	_check(await _heard(sounds._start, menu._play_text.bind(FLAT_TRACK, 0)), "a pasted track starts with the two notes")

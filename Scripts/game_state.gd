@@ -44,7 +44,8 @@ var settings := {}
 var record_key := ""
 
 # Saves made while records were keyed by world number and place in the list,
-# for the levels and presets that still exist. An id is never given to another
+# for the levels and presets that had names when records took them; the menu no
+# longer lists the presets. An id is never given to another
 # level, so a record stays with its level when the list is reordered.
 const OLD_KEYS := {
 	"1_5": "nebula_cadence", "2_5": "solar_perihelion", "3_5": "dark_event_horizon",

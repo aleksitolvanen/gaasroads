@@ -316,6 +316,8 @@ func _create_hud():
 	_layout_hud()
 
 func _exit_tree():
+	# However a run is left: Esc, Q, or the pause panel's menu and restart
+	_save_endless_run()
 	StatusOverlay.set_hidden(false)
 
 # Speed, timer and hints at their keyboard sizes, or on a touch screen at no
@@ -1641,15 +1643,19 @@ func _on_ship_crashed():
 
 func _on_ship_exploded():
 	_fx.end_crash()
-	if GameState.is_endless and not GameState.autopilot:
-		var dist := absf(_ship.global_position.z)
-		GameState.save_endless_best(dist)
+	_save_endless_run()
 	GameState.elapsed_time = 0.0
 	_timer_running = false
 	if GameState.is_endless:
 		# Passed track has been freed, so start a fresh run on a new track
 		_reset_endless_track()
 	_ship.reset_ship()
+
+# The ship's own position: it has left the tree by the time the level does, and
+# the level stands at the origin
+func _save_endless_run():
+	if GameState.is_endless and not GameState.autopilot:
+		GameState.save_endless_best(absf(_ship.position.z))
 
 func _reset_endless_track():
 	var params: Dictionary = GameState.endless_params.duplicate()

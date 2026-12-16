@@ -27,9 +27,12 @@ func _process(_delta):
 	if scene and scene.name == "MainMenu":
 		out["controls"] = scene._controls != null
 		out["sel"] = scene._sel
+		out["rows"] = scene._sub_labels.map(func(label): return label.text)
 		out["names"] = scene._name_bands.map(rect)
 		out["cells"] = scene._cells.map(rect)
 		out["screen_button"] = rect.call(Rect2(scene._buttons["screen"].position, scene._buttons["screen"].size)) if scene._buttons["screen"].visible else []
 	elif scene:
 		out["ready"] = scene.get("_level_ready") == true
+		out["seed"] = GameState.gen_params.get("seed", -1)
+		out["track"] = GameState.generated_content
 	JavaScriptBridge.eval("window.gaasProbe = %s" % JSON.stringify(out))
