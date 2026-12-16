@@ -18,7 +18,7 @@ https://tolvanen.dev/gaasroads/
   easy one of 225 to 262 rows, one of 445 to 491 rows that goes from easy to
   medium, a medium one of 435 to 500 rows, one of 611 to 689 rows that goes
   from medium to hard, and a long, hard one of 858 to 975 rows
-- Parallax, a sixth track in Solar Burn: 652 rows whose road splits in a wide
+- Parallax, one more track in Solar Burn: 652 rows whose road splits in a wide
   Y, up to 92 m from edge to edge, with a fast, hard way on the left and an
   easier one on the right, and becomes one road again before the finish
 - PROCEDURAL, your own track: length up to 1000 rows or Endless, height,
