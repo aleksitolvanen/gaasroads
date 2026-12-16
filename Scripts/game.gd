@@ -4,8 +4,8 @@ var level_path: String
 
 const TILE_SIZE := 2.0
 const TILE_HEIGHT := 0.5
-# A level is at least this wide: its first column is centred on x = 0 and its
-# middle on ROAD_MIDDLE_X
+# A level is at least this wide. These ten columns are centred on x = 0 to 18
+# in every level, their middle on ROAD_MIDDLE_X
 const STANDARD_COLS := 10
 const ROAD_MIDDLE_X := 9.0
 # Rows one drawn mesh of a wide level's road spans
@@ -1125,8 +1125,9 @@ func _process_build_queue():
 		_build_next = 0
 		_draw_road_parts(level_node)
 
-# A wide level's bends are hundreds of small blocks, more than a phone should
-# draw one by one: each side of the road is one mesh per height and 40 rows
+# Both ways of a wide level's road are in view at once, and a phone pays for
+# every draw call: one mesh per height, side and 40 rows keeps them near a
+# ten-column level's
 func _draw_road_parts(level_node: Node3D):
 	for key in _road_parts:
 		var road := MeshInstance3D.new()
