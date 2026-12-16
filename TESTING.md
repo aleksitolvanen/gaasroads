@@ -380,23 +380,24 @@ tiles left out. Each run prints its own line and both must say `COMPLETABLE`.
 `--way`.
 
 Expected: all 19 authored levels report `COMPLETABLE`, Parallax once for each
-way, and the whole run takes about five minutes. The six short levels, of up
-to 262 rows, take two seconds or less each.
+way, and the whole run takes about six and a half minutes. The six short
+levels, of up to 262 rows, take about three seconds or less each, but `bloom_bud` about
+6 s and `dark_accretion` about 30 s.
 
 **Medium and long levels**: the second track of each group is 435 to 500 rows
 long and the third 858 to 975. A level of more than 400 rows is searched with
 a decision every 250 ms and a 300 s budget, the same as `--k 15 --budget 300`;
 either flag still sets its own half. At 50 ms decisions and 60 s the search
-runs out of its limits before the goal on `solar_transit`, `grid_bitstream`
-and `bloom_blossom` of the medium levels and on `solar_perihelion`,
+runs out of its limits before the goal on `grid_bitstream` and
+`bloom_blossom` of the medium levels and on `solar_perihelion`,
 `dark_event_horizon` and `bloom_dandelion_clock` of the long ones. A tape
 found at 15 ticks per input is also a run at 3 ticks, since each of its inputs
 is five 3-tick inputs in a row. Search times of the medium levels:
-`nebula_interlude`, `solar_transit`, `grid_bitstream` and `wreck_salvage` 1 to
-5 s, `bloom_blossom` about 15 s and `dark_photon_ring` 40 s. Of the long ones:
-`nebula_cadence` about 5 s, `solar_perihelion` 14 s, `dark_event_horizon`
-80 s, `grid_overclock` 5 s, `wreck_breakers_yard` 2 s and
-`bloom_dandelion_clock` 55 s. `solar_parallax`, between the two in length,
+`nebula_interlude`, `grid_bitstream` and `wreck_salvage` 1 to 5 s,
+`bloom_blossom` about 25 s, `dark_photon_ring` 50 s and `solar_transit` 65 s.
+Of the long ones: `nebula_cadence` about 5 s, `solar_perihelion` 13 s,
+`dark_event_horizon` 90 s, `grid_overclock` 7 s, `wreck_breakers_yard` 2 s and
+`bloom_dandelion_clock` 45 s. `solar_parallax`, between the two in length,
 takes 25 s for its left way and 15 s for its right.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
