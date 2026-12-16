@@ -1,6 +1,6 @@
 # Ship smoke test: flies a generated Worm-theme track on autopilot through a
-# twin-bore jump, a crash and the restart, then presses E once. Each check
-# states a point agreed for the ship's redesign:
+# twin-bore jump, a crash and the restart, then presses E once and ends on the
+# Hammer hull. Each check states a point agreed for the ship's redesign:
 #   - a fresh start shows the new hull: one mesh instance, at most four
 #     surfaces, under 1,000 triangles
 #   - banking turns only the drawn hull (roll up to 15 degrees, yaw up to 6,
@@ -9,6 +9,12 @@
 #     crash or a restart
 #   - a crash breaks the hull into separate flying pieces
 #   - the nine older hulls follow in the E cycle, with no banking and no lights
+# or for the owner's later ask, to tell the speed by the middle flame's color:
+#   - blue at 12, yellow at 21, red at 30 and a mix in between, with the engine
+#     glow in step, and blue again after a crash
+#   - Hammer, the one hull with a flame between two others, changes that one only
+#   - flames, engine glow and ribbons are drawn after Nebula Run's see-through
+#     road, which used to hide them now and then
 #
 # Run:  godot --headless --path . -s tests/smoke_ship.gd
 # Pass: "SHIP SMOKE OK", exit code 0.
@@ -27,8 +33,18 @@ const RIBBON_LIFE := 0.11  # seconds
 const RIBBON_SLACK := 0.3
 const ANGLE_EPS := 0.0005
 const DEADLINE_TICKS := 3600  # a passing run takes about 900
+# The colors agreed for a speed: core, middle and outer cone, engine glow
+const FLAME_AT := {
+	12: [Color(1, 1, 1), Color(0.4, 0.75, 1), Color(0.15, 0.35, 0.95), Color(0.35, 0.7, 1)],
+	21: [Color(1, 1, 0.72), Color(1, 0.95, 0.15), Color(1, 0.8, 0), Color(1, 0.85, 0.12)],
+	24: [Color(1, 0.97, 0.684), Color(1, 0.68, 0.09), Color(0.91, 0.368, 0), Color(1, 0.55, 0.084)],
+	30: [Color(1, 0.68, 0.56), Color(1, 0.1, 0.05), Color(0.85, 0, 0.03), Color(1, 0.08, 0.04)],
+}
+const FLAME_SPEEDS := [12, 21, 24, 30]
+const COLOR_EPS := 0.002
+const NEBULA_RUN := 1
 
-enum { LOAD, FLY_TO_JUMP, AFTER_JUMP, CRASHED, RESTARTED, OLD_HULL, DONE }
+enum { LOAD, FLY_TO_JUMP, AFTER_JUMP, CRASHED, RESTARTED, FLAME_COLORS, OLD_HULL, HAMMER, DONE }
 
 var _phase := LOAD
 var _tick := 0
@@ -121,6 +137,7 @@ func _physics_process(_delta) -> bool:
 			if _tick - _phase_tick == 30:
 				_check_pieces_fly()
 			if ship.visible:
+				_check_flame(ship, 0, 12, "after a crash")
 				_enter(RESTARTED)
 		RESTARTED:
 			_check_banking(ship)
@@ -131,6 +148,16 @@ func _physics_process(_delta) -> bool:
 				_check(signf(_roll_at_max) == -signf(_sideways_at_max), "hull rolls into the turn")
 				_check(_max_pitch > 0.05 or _min_pitch < -0.05, "hull pitched with climb or fall")
 				_check_limits(ship)
+				_check_drawn_after_road(ship)
+				_hold_speed(ship, FLAME_SPEEDS[0])
+				_enter(FLAME_COLORS)
+		FLAME_COLORS:
+			var i := _tick - _phase_tick - 1
+			_check_flame(ship, 0, FLAME_SPEEDS[i], "on the left")
+			_check_flame(ship, 1, FLAME_SPEEDS[i], "on the right")
+			if i + 1 < FLAME_SPEEDS.size():
+				_hold_speed(ship, FLAME_SPEEDS[i + 1])
+			else:
 				_press_e()
 				_enter(OLD_HULL)
 		OLD_HULL:
@@ -142,7 +169,14 @@ func _physics_process(_delta) -> bool:
 			_check(ship.rotation == Vector3.ZERO, "ship body stays level")
 			if _tick - _phase_tick == 150:
 				_check(ShipDesigns.STYLE_COUNT == 10, "E cycles ten hulls: the new one and the older nine")
-				_finish()
+				root.get_node("GameState").ship_style = ShipDesigns.STYLE_HAMMER
+				_hold_speed(ship, 30)
+				_enter(HAMMER)
+		HAMMER:
+			_check_flame(ship, 0, 12, "of Hammer's left side at full speed")
+			_check_flame(ship, 1, 30, "in Hammer's middle")
+			_check_flame(ship, 2, 12, "of Hammer's right side at full speed")
+			_finish()
 	return false
 
 func _process(delta) -> bool:
@@ -202,6 +236,37 @@ func _check_limits(ship):
 	turn = ship._visual.rotation
 	_check(absf(turn.x - MIN_PITCH) < ANGLE_EPS, "a fast fall pitches the hull -0.22 rad", ", found %.3f" % turn.x)
 	_check(ship.rotation == Vector3.ZERO, "ship body stays level at the limits")
+
+# The next tick draws the ship at exactly this speed
+func _hold_speed(ship, speed: float):
+	ship.acceleration = 0.0
+	ship.current_speed = speed
+
+# colors_of names the speed whose agreed colors the flame must show
+func _check_flame(ship, nozzle: int, colors_of: int, where: String):
+	var expected: Array = FLAME_AT[colors_of]
+	var found: Array = []
+	for cone in ship._exhaust.get_child(nozzle).get_children():
+		found.append(cone.mesh.material.albedo_color)
+	if ship._lights != null:
+		found.append(ship._lights._halos[nozzle].mesh.material.albedo_color)
+	_check(found.size() >= 3, "flame %s has three cones" % where)
+	for i in found.size():
+		var off := Vector3(found[i].r - expected[i].r, found[i].g - expected[i].g, found[i].b - expected[i].b)
+		_check(off.length() < COLOR_EPS, "flame %s, %s: the color agreed for speed %d" % [where, ["core", "middle cone", "outer cone", "engine glow"][i], colors_of],
+			", found %s against %s" % [found[i], expected[i]])
+
+func _check_drawn_after_road(ship):
+	# Loaded here: LevelFx names an autoload, which is not there yet when this
+	# script compiles
+	var level_fx: GDScript = load("res://Scripts/fx/level_fx.gd")
+	var road: int = level_fx.tile_material(NEBULA_RUN, 1, 0.0).render_priority
+	for holder in ship._exhaust.get_children():
+		for cone in holder.get_children():
+			_check(cone.mesh.material.render_priority > road, "flame is drawn after the road")
+	for halo in ship._lights._halos:
+		_check(halo.mesh.material.render_priority > road, "engine glow is drawn after the road")
+	_check(ship._lights.ribbon_material_in_use().render_priority > road, "ribbons are drawn after the road")
 
 # A ribbon holds at most RIBBON_LIFE of flight (or one frame, when a frame
 # takes longer than that), so its bounds are capped by the ship's top speeds

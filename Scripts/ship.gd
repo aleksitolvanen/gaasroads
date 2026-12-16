@@ -149,8 +149,8 @@ func _build_ship_mesh():
 	if _lights:
 		_lights.queue_free()
 		_lights = null
-	if spec.has("halo"):
-		_lights = ShipLights.new(spec.nozzles, spec.halo, spec.ribbon_tips, spec.ribbon)
+	if spec.has("ribbon_tips"):
+		_lights = ShipLights.new(spec.nozzles, spec.ribbon_tips, spec.ribbon)
 		_visual.add_child(_lights)
 
 func _physics_process(delta):
@@ -204,9 +204,9 @@ func _physics_process(delta):
 	if _exhaust:
 		if _hull_style != GameState.ship_style:
 			_build_ship_mesh()
-		_exhaust.update(speed_t)
+		_exhaust.update(speed_t, current_speed)
 		if _lights:
-			_lights.update(speed_t, _exhaust.flicker)
+			_lights.update(speed_t, current_speed, _exhaust.flicker)
 
 	var vel := Vector3(0, 0, -current_speed)
 

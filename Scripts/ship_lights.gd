@@ -18,6 +18,7 @@ const HALO_IDLE := 0.45       # share of full size at zero throttle
 static var _halo_texture: GradientTexture2D
 
 var _halos: Array[MeshInstance3D] = []
+var _halo_mat := halo_material()
 var _tips: Array = []
 var _ribbon_color: Color
 var _ribbon_strength := 0.0
@@ -53,6 +54,7 @@ static func halo_material() -> StandardMaterial3D:
 	# glow's size is its throttle gauge
 	mat.billboard_keep_scale = true
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.render_priority = ShipExhaust.DRAW_PRIORITY
 	return mat
 
 static func ribbon_material() -> StandardMaterial3D:
@@ -63,18 +65,18 @@ static func ribbon_material() -> StandardMaterial3D:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.render_priority = ShipExhaust.DRAW_PRIORITY
 	return mat
 
 func ribbon_material_in_use() -> StandardMaterial3D:
 	return _ribbon_mat
 
 # nozzles and tips are positions in the hull's space
-func _init(nozzles: Array, halo_color: Color, tips: Array, ribbon_color: Color):
-	var mat := halo_material()
-	mat.albedo_color = halo_color
+func _init(nozzles: Array, tips: Array, ribbon_color: Color):
+	_halo_mat.albedo_color = ShipExhaust.color_at(0.0, ShipExhaust.GLOW)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(HALO_SIZE, HALO_SIZE)
-	quad.material = mat
+	quad.material = _halo_mat
 	for nozzle in nozzles:
 		var halo := MeshInstance3D.new()
 		halo.mesh = quad
@@ -97,9 +99,11 @@ func _init(nozzles: Array, halo_color: Color, tips: Array, ribbon_color: Color):
 	_ribbon.mesh = _ribbon_mesh
 	add_child(_ribbon)
 
-# Called from ship._physics_process: throttle fraction 0..1 and the exhaust's
-# flicker for this tick, so the glow pulses with the plume
-func update(speed_t: float, flicker: float):
+# Called from ship._physics_process: throttle fraction 0..1, the speed in units
+# per second and the exhaust's flicker for this tick, so the glow pulses and
+# changes color with the plume
+func update(speed_t: float, speed: float, flicker: float):
+	_halo_mat.albedo_color = ShipExhaust.color_at(speed, ShipExhaust.GLOW)
 	var size := lerpf(HALO_IDLE, 1.0, speed_t) * (1.0 + flicker * 0.85)
 	for halo in _halos:
 		halo.visible = speed_t > 0.03

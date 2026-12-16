@@ -24,6 +24,8 @@ https://tolvanen.dev/gaasroads/
 - Track sharing: compact paste codes for generated tracks, raw text for the rest
 - ASCII text file-based level design
 - Speed control, jumping, lane-based elevation
+- The middle flame's color tells the speed: blue up to 12, white near 17, yellow
+  at 21, orange at 26 and red at full speed, 30
 - Per-group gravity tuning and visual themes
 - Track completion tracking
 - A finish gate at the end of every track, then a warp takeoff
