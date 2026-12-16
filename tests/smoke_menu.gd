@@ -478,8 +478,9 @@ func _endless_run(way: String, dist: float) -> float:
 				while not (current_scene is Node3D and current_scene._level_ready):
 					await process_frame
 				await _press(KEY_ESCAPE)  # a key also puts the touch version away
-			gs.set_touch_active(false)
 	await _menu_opens(1.0)
+	gs.set_touch_active(false)  # only now: the level left behind still listens until it is freed
+	await process_frame
 	var saved = load("res://Scripts/game_state.gd").new()
 	saved.save_path = TEST_SAVE
 	saved._load()
