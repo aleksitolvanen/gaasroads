@@ -104,11 +104,11 @@ draw nothing, so look at the menu in a window after changing
 and an endless run, sets off the finish and then the crash effects, and fails
 if anything on screen uses a material the GET READY warmup did not draw, or
 did not draw within an omni light's reach although one of the level's omni
-lights can reach it. The warmup of Dark Matter must have drawn the shaders of
-its ships and black hole, The Bloom's those of its plants and butterflies. A
-headless run compiles no shaders, so it proves the list, not the compile: a
-new effect material also needs one look at a real browser run with an empty
-cache.
+lights can reach it. The warmup of Solar Burn must have drawn the shader of the
+sun's arches, Dark Matter's those of its ships and black hole, The Bloom's
+those of its plants and butterflies. A headless run compiles no shaders, so it
+proves the list, not the compile: a new effect material also needs one look at a
+real browser run with an empty cache.
 
 `smoke_effects.gd` checks where the finish gate stands (4 m past the last
 row, centred on that row's tiles, on its top, no collision body, none in
@@ -156,9 +156,11 @@ Pass: `TILE MATERIALS OK`, exit code 0. A headless run draws nothing, so after
 changing a tile shader look at its world in a window, and check that a block's
 edges still stand out against its side and the sky.
 
-### 3-2. Scenery of Dark Matter and The Bloom — `tests/test_scenery.gd`
+### 3-2. Scenery of Solar Burn, Dark Matter and The Bloom — `tests/test_scenery.gd`
 
-Loads the three levels of both worlds. In Dark Matter: a fleet every 400 m
+Loads every level of the three worlds. In Solar Burn: one node of arches on the
+sun, drawn once, at the sun's own centre and sized to its radius, so a level
+that moves the sun keeps them on it. In Dark Matter: a fleet every 400 m
 from 200 m in, on alternate sides, the first on the right (1, 2 and 4 fleets);
 each one dreadnought, four cruisers and two collectors, 74 to 96 m from the
 road's middle and 2 to 20 m above the road; no ship within 15 m of the road's
@@ -170,7 +172,7 @@ part of a plant within 6 m of the road's side, its sway in the wind included;
 vine arches 190 to 250 m apart that cross the road 25 m or more above the
 tallest tile; every stem reaching 62 m below the road, where the shader has
 thinned it to nothing; islands, butterflies, coloured pollen and one flower
-behind the finish; and no other mesh, so no floor. In both worlds only the
+behind the finish; and no other mesh, so no floor. In all three worlds only the
 track and the ship may be collision bodies.
 
     godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
@@ -178,8 +180,10 @@ track and the ship may be collision bodies.
 Pass: `SCENERY OK`, exit code 0. Headless Godot keeps no instance transforms,
 so the test reads where the plants stand from `BloomGarden.layout()` and
 holds the scene's MultiMeshes to it by kind and count. It draws nothing:
-after changing a scenery mesh or one of `hull`, `black_hole`, `flora` and
-`flutter.gdshader`, look at the world in a window, with glow on and off.
+after changing a scenery mesh or one of `sun_flares`, `hull`, `black_hole`,
+`flora` and `flutter.gdshader`, look at the world in a window, with glow on and
+off. The arches' shader moves and places them: the tallest stays under 30 m,
+14 m on the road's side, and none comes within 35 m of the road.
 
 ### 3a. Lighter web page — `tests/test_web_page.gd`, `tests/test_publish_web.py`
 

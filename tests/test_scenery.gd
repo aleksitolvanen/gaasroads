@@ -1,7 +1,12 @@
-# Scenery of Dark Matter and The Bloom. Source: the owner's ask for nicer,
-# more complex Dark Matter ships and a colourful Bloom with slimmer flowers
-# and no floor, and the plan accepted for it.
+# Scenery of Solar Burn, Dark Matter and The Bloom. Sources: the owner's ask
+# for solar flares, "those arches coming from sun", and the one for nicer, more
+# complex Dark Matter ships and a colourful Bloom with slimmer flowers and no
+# floor, and the plans accepted for both.
 #
+# Solar Burn
+# - On every level the sun has its arches: one node, drawn once, at the sun's
+#   centre wherever the level puts the sun, its feet on a star of the sun's
+#   size.
 # Dark Matter
 # - A fleet stands beside the road every 400 m from 200 m in, on alternate
 #   sides, the first on the right: 1, 2 and 4 fleets on the three levels.
@@ -23,12 +28,14 @@
 # - A vine arch every 190 to 250 m; islands, butterflies, coloured pollen and
 #   the flower behind the finish are there; the floor, fungi and rings are
 #   not.
-# Both worlds: the scenery has no collision body.
+# All three worlds: the scenery has no collision body.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
 # Pass: "SCENERY OK", exit code 0.
 extends SceneTree
 
+# The world's prefix in Levels/
+const SOLAR_PREFIX := "solar_"
 # level, fleets
 const DARK_LEVELS := [["dark_accretion", 1], ["dark_photon_ring", 2], ["dark_event_horizon", 4]]
 const BLOOM_LEVELS := ["bloom_bud", "bloom_blossom", "bloom_dandelion_clock"]
@@ -118,6 +125,10 @@ func _screen_share(cam: Transform3D, fov_deg: float, centre: Vector3, width: flo
 func _run():
 	_fleet = load("res://Scripts/fx/dark_fleet.gd")
 	_garden = load("res://Scripts/fx/bloom_garden.gd")
+	var solar := Array(DirAccess.get_files_at("res://Levels")).filter(func(f: String) -> bool: return f.begins_with(SOLAR_PREFIX) and f.ends_with(".txt"))
+	_check(not solar.is_empty(), "Levels/ holds no Solar Burn level")
+	for file: String in solar:
+		await _check_solar(file.get_basename())
 	for spec in DARK_LEVELS:
 		await _check_dark(spec[0], spec[1])
 	for level in BLOOM_LEVELS:
@@ -128,6 +139,29 @@ func _run():
 	else:
 		print("SCENERY OK")
 		quit(0)
+
+func _check_solar(level: String):
+	var game: Node = await _load(2, level)
+	_check_no_bodies(game, level)
+	var suns: Array[MeshInstance3D] = []
+	for node: MeshInstance3D in game.find_children("*", "MeshInstance3D", true, false):
+		if _shader_name(node.get_active_material(0)) == "sun_surface":
+			suns.append(node)
+	var flares: Array[MultiMeshInstance3D] = []
+	for node: MultiMeshInstance3D in game.find_children("*", "MultiMeshInstance3D", true, false):
+		if _shader_name(node.multimesh.mesh.surface_get_material(0)) == "sun_flares":
+			flares.append(node)
+	_check(suns.size() == 1 and flares.size() == 1, "%s: %d suns and %d nodes of arches, expected one of each" % [level, suns.size(), flares.size()])
+	if suns.size() != 1 or flares.size() != 1:
+		return
+	var multi := flares[0].multimesh
+	_check(flares[0].is_visible_in_tree() and multi.instance_count > 0 and multi.mesh.get_surface_count() == 1, "%s: the arches are %d ribbons of %d surfaces, visible: %s, expected one draw of some" % [level, multi.instance_count, multi.mesh.get_surface_count(), flares[0].is_visible_in_tree()])
+	var apart := flares[0].global_position.distance_to(suns[0].global_position)
+	_check(apart < 0.01, "%s: the arches' centre is %.2f m from the sun's, expected the same place" % [level, apart])
+	var star_r: float = multi.mesh.surface_get_material(0).get_shader_parameter("star_r")
+	var sun_r := (suns[0].mesh as SphereMesh).radius
+	_check(is_equal_approx(star_r, sun_r), "%s: the arches stand on a star of %.1f m radius, the sun's is %.1f" % [level, star_r, sun_r])
+	print("%s: %d ribbons of arches on the sun at %s" % [level, multi.instance_count, suns[0].global_position])
 
 func _check_dark(level: String, expected_fleets: int):
 	var game: Node = await _load(3, level)
