@@ -187,18 +187,22 @@ Real touch events on the real ship and Game scene at 844 x 390 points and 3
 dots per point: the stick's dead zones and the slanted-push rule, the right
 half jumping and holding like Space, several fingers lifting independently,
 pause/restart/menu/go-on, a phone turned mid-level (held fingers let go and the
-level goes on), and speed and timer text of
-at least 14 points inside a notch's safe area. Also checks that the keyboard
-HUD keeps its old sizes and places.
+level goes on), a speed number that asks for
+14 points and timer text of at least 14 points inside a notch's safe area. Also
+checks the key hints and the timer on the cockpit's dark screen with a
+keyboard, also after the window is resized.
 
     godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
 
 Pass: `TOUCH CONTROLS OK`. About 2 seconds of fixed-step time per run.
 
-### 3b2. Cockpit speed needle — `tests/test_cockpit_needle.gd`
+### 3b2. Cockpit speed meters — `tests/test_cockpit_needle.gd`
 
 Checks that the needle on the cockpit's right dial points lower left at speed 0,
-straight up at 15 and lower right at 30.
+straight up at 15 and lower right at 30, stays on the dial's face at every
+speed and stretches with the picture. The lamps, number and timer are drawn
+only: after moving them, look at the game in a wide, a 4:3 and a sideways phone
+window.
 
     godot --headless --audio-driver Dummy --path . -s tests/test_cockpit_needle.gd
 

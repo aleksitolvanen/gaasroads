@@ -209,6 +209,23 @@ def flat(m,s):
     x,y=f.l(*m((438,775))); label(f,x,y,'GR-07' if s>0 else 'NO STEP',.019,INKL if STYLE=='steel' else plain('cream',(.6,.55,.46),.6),.0136)
     for u,v in ((360,688),(360,772),(536,698),(536,760),(502,789),(376,789)): x,y=f.l(*m((u,v))); screw(f,x,y,.010,.005,STEEL,DARK)
 both(flat)
+# ---------- speed meter slot on the ledge, above the middle dial: the game lights it
+# Its windows sit where Scripts/cockpit_meters.gd draws the lamps and number.
+PIT=plain('pit',(.003,.003,.004),.95)
+def slot():
+    # the slot's screws take random turns; restoring the state keeps everything after it as it was
+    st=random.getstate()
+    sp=Plane((W/2,646,1.47),(W/2+100,646,1.47),(W/2,660,1.462))
+    def ch(u0,v0,u1,v1,c): return [(u0+c,v0),(u1-c,v0),(u1,v0+c),(u1,v1-c),(u1-c,v1),(u0+c,v1),(u0,v1-c),(u0,v0+c)]
+    def glass(u0,v0,u1,v1,c=2.2,b=2.6):
+        o=sp.ls(ch(u0-b,v0-b,u1+b,v1+b,c+1)); i=sp.ls(ch(u0,v0,u1,v1,c)); ringprism(sp,o,i,.010,.0205,STEEL,.0016)
+        prism(sp,i,.004,.0152,PIT,0)
+    prism(sp,sp.ls([(530,639),(676,639),(684,625.5),(744,625.5),(752,639),(898,639),(902,643),(902,663),(526,663),(526,643)]),-.05,.013,LIT,.004)
+    glass(566,642.5,675,655.5); glass(753,642.5,862,655.5); glass(687,629.5,741,657)
+    x,y=sp.l(545.5,649.5); label(sp,x,y,'SPEED',.0125,INK,.0134)
+    x,y=sp.l(883,649.5); screw(sp,x,y,.013,.0060,STEEL,DARK)
+    random.setstate(st)
+slot()
 # ---------- centre console with three dials
 cc=Plane((W/2,664,1.36),(W/2+100,664,1.36),(W/2,756,1.25))
 Q=lambda pts,h0,h1,mat,b=.004: prism(cc,cc.ls(pts),h0,h1,mat,b)
