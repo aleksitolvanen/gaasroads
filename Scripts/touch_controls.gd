@@ -325,10 +325,11 @@ class TouchView extends Control:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
 			var tip: String = ScreenMode.tip()
 			if tip != "":
-				var low: Rect2 = t.buttons()["menu"].rect
+				# Above the panel: under it the line would cross the speed and time
+				var top: Rect2 = t.buttons()["resume"].rect
 				var tfs: int = t.text_px(14.0)
 				var tw := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_CENTER, -1, tfs).x
-				draw_string(font, Vector2(maxf(0.0, (size.x - tw) * 0.5), low.end.y + tfs * 1.6), tip, HORIZONTAL_ALIGNMENT_LEFT, size.x, tfs, Color(0.8, 0.85, 0.95))
+				draw_string(font, Vector2(maxf(0.0, (size.x - tw) * 0.5), top.position.y - tfs * 0.9), tip, HORIZONTAL_ALIGNMENT_LEFT, size.x, tfs, Color(0.8, 0.85, 0.95))
 		else:
 			_draw_stick(t, d, base, lit, edge)
 			_draw_jump(t, d, font, base, lit, edge)
