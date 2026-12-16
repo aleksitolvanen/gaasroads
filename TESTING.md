@@ -57,9 +57,8 @@ the shader warmup draws every material each theme shows.
 Each prints `... SMOKE OK` on success.
 
 `smoke_dark.gd` loads Dark Matter's short level: the ship stays frozen behind
-GET READY and then flies, and the eight fighters, in their new shape, stand
-and circle where they did before Dark Matter got its warfleets, with lasers
-in flight.
+GET READY and then flies, and the eight fighters stand at their fixed places
+or circle above the ship at their four heights, with lasers in flight.
 
 `smoke_menu.gd` opens every menu screen, launches a track, switches music,
 sounds and glow by their settings rows, keys and touch buttons (the row, the

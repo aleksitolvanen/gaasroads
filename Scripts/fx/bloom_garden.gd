@@ -11,9 +11,8 @@ extends RefCounted
 # A plant's axis stands at least this far from the road's side
 const NEAREST := 16.0
 # and no part of it comes nearer than this, swaying included. Only a vine
-# arch crosses the road, ARCH_CLEAR metres or more above the tallest tile.
+# arch crosses the road, 25 m or more above the tallest tile.
 const CLEAR := 6.0
-const ARCH_CLEAR := 25.0
 # How far flora.gdshader's wind carries a plant's free end to one side, in
 # metres for a plant of scale 1
 const SWAY := 1.4
@@ -358,7 +357,7 @@ static func _island(k: SceneryKit, rng: RandomNumberGenerator, variant: int):
 		k.petal(Vector3(cos(a) * d * squash.x, 0.4, sin(a) * d * squash.y), out, Vector3.UP, rng.randf_range(1.2, 2.2), 0.3, 1.2, -0.7, 2, LEAF_A, LEAF_B, 0.3, 0.1, 0.0, 0.35)
 
 # The arch's circle, and the angle from its top within which a part of it can
-# come over the road or within CLEAR of its side, however build() stands it
+# come over the road or within CLEAR of its side, however layout() stands it
 const _ARCH_RADIUS := 50.0
 const _ARCH_OVER_ROAD := 22.0
 
@@ -475,11 +474,10 @@ static func mesh(kind: String) -> ArrayMesh:
 
 # ---------------- the garden ----------------
 
-# Stands the whole garden under root. z_min is the far end of the scenery.
-# Returns the mother bloom's node, which the caller makes breathe.
 # Where every plant, island and arch of a garden reaching to z_min stands:
 # [kind, chunk] -> [[transform, custom colour], ...], a chunk being CHUNK
-# metres of the road. The same garden every time.
+# metres of the road. z_min is the far end of the scenery. The same garden
+# every time.
 static func layout(z_min: float) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0xB100
@@ -531,7 +529,7 @@ static func layout(z_min: float) -> Dictionary:
 	return placed
 
 # Plants the garden under root and returns the mother bloom, standing at
-# bloom_pos
+# bloom_pos, which the caller makes breathe
 static func build(root: Node3D, z_min: float, bloom_pos: Vector3) -> Node3D:
 	var placed := layout(z_min)
 	for key: Array in placed:

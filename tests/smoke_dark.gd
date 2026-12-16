@@ -48,7 +48,7 @@ func _process(_delta) -> bool:
 		var shape: Mesh = load("res://Scripts/fx/dark_fleet.gd").mesh("fighter")
 		for i in game._fighters.size():
 			var fighter: MeshInstance3D = game._fighters[i]
-			assert(fighter.mesh == shape, "fighter %d is not in the new shape" % i)
+			assert(fighter.mesh == shape, "fighter %d is not drawn with the fleet's fighter mesh" % i)
 			if i < STANDING.size():
 				assert(fighter.global_position.distance_to(STANDING[i]) < 0.001, "fighter %d stands at %s, expected %s" % [i, fighter.global_position, STANDING[i]])
 		_t_ready = Time.get_ticks_msec()

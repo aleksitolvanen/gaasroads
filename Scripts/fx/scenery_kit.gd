@@ -14,8 +14,6 @@ extends RefCounted
 # the first column centred on x = 0
 const ROAD_LEFT := -1.0
 const ROAD_RIGHT := 19.0
-# The tallest tile's top; the road's lowest is at 0
-const ROAD_TOP := 4.5
 
 var xf := Transform3D.IDENTITY
 var glow := 0.0
@@ -28,9 +26,6 @@ var _c := PackedColorArray()
 var _uv := PackedVector2Array()
 var _uv2 := PackedVector2Array()
 var _i := PackedInt32Array()
-
-func tri_count() -> int:
-	return _i.size() / 3
 
 func _add(p: Vector3, n: Vector3, col: Color, uv: Vector2, w: float):
 	_p.append(xf * p)
