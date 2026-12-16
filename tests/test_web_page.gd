@@ -1,6 +1,6 @@
 # The lighter web page, from the task "make the GaasRoads web page light enough
 # for phones": glow starts off on a touch screen and on a computer, and on the
-# web a landing thud is spaced so repeated sample playback cannot pile up (Godot
+# web a landing thud and a jump sound are each spaced so repeated sample playback cannot pile up (Godot
 # issue 116750). Both are read straight from the code that decides them.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/test_web_page.gd
@@ -29,6 +29,13 @@ func _initialize():
 	# The computer's version keeps every thud
 	for t in 5:
 		_check(ship.land_sound_due(false, 20000 + t), "thud %d plays off the web" % t)
+	# Held Space lands and jumps on one tick, so neither may hold back the other
+	_check(ship.land_sound_due(true, 30000) and ship.jump_sound_due(true, 30000),
+			"a landing and a jump that start together both play on the web")
+	_check(not ship.jump_sound_due(true, 30100), "a jump sound 100 ms after another is dropped on the web")
+	_check(ship.jump_sound_due(true, 30300), "a jump sound 300 ms after the last played one plays on the web")
+	for t in 5:
+		_check(ship.jump_sound_due(false, 40000 + t), "jump sound %d plays off the web" % t)
 	ship.free()
 
 	if _failed:
