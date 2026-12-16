@@ -24,11 +24,7 @@ const _FALLBACK_LEVEL := [
 var _camera: Camera3D
 var _ship: CharacterBody3D
 var _bg_quad: MeshInstance3D
-var _speed_gauge: ProgressBar
-var _needle: CockpitNeedle
-var _speed_label: Label
-var _gauge_container: Control
-var _speed_title: Label
+var _meters: CockpitMeters
 var _share_hint: Label
 var _hud_canvas: CanvasLayer
 var _level_end_z := -1000.0
@@ -145,10 +141,7 @@ func _process(delta):
 	if not GameState.is_endless and not _finishing and ship_pos.z < _level_end_z - 5.0:
 		_start_finish()
 
-	_speed_gauge.value = _ship.current_speed
-	if _needle:
-		_needle.speed = _ship.current_speed
-	_speed_label.text = "%d" % _ship.current_speed
+	_meters.speed = _ship.current_speed
 
 	# Timer
 	if not _timer_running and _level_ready and _ship.current_speed > 0 and not _finishing:
@@ -239,65 +232,9 @@ func _create_hud():
 		cockpit_rect.stretch_mode = TextureRect.STRETCH_SCALE
 		cockpit_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		canvas.add_child(cockpit_rect)
-		_needle = CockpitNeedle.new()
-		canvas.add_child(_needle)
 
-	var gauge_container := Control.new()
-	_gauge_container = gauge_container
-	gauge_container.anchor_left = 0.5
-	gauge_container.anchor_right = 0.5
-	gauge_container.anchor_top = 1
-	gauge_container.anchor_bottom = 1
-	gauge_container.offset_left = -80
-	gauge_container.offset_right = 80
-	gauge_container.offset_top = -55
-	gauge_container.offset_bottom = -15
-	canvas.add_child(gauge_container)
-
-	var speed_title := Label.new()
-	_speed_title = speed_title
-	speed_title.text = "SPEED"
-	speed_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	speed_title.anchor_right = 1
-	speed_title.offset_bottom = 18
-	speed_title.add_theme_color_override("font_color", Color(0.9, 0.8, 0.5))
-	speed_title.add_theme_font_size_override("font_size", 12)
-	gauge_container.add_child(speed_title)
-
-	_speed_gauge = ProgressBar.new()
-	_speed_gauge.min_value = 0
-	_speed_gauge.max_value = 30
-	_speed_gauge.value = 12
-	_speed_gauge.show_percentage = false
-	_speed_gauge.anchor_left = 0
-	_speed_gauge.anchor_right = 1
-	_speed_gauge.offset_top = 18
-	_speed_gauge.offset_bottom = 32
-	var gauge_bg := StyleBoxFlat.new()
-	gauge_bg.bg_color = Color(0.05, 0.05, 0.15)
-	gauge_bg.corner_radius_bottom_left = 2
-	gauge_bg.corner_radius_bottom_right = 2
-	gauge_bg.corner_radius_top_left = 2
-	gauge_bg.corner_radius_top_right = 2
-	_speed_gauge.add_theme_stylebox_override("background", gauge_bg)
-	var gauge_fill := StyleBoxFlat.new()
-	gauge_fill.bg_color = Color(0.2, 0.6, 1.0)
-	gauge_fill.corner_radius_bottom_left = 2
-	gauge_fill.corner_radius_bottom_right = 2
-	gauge_fill.corner_radius_top_left = 2
-	gauge_fill.corner_radius_top_right = 2
-	_speed_gauge.add_theme_stylebox_override("fill", gauge_fill)
-	gauge_container.add_child(_speed_gauge)
-
-	_speed_label = Label.new()
-	_speed_label.text = "12"
-	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_speed_label.anchor_right = 1
-	_speed_label.offset_top = 32
-	_speed_label.offset_bottom = 50
-	_speed_label.add_theme_color_override("font_color", Color(0.9, 0.8, 0.5))
-	_speed_label.add_theme_font_size_override("font_size", 14)
-	gauge_container.add_child(_speed_label)
+	_meters = CockpitMeters.new()
+	canvas.add_child(_meters)
 
 	# Share hint
 	var share_hint := Label.new()
@@ -324,7 +261,7 @@ func _create_hud():
 	_timer_label.offset_bottom = -55
 	_timer_label.anchor_top = 1
 	_timer_label.anchor_bottom = 1
-	_timer_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.85, 0.8))
+	_timer_label.add_theme_color_override("font_color", Color(1.0, 0.80, 0.42))
 	_timer_label.add_theme_font_size_override("font_size", 14)
 	canvas.add_child(_timer_label)
 
@@ -354,6 +291,9 @@ func _create_hud():
 	_warm_bar.offset_right = 80
 	_warm_bar.offset_top = 52
 	_warm_bar.offset_bottom = 56
+	var gauge_bg := StyleBoxFlat.new()
+	gauge_bg.bg_color = Color(0.05, 0.05, 0.15)
+	gauge_bg.set_corner_radius_all(2)
 	_warm_bar.add_theme_stylebox_override("background", gauge_bg)
 	var warm_fill := StyleBoxFlat.new()
 	warm_fill.bg_color = Color(0.9, 0.8, 0.5)
@@ -361,6 +301,7 @@ func _create_hud():
 	_warm_bar.visible = false
 	canvas.add_child(_warm_bar)
 	GameState.touch_active_changed.connect(_layout_hud)
+	get_viewport().size_changed.connect(_layout_hud)
 	_layout_hud()
 
 func _exit_tree():
@@ -373,35 +314,21 @@ func _layout_hud():
 	var touch: bool = GameState.touch_active
 	var d: float = TouchControls.dots() if touch else 1.0
 	var m: Vector4 = TouchControls.margins() if touch else Vector4.ZERO
-	var big := touch and d > 1.0
-	var fs := func(px: int) -> int: return TouchControls.text_px(float(px)) if big else px
-	_speed_title.add_theme_font_size_override("font_size", fs.call(12))
-	_speed_label.add_theme_font_size_override("font_size", fs.call(14))
-	_timer_label.add_theme_font_size_override("font_size", fs.call(14))
-	# Big text makes its rows as tall as it needs; at keyboard size they keep the old 18, 14, 18 and 17
-	var title_h := 18.0 * d
-	var label_h := 18.0 * d
-	var timer_h := 17.0 * d
-	if big:
-		title_h = maxf(title_h, _speed_title.get_minimum_size().y)
-		label_h = maxf(label_h, _speed_label.get_minimum_size().y)
-		timer_h = maxf(timer_h, _timer_label.get_minimum_size().y)
-	var content_h := title_h + 14.0 * d + label_h
-	# The speed number ends 5 above the bottom edge, or above the home bar
-	var top := -maxf(5.0 * d, m.w) - content_h
-	_gauge_container.offset_left = -80 * d
-	_gauge_container.offset_right = 80 * d
-	_gauge_container.offset_top = top
-	_gauge_container.offset_bottom = top + 40 * d
-	_speed_title.offset_bottom = title_h
-	_speed_gauge.offset_top = title_h
-	_speed_gauge.offset_bottom = title_h + 14 * d
-	_speed_label.offset_top = title_h + 14 * d
-	_speed_label.offset_bottom = content_h
-	_timer_label.offset_left = -60 * d
-	_timer_label.offset_right = 60 * d
-	_timer_label.offset_top = top - timer_h
-	_timer_label.offset_bottom = top
+	_meters.min_text = float(TouchControls.text_px(0.0)) if touch else 0.0
+	# The timer has the dark screen under the dials to itself
+	var view := get_viewport().get_visible_rect().size
+	var fs := maxi(14, roundi(view.y * 0.032))
+	if touch:
+		fs = maxi(fs, TouchControls.text_px(14.0))
+	_timer_label.add_theme_font_size_override("font_size", fs)
+	var need := _timer_label.get_minimum_size()
+	var top := view.y * 0.885
+	var bottom := view.y - maxf(5.0, m.w)
+	var y := (top + bottom) * 0.5
+	_timer_label.offset_left = -need.x
+	_timer_label.offset_right = need.x
+	_timer_label.offset_top = y - need.y * 0.5 - view.y
+	_timer_label.offset_bottom = y + need.y * 0.5 - view.y
 	# The key hints mean nothing without a keyboard
 	_share_hint.visible = not touch
 	_share_hint.offset_left = maxf(10.0 * d, m.x)

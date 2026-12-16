@@ -2,8 +2,8 @@
 # and gives gas or brake, the right half of the screen jumps and holding it
 # acts as a held Space, and every finger keeps its own role while others lift.
 # Flies the real Ship.tscn over a flat floor with real touch events, then opens
-# the real Game scene for the buttons, a phone turned mid-level and the cockpit
-# text at 3 dots per point beside a notch.
+# the real Game scene for the buttons, a phone turned mid-level and the cockpit's
+# timer, with a keyboard and at 3 dots per point beside a notch.
 #
 # Run:  godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_touch_controls.gd
 # Pass: "TOUCH CONTROLS OK", exit code 0.
@@ -211,6 +211,14 @@ func _tap(pos: Vector2, index := 9):
 	await _touch(index, pos, false)
 	await process_frame
 
+# The dark screen under the dials is the lowest 11.5 % of the window, in the middle
+func _check_timer(game, window: Vector2i, font_size: int):
+	var l: Label = game._timer_label
+	var rect := l.get_global_rect()
+	var got := l.get_theme_font_size("font_size")
+	_check(got == font_size, "%s: timer text is %d px, expected %d" % [window, got, font_size])
+	_check(absf(rect.get_center().x - window.x * 0.5) <= 1.0 and rect.position.y >= window.y * 0.885 - 1.0 and rect.end.y <= window.y, "%s: timer on the dark screen, got %s" % [window, rect])
+
 func _check_game():
 	var gs = root.get_node("GameState")
 	var status = root.get_node("StatusOverlay")
@@ -225,13 +233,17 @@ func _check_game():
 	_check(await _wait_ready(game), "the Game scene reaches ready")
 	var ship = game.get_node("Ship")
 
-	# Keyboard view as before: keyboard sizes and offsets, the key hints shown
+	# Keyboard view: the key hints at their old size and place, the timer on the dark screen
 	var hint: Label = game._share_hint
 	_check(hint.visible and hint.get_theme_font_size("font_size") == 11 and is_equal_approx(hint.offset_left, 10.0), "keyboard game: share hint shown at its old size and place")
-	_check(game._speed_label.get_theme_font_size("font_size") == 14 and game._speed_title.get_theme_font_size("font_size") == 12, "keyboard game: speed text at 12 and 14")
-	_check(is_equal_approx(game._gauge_container.offset_bottom, -15.0) and is_equal_approx(game._gauge_container.offset_left, -80.0), "keyboard game: gauge where it was")
-	_check(is_equal_approx(game._timer_label.offset_top, -72.0) and is_equal_approx(game._timer_label.offset_bottom, -55.0), "keyboard game: timer where it was")
-	_check(is_equal_approx(game._speed_gauge.offset_top, 18.0) and is_equal_approx(game._speed_label.offset_bottom, 50.0) and is_equal_approx(game._gauge_container.offset_top, -55.0), "keyboard game: gauge rows where they were")
+	_check(game._meters.min_text == 0.0, "keyboard game: the speed number has no point floor")
+	_check_timer(game, PHONE, 37)
+	# 3.2 % of the window's height, and never under 14 px
+	for shape in [[Vector2i(1024, 768), 25], [Vector2i(640, 360), 14], [PHONE, 37]]:
+		root.size = shape[0]
+		await process_frame
+		await process_frame
+		_check_timer(game, shape[0], shape[1])
 	_check(status._label.visible, "keyboard game: status line shown")
 
 	# First touch: touch-sized text clear of the notch and home bar
@@ -239,15 +251,13 @@ func _check_game():
 	await _touch(1, Vector2(300, 700), false)
 	_check(gs.touch_active, "touch in the game shows the controls")
 	var safe := Rect2(NOTCH.x * DOTS, NOTCH.y * DOTS, PHONE.x - (NOTCH.x + NOTCH.z) * DOTS, PHONE.y - (NOTCH.y + NOTCH.w) * DOTS)
-	for pair in [["speed", game._speed_label], ["speed title", game._speed_title], ["timer", game._timer_label]]:
-		var l: Label = pair[1]
-		_check(l.get_theme_font_size("font_size") >= 14.0 * DOTS, "%s text is at least 14 points: %d px" % [pair[0], l.get_theme_font_size("font_size")])
-		var used := Rect2(l.get_global_rect().get_center() - l.get_minimum_size() * 0.5, l.get_minimum_size())
-		_check(safe.encloses(used), "%s sits inside the safe area: %s not in %s" % [pair[0], used, safe])
+	var l: Label = game._timer_label
+	_check(l.get_theme_font_size("font_size") >= 14.0 * DOTS, "timer text is at least 14 points: %d px" % l.get_theme_font_size("font_size"))
+	var used := Rect2(l.get_global_rect().get_center() - l.get_minimum_size() * 0.5, l.get_minimum_size())
+	_check(safe.encloses(used), "timer sits inside the safe area: %s not in %s" % [used, safe])
 	_check(not hint.visible, "the key hints are hidden on touch")
 	_check(not status._label.visible, "the status line is hidden on touch")
-	var gauge_rect: Rect2 = game._speed_gauge.get_global_rect()
-	_check(safe.encloses(gauge_rect), "the speed bar sits inside the safe area")
+	_check(game._meters.min_text == 14.0 * DOTS, "the speed number asks for 14 points: %s px" % game._meters.min_text)
 	_check(ship.get_parent() == game and not _tc.buttons().is_empty(), "buttons are offered in the game")
 
 	# Every control sits inside the safe area too
