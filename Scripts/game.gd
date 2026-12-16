@@ -31,6 +31,8 @@ var _camera: Camera3D
 var _ship: CharacterBody3D
 var _bg_quad: MeshInstance3D
 var _meters: CockpitMeters
+var _cockpit: TextureRect
+var _dash: CockpitDash  # in _cockpit's place on a phone
 var _share_hint: Label
 var _hud_canvas: CanvasLayer
 var _level_end_z := -1000.0
@@ -243,6 +245,11 @@ func _create_hud():
 		cockpit_rect.stretch_mode = TextureRect.STRETCH_SCALE
 		cockpit_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		canvas.add_child(cockpit_rect)
+		_cockpit = cockpit_rect
+
+	_dash = CockpitDash.new()
+	_dash.texture = GameState.cockpit_texture
+	canvas.add_child(_dash)
 
 	_meters = CockpitMeters.new()
 	canvas.add_child(_meters)
@@ -312,6 +319,8 @@ func _create_hud():
 	_warm_bar.visible = false
 	canvas.add_child(_warm_bar)
 	GameState.touch_active_changed.connect(_layout_hud)
+	# A browser reports the home bar after the level has been laid out
+	TouchControls.insets_changed.connect(_layout_hud)
 	get_viewport().size_changed.connect(_layout_hud)
 	_layout_hud()
 
@@ -320,16 +329,25 @@ func _exit_tree():
 	_save_endless_run()
 	StatusOverlay.set_hidden(false)
 
-# Speed, timer and hints at their keyboard sizes, or on a touch screen at no
-# less than 14 points and clear of the notch and home bar. Offsets are the
-# keyboard ones times dots per point, so with touch off nothing moves.
+# Cockpit, speed, timer and hints. With a keyboard they are at their own sizes;
+# on a touch screen at no less than 14 points and clear of the notch and home
+# bar, and on a phone only the bottom of the cockpit is drawn.
 func _layout_hud():
 	var touch: bool = GameState.touch_active
 	var d: float = TouchControls.dots() if touch else 1.0
 	var m: Vector4 = TouchControls.margins() if touch else Vector4.ZERO
 	_meters.min_text = float(TouchControls.text_px(0.0)) if touch else 0.0
-	# The timer has the dark screen under the dials to itself
 	var view := get_viewport().get_visible_rect().size
+	var phone := touch and view.x > view.y and view.y < TouchControls.PHONE_HEIGHT * d
+	_cockpit.visible = not phone
+	_dash.visible = phone
+	if phone:
+		_layout_dash(view, d)
+		_share_hint.visible = false
+		StatusOverlay.set_hidden(true)
+		return
+	_meters.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# The timer has the dark screen under the dials to itself
 	var fs := maxi(14, roundi(view.y * 0.032))
 	if touch:
 		fs = maxi(fs, TouchControls.text_px(14.0))
@@ -347,6 +365,26 @@ func _layout_hud():
 	_share_hint.offset_left = maxf(10.0 * d, m.x)
 	_share_hint.offset_top = maxf(10.0 * d, m.y)
 	StatusOverlay.set_hidden(touch)
+
+# One scale in both directions, the screen's width over the picture's, for the
+# cockpit's bottom, the meters on it and the timer's display
+func _layout_dash(view: Vector2, d: float):
+	var k := view.x / CockpitDash.PICTURE.x
+	_dash.cut = CockpitDash.LOWER_EDGE + TouchControls.insets.w * d / k
+	var at := Vector2(0.0, view.y - _dash.cut * k)
+	for c: Control in [_dash, _meters]:
+		c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		c.position = at
+		c.size = CockpitDash.PICTURE * k
+	var display := Rect2(at + CockpitDash.DISPLAY.position * k, CockpitDash.DISPLAY.size * k)
+	_timer_label.add_theme_font_size_override("font_size", maxi(TouchControls.text_px(14.0), roundi(display.size.y * 0.62)))
+	# Twice the text's width leaves a growing time or distance centred
+	var need := _timer_label.get_minimum_size()
+	var centre := display.get_center()
+	_timer_label.offset_left = centre.x - need.x - view.x * 0.5
+	_timer_label.offset_right = centre.x + need.x - view.x * 0.5
+	_timer_label.offset_top = centre.y - need.y * 0.5 - view.y
+	_timer_label.offset_bottom = centre.y + need.y * 0.5 - view.y
 
 func _create_space_environment():
 	# Endless tracks keep extending, so give them a deep decoration horizon

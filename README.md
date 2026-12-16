@@ -80,6 +80,10 @@ is read on the device and never uploaded.
   jumps, and holding it acts as holding Space. The pause button opens resume,
   restart, glow and menu; GO ON skips the wait after a crash. The controls show once
   the screen is touched and hide on a key press.
+- On a phone only the bottom of the cockpit is drawn, unstretched: the speed
+  lamps, number and dials, and the time (in endless mode the distance) on a
+  small display of its own. The sides and top are left out so that more of the
+  road shows. A tablet and a computer keep the whole cockpit.
 - On a phone or tablet the picture is always sideways. While the page is held
   upright it is drawn a quarter turn round, for a player who turns the phone to
   the left, and no message asks for that; nothing pauses when the phone turns.

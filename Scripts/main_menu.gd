@@ -130,9 +130,6 @@ const GROW_TIME := 0.14
 const REDRAW_WAIT := 0.2
 # Touch: points from one row to the next, and the height of a button
 const TOUCH_ROW := 44.0
-# Touch: below this many points of height the phone menu is used: every name in
-# one list, the chosen one's levels on the right, and nothing scrolls
-const PHONE_HEIGHT := 500.0
 # Touch: a finger that moves this many points is scrolling, not tapping
 const TAP_SLOP := 10.0
 
@@ -405,7 +402,9 @@ func _layout():
 	f.row = at.call(23.0, 14.0)
 	f.status = at.call(11.5, 11.0)
 	f.touch = GameState.touch_active
-	f.phone = f.touch and w > h and h < PHONE_HEIGHT * d
+	# On a phone all names stand in one list, the chosen one's levels on the right,
+	# and nothing scrolls
+	f.phone = f.touch and w > h and h < TouchControls.PHONE_HEIGHT * d
 	if f.phone:
 		_fit_phone(f, wide)
 		_finish_layout(f)
