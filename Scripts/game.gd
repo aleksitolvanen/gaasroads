@@ -4,6 +4,12 @@ var level_path: String
 
 const TILE_SIZE := 2.0
 const TILE_HEIGHT := 0.5
+# A level is at least this wide. These ten columns are centred on x = 0 to 18
+# in every level, their middle on ROAD_MIDDLE_X
+const STANDARD_COLS := 10
+const ROAD_MIDDLE_X := 9.0
+# Rows one drawn mesh of a wide level's road spans
+const ROAD_MESH_ROWS := 40
 
 const _FALLBACK_LEVEL := [
 	"1.1.1.1.1.1.1.1.1.1.", "1.1.1.1.1.1.1.1.1.1.",
@@ -58,6 +64,11 @@ var _tunnels: Array[Array] = []
 # absolute row index of _grid[0]
 var _row_base := 0
 var _cols := 10
+# Columns left of the standard ten. A wider level grows to both sides, so its
+# middle stays where theirs is, at x = 9.
+var _col0 := 0
+# The blocks of a wide level's road waiting to be drawn as shared meshes
+var _road_parts := {}
 var _build_queue: Array = []
 var _build_next := 0
 var _level_ready := false
@@ -181,7 +192,7 @@ func _process(delta):
 	# and each exit re-tints the world so you come out "somewhere else"
 	if GameState.selected_group == 7 and _level_ready and not _finishing:
 		var prow := int(-ship_pos.z / TILE_SIZE) - _row_base
-		var pcol := clampi(roundi(ship_pos.x / TILE_SIZE), 0, _cols - 1)
+		var pcol := clampi(roundi(ship_pos.x / TILE_SIZE) + _col0, 0, _cols - 1)
 		var inside: bool = prow >= 0 and prow < _tunnels.size() and _tunnels[prow][pcol]
 		if inside != _in_portal:
 			_in_portal = inside
@@ -382,8 +393,8 @@ func _create_space_environment():
 			sun.basis = Basis.looking_at((light_target - Vector3(4, 15, -350)).normalized())
 			sun.light_color = Color(1.0, 0.6, 0.3)
 			sun.light_energy = 1.4
-		2:  # Solar - bright harsh sunlight from (-80, 55, -300)
-			sun.basis = Basis.looking_at((light_target - Vector3(-120, 80, -600)).normalized())
+		2:  # Solar - bright harsh sunlight from the star
+			sun.basis = Basis.looking_at((light_target - _star_place()).normalized())
 			sun.light_color = Color(1.0, 0.85, 0.4)
 			sun.light_energy = 2.0
 		3:  # Dark Matter - eerie green from mothership at (30, 18, -350)
@@ -484,7 +495,7 @@ func _finish_gate_base() -> Vector3:
 	if hi < 0:
 		lo = 0
 		hi = _cols - 1
-	return Vector3((lo + hi) * 0.5 * TILE_SIZE, top * TILE_HEIGHT, _level_end_z - 4.0)
+	return Vector3(((lo + hi) * 0.5 - _col0) * TILE_SIZE, top * TILE_HEIGHT, _level_end_z - 4.0)
 
 func _create_image_background():
 	# The old look has no ship: the sky of the menu's background alone
@@ -648,6 +659,11 @@ func _create_nebula_background():
 		dust.multimesh = dust_mm
 		ring_root.add_child(LevelFx.unlit(dust))
 
+# Solar Burn's star. A wide level's road comes nearer to it, so it stands
+# further out by as much as the road grew on that side.
+func _star_place() -> Vector3:
+	return Vector3(-120.0 - _col0 * TILE_SIZE, 80.0, -600.0)
+
 func _create_solar_background():
 	# Scattered dim stars
 	var star_mesh := LevelFx.star_mesh(0.2, Color(0.6, 0.5, 0.3))
@@ -685,11 +701,11 @@ func _create_solar_background():
 
 	var sun_obj := MeshInstance3D.new()
 	sun_obj.mesh = sun_mesh
-	sun_obj.position = Vector3(-120, 80, -600)
+	sun_obj.position = _star_place()
 	add_child(LevelFx.unlit(sun_obj))
 
 	var sun_light := OmniLight3D.new()
-	sun_light.position = Vector3(-120, 80, -600)
+	sun_light.position = _star_place()
 	sun_light.light_color = Color(1.0, 0.8, 0.4)
 	sun_light.light_energy = 0.8
 	sun_light.omni_range = 150.0
@@ -699,7 +715,7 @@ func _create_solar_background():
 
 	# Corona of streamers around it
 	var corona := LevelFx.corona(560.0, {"inner": 0.3})
-	corona.position = Vector3(-120, 80, -600)
+	corona.position = _star_place()
 	add_child(corona)
 
 func _create_dark_matter_background():
@@ -950,6 +966,7 @@ func _start_track(content: String):
 	_row_base = 0
 	_build_queue.clear()
 	_build_next = 0
+	_road_parts.clear()
 	_spawned_track.clear()
 	_chunk_state = {}
 	_in_portal = false
@@ -961,12 +978,19 @@ func _start_track(content: String):
 	if _ready_label:
 		_ready_label.visible = true
 
+	var level_lines := content.split("\n")
+	var widest := STANDARD_COLS
+	for line in level_lines:
+		# Blanks after the last tile of a pasted track are not columns
+		widest = maxi(widest, line.strip_edges(false, true).length() / 2)
+	_col0 = (widest - STANDARD_COLS) / 2
+
 	# Prepend a flat runway before the level content
-	var runway_row := "..".repeat(2) + "1.".repeat(6) + "..".repeat(2)
+	var runway_row := "..".repeat(2 + _col0) + "1.".repeat(6) + "..".repeat(2 + _col0)
 	var lines := PackedStringArray()
 	for _i in 24:
 		lines.append(runway_row)
-	lines += content.split("\n")
+	lines += level_lines
 	# Remove trailing empty lines
 	while lines.size() > 0 and lines[-1].strip_edges() == "":
 		lines.remove_at(lines.size() - 1)
@@ -1099,6 +1123,17 @@ func _process_build_queue():
 	if _build_next >= _build_queue.size():
 		_build_queue.clear()
 		_build_next = 0
+		_draw_road_parts(level_node)
+
+# Both ways of a wide level's road are in view at once, and a phone pays for
+# every draw call: one mesh per height, side and 40 rows keeps them near a
+# ten-column level's
+func _draw_road_parts(level_node: Node3D):
+	for key in _road_parts:
+		var road := MeshInstance3D.new()
+		road.mesh = _bake_mesh([[_height_materials[key[0]], _road_parts[key]]])
+		level_node.add_child(road)
+	_road_parts.clear()
 
 func _build_tile_job(level_node: Node3D, job: Array):
 	var c: int = job[1]
@@ -1109,10 +1144,15 @@ func _build_tile_job(level_node: Node3D, job: Array):
 	var actual_height := height * TILE_HEIGHT
 	var tile := _create_merged_tile(w, d, actual_height, _height_materials[height])
 	tile.position = Vector3(
-		c * TILE_SIZE + (w - 1) * TILE_SIZE / 2.0,
+		(c - _col0) * TILE_SIZE + (w - 1) * TILE_SIZE / 2.0,
 		actual_height / 2.0,
 		-r * TILE_SIZE - (d - 1) * TILE_SIZE / 2.0
 	)
+	if _col0 > 0:
+		var drawn: MeshInstance3D = tile.get_child(0)
+		var key := [height, r / ROAD_MESH_ROWS, tile.position.x < ROAD_MIDDLE_X]
+		_road_parts.get_or_add(key, []).append([drawn.mesh, Transform3D(Basis.IDENTITY, tile.position)])
+		drawn.free()
 	level_node.add_child(tile)
 	if GameState.is_endless:
 		_spawned_track.append([tile, -(r + d) * TILE_SIZE])
@@ -1127,7 +1167,7 @@ func _build_arch_job(level_node: Node3D, job: Array):
 	var arch_height := 1.2
 	var half_w := TILE_SIZE / 2.0
 	var wall_thickness := 0.06
-	var center_x := c * TILE_SIZE
+	var center_x := (c - _col0) * TILE_SIZE
 	var center_z := -r * TILE_SIZE - (depth - 1) * TILE_SIZE / 2.0
 	var tunnel_depth := depth * TILE_SIZE
 	var arch_segments := 24

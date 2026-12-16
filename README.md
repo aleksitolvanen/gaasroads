@@ -13,10 +13,13 @@ https://tolvanen.dev/gaasroads/
 
 ## Features
 
-- 18 authored tracks, three in each of 6 themed groups (The Grid, Nebula
-  Run, Solar Burn, Dark Matter, The Graveyard, The Bloom), easiest first: a
-  short, easy one of 225 to 262 rows, a medium one of 435 to 500 rows and a
-  long, hard one of 858 to 975 rows
+- 19 authored tracks in 6 themed groups (The Grid, Nebula Run, Solar Burn,
+  Dark Matter, The Graveyard, The Bloom), easiest first: in each a short, easy
+  one of 225 to 262 rows, a medium one of 435 to 500 rows and a long, hard one
+  of 858 to 975 rows
+- Parallax, a fourth track in Solar Burn: 652 rows whose road splits in a wide
+  Y, up to 92 m from edge to edge, with a fast, hard way on the left and an
+  easier one on the right, and becomes one road again before the finish
 - Procedural presets, custom track settings and endless mode
 - Track sharing: compact paste codes for generated tracks, raw text for the rest
 - ASCII text file-based level design

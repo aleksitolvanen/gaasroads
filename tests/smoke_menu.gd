@@ -206,7 +206,7 @@ func _check_return_by_keys(size: Vector2i, ratio: float, finish: bool):
 	else:
 		await _press(KEY_ESCAPE)
 	await _menu_opens(ratio)
-	await _check_back_on("SOLAR BURN", ["Aphelion", "Transit", "Perihelion"], "DARK MATTER",
+	await _check_back_on("SOLAR BURN", ["Aphelion", "Transit", "Parallax"], "DARK MATTER",
 			"after %s at %d x %d" % ["the finish" if finish else "Escape", size.x, size.y])
 
 # A tap on a world and then on a track starts that track; the pause button leaves it
@@ -236,7 +236,8 @@ func _check_return_by_touch():
 	await _check_back_on("THE GRID", ["Bootstrap", "Bitstream", "Overclock"], "NEBULA RUN", "after the pause button")
 	controls.scale_override = 0.0
 
-# The menu as it stands after the second of a world's three levels, before any key
+# The menu as it stands after the second of a world's levels, before any key;
+# levels are that world's first three
 func _check_back_on(world: String, levels: Array, next_world: String, when: String):
 	_check(_chosen_world() == world and _chosen_row() == levels[1],
 			"%s the menu is on %s, %s, not %s, '%s'" % [when, world, levels[1], _chosen_world(), _chosen_row()])
@@ -506,8 +507,10 @@ func _five_level_groups(menu) -> Array:
 	var groups: Array = menu.GROUPS.duplicate(true)
 	for info in groups:
 		if info["kind"] == "tracks":
-			for name in ["Dandelion Clock", "Breaker's Yard"]:
-				info["tracks"].append({"id": "spare_%d" % info["tracks"].size(), "name": name})
+			var spare := ["Dandelion Clock", "Breaker's Yard"]
+			while info["tracks"].size() < 5:
+				var n: int = info["tracks"].size()
+				info["tracks"].append({"id": "spare_%d" % n, "name": spare[n % spare.size()]})
 	return groups
 
 func _resize(menu, size: Vector2i, ratio: float):

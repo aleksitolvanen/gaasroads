@@ -35,6 +35,7 @@ const GROUPS := [
 		"tracks": [
 			{"id": "aphelion", "name": "Aphelion"},
 			{"id": "transit", "name": "Transit"},
+			{"id": "parallax", "name": "Parallax"},
 			{"id": "perihelion", "name": "Perihelion"},
 		],
 	},
