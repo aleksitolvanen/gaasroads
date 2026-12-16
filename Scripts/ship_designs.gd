@@ -11,8 +11,8 @@ class_name ShipDesigns
 # nozzle positions anchor the exhaust cones. A design may also return:
 #   "banks": bool            ship.gd leans the hull into turns and jumps
 #   "pieces": Array          HullKit.pieces() - what a one-mesh hull breaks into
-#   "halo": Color            nozzle glow billboards (ShipLights)
-#   "ribbon_tips": Array[Vector3], "ribbon": Color    wingtip light ribbons
+#   "ribbon_tips": Array[Vector3], "ribbon": Color    nozzle glow billboards
+#                            and wingtip light ribbons (ShipLights)
 # Nose points -Z, rear +Z; keep the visual roughly inside the
 # collision box (0.7 wide, 0.3 tall, 1.0 long, centered at the origin).
 
@@ -86,7 +86,6 @@ static func _build_kestrel(p: Callable, theme: int) -> Dictionary:
 	return {
 		"engine_mat": _kestrel.engine_mat, "nozzles": nozzles,
 		"banks": true, "pieces": _kestrel.pieces,
-		"halo": Color(0.35, 0.7, 1.0),
 		"ribbon_tips": [Vector3(-0.672, 0.13, 0.55), Vector3(0.672, 0.13, 0.55)],
 		"ribbon": cyan,
 	}
