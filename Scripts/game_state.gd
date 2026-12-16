@@ -19,6 +19,9 @@ var sfx_enabled := true
 # The only mode players get: no key, setting or saved value turns it off. The
 # free-steering code in ship.gd stays, and tests reach it through this flag.
 var classical_mode := true
+# No key turns it on: its column scoring cannot time the long jumps of the
+# levels in Levels/ and crashes on nearly all of them. Tests fly with it
+# through this flag.
 var autopilot := false
 # Prefix of the world the menu opens on
 var menu_group := "grid"

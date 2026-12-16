@@ -1,8 +1,9 @@
 class_name Autopilot
 
-# Shared driving heuristic for the in-game autopilot (ship.gd, P key) and the
-# headless regression sim (tests/test_autopilot.gd). Pure function over the
-# parsed grid state - keep it engine-free so both callers run identical code.
+# Shared driving heuristic for the ship while a test sets GameState.autopilot
+# (ship.gd) and for the headless regression sim (tests/test_autopilot.gd). Pure
+# function over the parsed grid state - keep it engine-free so both callers run
+# identical code.
 # air_time = 2 * jump_velocity / gravity for the active group.
 
 const TILE_SIZE := 2.0

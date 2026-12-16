@@ -239,7 +239,7 @@ func _create_hud():
 	# Share hint
 	var share_hint := Label.new()
 	_share_hint = share_hint
-	share_hint.text = "C: share track | P: autopilot"
+	share_hint.text = "C: share track"
 	share_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	share_hint.anchor_left = 0
 	share_hint.anchor_top = 0

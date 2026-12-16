@@ -12,10 +12,12 @@ repo root.
 ### 1. Autopilot regression — `tests/test_autopilot.gd`
 
 Simulates the shared `Autopilot` heuristic (`Scripts/autopilot.gd` — the same
-code the in-game P-key autopilot runs) against six generated tracks, two each
-for Nebula Run, Solar Burn and Dark Matter, under each group's real
-gravity/jump physics. The test generates them from fixed seeds, so every run
-flies the same six.
+code that flies the ship in the scene tests below) against six generated
+tracks, two each for Nebula Run, Solar Burn and Dark Matter, under each group's
+real gravity/jump physics. The test generates them from fixed seeds, so every
+run flies the same six. Players cannot turn the autopilot on: it crashes on
+nearly every level in `Levels/`, whose long jumps it does not plan. A test sets
+`GameState.autopilot`.
 
     godot --headless --path . -s tests/test_autopilot.gd
 
@@ -63,7 +65,8 @@ or circle above the ship at their four heights, with lasers in flight.
 `smoke_menu.gd` opens every menu screen, launches a track, switches music,
 sounds and glow by their settings rows, keys and touch buttons (the row, the
 button and the status line must agree after each), presses every letter key to
-check that none leaves classical mode, checks the controls screen (at the same
+check that none leaves classical mode or turns the autopilot on, checks the
+controls screen (at the same
 window sizes, at two pixels per point and at fifteen phone sizes held both
 ways: no overlap, nothing outside the window, no text under its floor; the
 closing keys and a finger lifting, that M still works over it, the Settings row
