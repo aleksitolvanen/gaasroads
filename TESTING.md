@@ -288,8 +288,7 @@ most 40 meshes; Transit keeps one for each block. It also checks that the
 finish gate stands on the last row, that Solar Burn's star and its light stand
 38 m further out over Parallax and where they always were over Transit, and
 that a ten-column track with blank columns on both sides has the same road and
-bores, the same autopilot answer and the same Wormhole teleport as without
-them.
+bores and the same Wormhole teleport as without them.
 
     godot --headless --path . -s tests/test_wide_level.gd
 

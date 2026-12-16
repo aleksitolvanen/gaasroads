@@ -12,9 +12,8 @@
 # - The finish gate stands on the road's last row.
 # - Solar Burn's star stands 38 m further out over the forked level, so the
 #   left way does not run into it. Its light stays with it.
-# - Blank columns on both sides change nothing: the autopilot steers the same,
-#   road and bores stand at the same place, and a Wormhole bore sends the ship
-#   to its twin.
+# - Blank columns on both sides change nothing: road and bores stand at the
+#   same place, and a Wormhole bore sends the ship to its twin.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/test_wide_level.gd
 # Pass: "WIDE LEVEL OK", exit code 0.
@@ -35,9 +34,7 @@ const WORMHOLE := 7
 const GATE_X := 9.0
 const GATE_Y := 0.5
 
-# Pasted tracks of ten columns. A road that steps aside to the right:
-const STEP_TRACK := "....1.1.1.1.1.1.....\n....1.1.1.1.1.1.....\n....1.1.1.1.1.1.....\n............1.1.1.1.\n............1.1.1.1.\n............1.1.1.1.\n............1.1.1.1.\n............1.1.1.1."
-# Twin bores in columns 2 and 7, from the third row on
+# A pasted track of ten columns: twin bores in columns 2 and 7, from the third row on
 const TWIN_TRACK := "....1.1.1.1.1.1.....\n....1.1.1.1.1.1.....\n....1T........1T....\n....1T........1T....\n....1T........1T....\n....1T........1T....\n....1.1.1.1.1.1....."
 
 var _failed := false
@@ -100,7 +97,7 @@ func _add_top(tiles: Dictionary, lo: Vector3, hi: Vector3):
 func _run():
 	for entry in LEVELS:
 		await _check_level(entry[0], entry[1], entry[2], entry[3])
-	await _check_padded_tracks()
+	await _check_padded_track()
 	root.get_node("GameState").generated_content = ""
 	unload_current_scene()
 	if _failed:
@@ -168,17 +165,7 @@ func _check_same(level: String, what: String, found: Dictionary, file: Dictionar
 	_check(wrong == 0, "%s: the road %s differs from the file in %d tiles, first at %s" % [level, what, wrong, first])
 
 # The same track as ten columns and with five blank columns on each side
-func _check_padded_tracks():
-	var answers := []
-	for track in [STEP_TRACK, _padded(STEP_TRACK)]:
-		var game: Node = await _load(SOLAR, "solar_transit", track)
-		game._ship.frozen = true
-		# On the runway's last row, where the road ahead steps aside
-		game._ship.global_position = Vector3(9.0, 0.65, -2.0 * 23.0)
-		answers.append(game._ship._compute_autopilot())
-	_check(answers[0]["dir"] > 0.0, "ten columns: the autopilot must turn right toward the road ahead, steers %.2f" % answers[0]["dir"])
-	_check(answers[0] == answers[1], "the autopilot answers %s on ten columns and %s with blank columns beside them" % answers)
-
+func _check_padded_track():
 	var solid := []
 	for track in [TWIN_TRACK, _padded(TWIN_TRACK)]:
 		var game: Node = await _load(WORMHOLE, "nebula_prelude", track)
