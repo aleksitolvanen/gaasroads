@@ -43,8 +43,8 @@ export defaults, so constant drift fails this test instead of hiding.
 
 End-to-end scene tests: build pipeline, GET READY gating, music playback,
 endless chunking/cleanup/death-reset, the ship's hull and effects, the level
-effects (finish gate, crash, glow key), and that the shader warmup draws
-every material each theme shows.
+effects (finish gate, crash, glow key, the black hole's distance), and that
+the shader warmup draws every material each theme shows.
 
     godot --headless --path . -s tests/smoke_music.gd
     godot --headless --path . -s tests/smoke_dark.gd
@@ -55,6 +55,10 @@ every material each theme shows.
     godot --headless --path . -s tests/smoke_effects.gd
 
 Each prints `... SMOKE OK` on success.
+
+`smoke_dark.gd` loads Dark Matter's short level: the ship stays frozen behind
+GET READY and then flies, and the eight fighters stand at their fixed places
+or circle above the ship at their four heights, with lasers in flight.
 
 `smoke_menu.gd` opens every menu screen, launches a track, switches music,
 sounds and glow by their settings rows, keys and touch buttons (the row, the
@@ -94,9 +98,11 @@ draw nothing, so look at the menu in a window after changing
 and an endless run, sets off the finish and then the crash effects, and fails
 if anything on screen uses a material the GET READY warmup did not draw, or
 did not draw within an omni light's reach although one of the level's omni
-lights can reach it. A headless run compiles no shaders, so it proves the
-list, not the compile: a new effect material also needs one look at a real
-browser run with an empty cache.
+lights can reach it. The warmup of Dark Matter must have drawn the shaders of
+its ships and black hole, The Bloom's those of its plants and butterflies. A
+headless run compiles no shaders, so it proves the list, not the compile: a
+new effect material also needs one look at a real browser run with an empty
+cache.
 
 `smoke_effects.gd` checks where the finish gate stands (4 m past the last
 row, centred on that row's tiles, on its top, no collision body, none in
@@ -104,7 +110,9 @@ endless), that the gate hit fires at the finish line and not before, that
 a crash's effects are gone when the ship resets, also when the wait is
 skipped, and its camera shake stays within 0.2 m and 0.35 s, and that G
 switches glow at once, shows it in the status line and warms the other glow
-state's shaders once, within three frames of the first press.
+state's shaders once, within three frames of the first press. In an endless
+Dark Matter run it puts the ship past the black hole's place and requires the
+hole to keep 900 m ahead.
 
 `smoke_ship.gd` flies a generated Worm-theme track (seed 4, the custom
 settings' Worm theme) on autopilot through a twin-bore jump, a
@@ -129,6 +137,31 @@ wall material. A generated Worm-theme track must keep its plain tiles.
 Pass: `TILE MATERIALS OK`, exit code 0. A headless run draws nothing, so after
 changing a tile shader look at its world in a window, and check that a block's
 edges still stand out against its side and the sky.
+
+### 3-2. Scenery of Dark Matter and The Bloom — `tests/test_scenery.gd`
+
+Loads the three levels of both worlds. In Dark Matter: a fleet every 400 m
+from 200 m in, on alternate sides, the first on the right (1, 2 and 4 fleets);
+each one dreadnought, four cruisers and two collectors, 74 to 96 m from the
+road's middle and 2 to 20 m above the road; no ship within 15 m of the road's
+edge at any point of its drift; the black hole 900 m behind the finish, its
+shadow 10 to 15 % of a 16:9 screen's width at the start and 21 to 36 % at the
+finish. In The Bloom: a flower or mushroom about every 10 m on both sides, of
+eight kinds, in sixteen strong colours and the dandelion clock's white; no
+part of a plant within 6 m of the road's side, its sway in the wind included;
+vine arches 190 to 250 m apart that cross the road 25 m or more above the
+tallest tile; every stem reaching 62 m below the road, where the shader has
+thinned it to nothing; islands, butterflies, coloured pollen and one flower
+behind the finish; and no other mesh, so no floor. In both worlds only the
+track and the ship may be collision bodies.
+
+    godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
+
+Pass: `SCENERY OK`, exit code 0. Headless Godot keeps no instance transforms,
+so the test reads where the plants stand from `BloomGarden.layout()` and
+holds the scene's MultiMeshes to it by kind and count. It draws nothing:
+after changing a scenery mesh or one of `hull`, `black_hole`, `flora` and
+`flutter.gdshader`, look at the world in a window, with glow on and off.
 
 ### 3a. Lighter web page — `tests/test_web_page.gd`, `tests/test_publish_web.py`
 

@@ -12,6 +12,9 @@
 #   once, the status line says which, and a state the theme has not drawn yet
 #   has its shaders warmed within the frames of the key press, so a crash
 #   right after it waits on no compile. The Worm theme has no glow.
+# - Black hole, from the plan accepted for Dark Matter's new ships: it is
+#   never nearer than 900 m. In an endless run, which has no finish for it to
+#   stand behind, it keeps 900 m ahead of the ship.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/smoke_effects.gd
 # Pass: "EFFECTS SMOKE OK".
@@ -93,6 +96,19 @@ func _run():
 	_check_gate(game, Vector3(7.0, 1.5, -62.0), "track with a raised last row")
 	game = await _load(3, "dark_accretion", "", true)
 	_check(game._fx.gate_node() == null, "an endless run must have no finish gate")
+
+	# --- Black hole in that endless run: put the ship 100 m past where the
+	# hole was built
+	await _wait_ready(game)
+	var hole: Node3D = game._black_hole
+	var built_at := hole.position.z
+	_check(game._ship.global_position.z - built_at >= 900.0, "the black hole must start 900 m or more ahead, starts %.0f m ahead" % (game._ship.global_position.z - built_at))
+	game._ship.global_position.z = built_at - 100.0
+	await physics_frame
+	await physics_frame
+	var ahead: float = game._ship.global_position.z - hole.position.z
+	# A metre of slack: the ship flies on in the tick the hole is placed
+	_check(hole.position.z < built_at and ahead >= 899.0, "the black hole must keep 900 m ahead of a ship that reaches it, is %.0f m ahead" % ahead)
 
 	# --- Glow key, in Nebula Run
 	game = await _load(1, "nebula_prelude")

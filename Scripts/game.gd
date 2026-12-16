@@ -46,6 +46,7 @@ var _laser_timer := 0.0
 var _laser_rng := RandomNumberGenerator.new()
 var _mothership_active := false
 var _fighters: Array[Node3D] = []
+var _black_hole: MeshInstance3D
 var _green_laser_mat: ShaderMaterial
 var _red_laser_mat: ShaderMaterial
 var _laser_mesh: PlaneMesh
@@ -202,6 +203,10 @@ func _physics_process(_delta):
 
 	if _mothership_active and not _finishing:
 		_update_fighters(ship_pos)
+		if GameState.is_endless:
+			# An endless road has no finish for the hole to stand behind: past
+			# the scenery's end it keeps its distance
+			_black_hole.position.z = minf(_black_hole.position.z, ship_pos.z - DarkFleet.HOLE_BEHIND)
 
 	if not _finishing:
 		_camera.global_position = Vector3(ship_pos.x, ship_pos.y + 2.5, ship_pos.z + 4.2)
@@ -811,29 +816,7 @@ func _create_dark_matter_background():
 	star_instance.multimesh = multi_mesh
 	add_child(LevelFx.unlit(star_instance))
 
-	# --- Giant alien mothership ---
-	var hull_mat := StandardMaterial3D.new()
-	hull_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hull_mat.albedo_color = Color(0.18, 0.16, 0.22)
-	hull_mat.emission_enabled = true
-	hull_mat.emission = Color(0.07, 0.05, 0.1)
-	hull_mat.emission_energy_multiplier = 1.0
-
-	var glow_mat := StandardMaterial3D.new()
-	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow_mat.albedo_color = Color(0.3, 0.8, 0.5)
-	glow_mat.emission_enabled = true
-	glow_mat.emission = Color(0.2, 0.9, 0.4)
-	glow_mat.emission_energy_multiplier = 3.0
-
-	var red_glow_mat := StandardMaterial3D.new()
-	red_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	red_glow_mat.albedo_color = Color(0.8, 0.15, 0.1)
-	red_glow_mat.emission_enabled = true
-	red_glow_mat.emission = Color(0.9, 0.1, 0.05)
-	red_glow_mat.emission_energy_multiplier = 2.5
-
-	# Spawn mothership groups along the track
+	# Warfleets beside the road, every 400 m on alternate sides
 	var track_length := absf(_env_end_z)
 	var fleet_spacing := 400.0
 	var fleet_count := maxi(1, int(track_length / fleet_spacing))
@@ -843,9 +826,15 @@ func _create_dark_matter_background():
 		var fleet_x := rng.randf_range(-50, 50)
 		var fleet_y := rng.randf_range(15, 30)
 
+		# The fleet stands 74 to 96 m from the road's middle and 2 to 20 m
+		# above it, turned and banked toward it. Its light stays over the
+		# road, where it has always lit the tiles.
+		var side := 1.0 if fi % 2 == 0 else -1.0
+		var turn := Vector3(rng.randf_range(-5, 8), rng.randf_range(-35, -15), rng.randf_range(-10, 10))
 		var ship_root := Node3D.new()
-		ship_root.position = Vector3(fleet_x, fleet_y, fleet_z)
-		ship_root.rotation_degrees = Vector3(rng.randf_range(-5, 8), rng.randf_range(-35, -15), rng.randf_range(-10, 10))
+		ship_root.name = "Fleet%d" % fi
+		ship_root.position = Vector3(9.0 + side * (74.0 + (fleet_x + 50.0) * 0.22), 2.0 + (fleet_y - 15.0) * 1.2, fleet_z)
+		ship_root.rotation_degrees = Vector3(turn.x * 0.5, side * (-turn.y - 5.0) * 0.75, side * (13.0 + turn.z * 0.5))
 		add_child(ship_root)
 
 		var mothership_light := OmniLight3D.new()
@@ -857,7 +846,11 @@ func _create_dark_matter_background():
 		mothership_light.shadow_enabled = false
 		add_child(mothership_light)
 
-		_build_mothership(ship_root, hull_mat, glow_mat, red_glow_mat, rng)
+		DarkFleet.fleet(ship_root, rng, side)
+
+	# The black hole the armada gathers around, straight ahead
+	_black_hole = DarkFleet.black_hole(_env_end_z)
+	add_child(_black_hole)
 
 	# Distant nebula wisps for depth
 	var wisp_mat := StandardMaterial3D.new()
@@ -888,41 +881,10 @@ func _create_dark_matter_background():
 		add_child(wisp)
 
 	# --- Fighter escort ships ---
-	# Some near the mothership (static), some that follow the player (dynamic)
-	var fighter_mat := StandardMaterial3D.new()
-	fighter_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fighter_mat.albedo_color = Color(0.08, 0.07, 0.1)
-	fighter_mat.emission_enabled = true
-	fighter_mat.emission = Color(0.03, 0.02, 0.05)
-	fighter_mat.emission_energy_multiplier = 0.5
-
-	var fighter_glow := StandardMaterial3D.new()
-	fighter_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fighter_glow.albedo_color = Color(0.3, 0.8, 0.5)
-	fighter_glow.emission_enabled = true
-	fighter_glow.emission = Color(0.2, 0.7, 0.3)
-	fighter_glow.emission_energy_multiplier = 3.0
-
-	# A small fighter: body + two prongs + engine glow, baked once and
-	# shared by all 8 instances
-	var fbody_mesh := BoxMesh.new()
-	fbody_mesh.size = Vector3(1.5, 0.6, 3.0)
-	var prong_m := BoxMesh.new()
-	prong_m.size = Vector3(0.4, 0.3, 2.0)
-	var feng_mesh := BoxMesh.new()
-	feng_mesh.size = Vector3(0.8, 0.3, 0.3)
-	var fighter_mesh := _bake_mesh([
-		[fighter_mat, [
-			[fbody_mesh, _at(Vector3.ZERO)],
-			[prong_m, _at(Vector3(-1.2, 0, -0.8))],
-			[prong_m, _at(Vector3(1.2, 0, -0.8))],
-		]],
-		[fighter_glow, [[feng_mesh, _at(Vector3(0, 0, 1.6))]]],
-	])
-
+	# Some near the first fleet's light (static), some that follow the player
+	# (dynamic)
 	for i in 8:
-		var fighter := MeshInstance3D.new()
-		fighter.mesh = fighter_mesh
+		var fighter := DarkFleet.fighter()
 		add_child(fighter)
 		_fighters.append(fighter)
 
@@ -953,164 +915,6 @@ func _bake_mesh(groups: Array) -> ArrayMesh:
 
 func _at(pos: Vector3, rot_deg := Vector3.ZERO) -> Transform3D:
 	return Transform3D(Basis.from_euler(rot_deg * (PI / 180.0)), pos)
-
-func _build_mothership(ship_root: Node3D, hull_mat: StandardMaterial3D, glow_mat: StandardMaterial3D, red_glow_mat: StandardMaterial3D, rng: RandomNumberGenerator):
-	var hull_mesh := CylinderMesh.new()
-	hull_mesh.top_radius = 25.0
-	hull_mesh.bottom_radius = 28.0
-	hull_mesh.height = 6.0
-
-	var bridge_mesh := CylinderMesh.new()
-	bridge_mesh.top_radius = 6.0
-	bridge_mesh.bottom_radius = 10.0
-	bridge_mesh.height = 10.0
-
-	var dome_mesh := SphereMesh.new()
-	dome_mesh.radius = 6.5
-	dome_mesh.height = 7.0
-
-	var prong_mesh := BoxMesh.new()
-	prong_mesh.size = Vector3(3.0, 2.0, 35.0)
-
-	var engine_mesh := BoxMesh.new()
-	engine_mesh.size = Vector3(18.0, 5.0, 12.0)
-
-	var hull_parts := [
-		[hull_mesh, _at(Vector3.ZERO)],
-		[bridge_mesh, _at(Vector3(0, 8, 0))],
-		[dome_mesh, _at(Vector3(0, 13, 0))],
-		[prong_mesh, _at(Vector3(-8, -1, -25))],
-		[prong_mesh, _at(Vector3(8, -1, -25))],
-		[engine_mesh, _at(Vector3(0, -1, 22))],
-	]
-
-	var strip_mesh := BoxMesh.new()
-	strip_mesh.size = Vector3(20.0, 0.3, 1.0)
-
-	var tip_mesh := BoxMesh.new()
-	tip_mesh.size = Vector3(2.0, 1.5, 2.0)
-
-	var window_mesh := BoxMesh.new()
-	window_mesh.size = Vector3(8.0, 1.5, 0.3)
-
-	var glow_parts := [
-		[tip_mesh, _at(Vector3(-8, -1, -43))],
-		[tip_mesh, _at(Vector3(8, -1, -43))],
-		[window_mesh, _at(Vector3(0, 12, -6.5))],
-	]
-	for z_off in [-10.0, -3.0, 4.0, 11.0]:
-		glow_parts.append([strip_mesh, _at(Vector3(0, -3.2, z_off))])
-
-	var engine_glow_mesh := CylinderMesh.new()
-	engine_glow_mesh.top_radius = 2.0
-	engine_glow_mesh.bottom_radius = 2.5
-	engine_glow_mesh.height = 1.5
-
-	var red_parts := []
-	for x_off in [-5.0, 0.0, 5.0]:
-		red_parts.append([engine_glow_mesh, _at(Vector3(x_off, -1, 28.5), Vector3(90, 0, 0))])
-
-	var body := MeshInstance3D.new()
-	body.mesh = _bake_mesh([[hull_mat, hull_parts], [glow_mat, glow_parts], [red_glow_mat, red_parts]])
-	ship_root.add_child(body)
-
-	var aura_mat := StandardMaterial3D.new()
-	aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aura_mat.albedo_color = Color(0.1, 0.25, 0.15, 0.04)
-	aura_mat.emission_enabled = true
-	aura_mat.emission = Color(0.05, 0.15, 0.1)
-	aura_mat.emission_energy_multiplier = 1.0
-	aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	aura_mat.cull_mode = BaseMaterial3D.CULL_FRONT
-	var aura_mesh := SphereMesh.new()
-	aura_mesh.radius = 55.0
-	aura_mesh.height = 110.0
-	aura_mesh.material = aura_mat
-	var aura := MeshInstance3D.new()
-	aura.mesh = aura_mesh
-	aura.position = Vector3(0, 5, 0)
-	ship_root.add_child(aura)
-
-	# Escort ships
-	var escort_hull_mat := StandardMaterial3D.new()
-	escort_hull_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	escort_hull_mat.albedo_color = Color(0.2, 0.18, 0.25)
-	escort_hull_mat.emission_enabled = true
-	escort_hull_mat.emission = Color(0.08, 0.06, 0.12)
-	escort_hull_mat.emission_energy_multiplier = 1.0
-
-	var white_light_mat := StandardMaterial3D.new()
-	white_light_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	white_light_mat.albedo_color = Color(0.9, 0.95, 1.0)
-	white_light_mat.emission_enabled = true
-	white_light_mat.emission = Color(0.8, 0.9, 1.0)
-	white_light_mat.emission_energy_multiplier = 5.0
-
-	var orange_light_mat := StandardMaterial3D.new()
-	orange_light_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	orange_light_mat.albedo_color = Color(1.0, 0.6, 0.1)
-	orange_light_mat.emission_enabled = true
-	orange_light_mat.emission = Color(1.0, 0.5, 0.05)
-	orange_light_mat.emission_energy_multiplier = 4.0
-
-	var ehull_mesh := CylinderMesh.new()
-	ehull_mesh.top_radius = 5.0
-	ehull_mesh.bottom_radius = 7.0
-	ehull_mesh.height = 2.0
-
-	var ebridge_mesh := CylinderMesh.new()
-	ebridge_mesh.top_radius = 1.5
-	ebridge_mesh.bottom_radius = 2.2
-	ebridge_mesh.height = 1.8
-
-	var spike_mesh := BoxMesh.new()
-	spike_mesh.size = Vector3(0.7, 0.5, 8.0)
-
-	var light_mesh := BoxMesh.new()
-	light_mesh.size = Vector3(0.6, 0.6, 0.6)
-
-	var lo_mesh := BoxMesh.new()
-	lo_mesh.size = Vector3(0.7, 0.4, 0.7)
-
-	var eeng_mesh := BoxMesh.new()
-	eeng_mesh.size = Vector3(2.5, 0.8, 0.8)
-
-	# All escorts share one baked mesh; only their root transform differs
-	var escort_mesh := _bake_mesh([
-		[escort_hull_mat, [
-			[ehull_mesh, _at(Vector3.ZERO)],
-			[ebridge_mesh, _at(Vector3(0, 1.8, 0))],
-			[spike_mesh, _at(Vector3(0, -0.3, -8.0))],
-		]],
-		[white_light_mat, [
-			[light_mesh, _at(Vector3(-6.5, 0, 0))],
-			[light_mesh, _at(Vector3(6.5, 0, 0))],
-		]],
-		[orange_light_mat, [
-			[lo_mesh, _at(Vector3(0, -1.2, 3.0))],
-			[lo_mesh, _at(Vector3(0, -1.2, -3.0))],
-		]],
-		[glow_mat, [[eeng_mesh, _at(Vector3(0, -0.2, 7.5))]]],
-	])
-
-	var escort_offsets := [
-		Vector3(-35, 5, 10), Vector3(40, -3, -5), Vector3(-15, 12, -20),
-		Vector3(50, 8, 15), Vector3(-45, -2, -10), Vector3(20, -6, 25),
-	]
-
-	for i in escort_offsets.size():
-		var escort := MeshInstance3D.new()
-		escort.mesh = escort_mesh
-		escort.position = escort_offsets[i]
-		escort.rotation_degrees = Vector3(rng.randf_range(-8, 8), rng.randf_range(-40, 40), rng.randf_range(-8, 8))
-		ship_root.add_child(escort)
-
-		# Slow drift animation
-		var drift := escort.create_tween().set_loops()
-		var drift_offset := Vector3(rng.randf_range(-8, 8), rng.randf_range(-4, 4), rng.randf_range(-6, 6))
-		var drift_time := rng.randf_range(8.0, 15.0)
-		drift.tween_property(escort, "position", escort_offsets[i] + drift_offset, drift_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		drift.tween_property(escort, "position", escort_offsets[i], drift_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _update_fighters(ship_pos: Vector3):
 	# Fighters 4-7 orbit far from the player - visible but distant
@@ -2310,165 +2114,25 @@ func _create_bloom_background():
 	rng.seed = 0xB100
 	var z_min := minf(-400.0, _env_end_z - 100.0)
 
-	# Giant luminous fungus: baked once, instanced 6 times
-	var stalk_mat := StandardMaterial3D.new()
-	stalk_mat.albedo_color = Color(0.10, 0.20, 0.16)
-	stalk_mat.roughness = 1.0
-	stalk_mat.emission_enabled = true
-	stalk_mat.emission = Color(0.15, 0.35, 0.28)
-	stalk_mat.emission_energy_multiplier = 0.15
-	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = Color(0.55, 0.20, 0.30)
-	cap_mat.roughness = 0.7
-	cap_mat.emission_enabled = true
-	cap_mat.emission = Color(1.0, 0.45, 0.60)
-	cap_mat.emission_energy_multiplier = 1.1
-	var glow_mat := StandardMaterial3D.new()
-	glow_mat.albedo_color = Color(1.0, 0.80, 0.50)
-	glow_mat.emission_enabled = true
-	glow_mat.emission = Color(1.0, 0.78, 0.40)
-	glow_mat.emission_energy_multiplier = 2.5
-
-	var s1 := CylinderMesh.new()
-	s1.bottom_radius = 3.6
-	s1.top_radius = 2.6
-	s1.height = 34.0
-	s1.radial_segments = 10
-	s1.rings = 1
-	var s2 := CylinderMesh.new()
-	s2.bottom_radius = 2.6
-	s2.top_radius = 1.9
-	s2.height = 26.0
-	s2.radial_segments = 10
-	s2.rings = 1
-	var s3 := CylinderMesh.new()
-	s3.bottom_radius = 1.9
-	s3.top_radius = 1.2
-	s3.height = 18.0
-	s3.radial_segments = 10
-	s3.rings = 1
-	var cap := SphereMesh.new()
-	cap.radius = 9.0
-	cap.height = 10.0
-	cap.radial_segments = 16
-	cap.rings = 8
-	var gills := TorusMesh.new()
-	gills.inner_radius = 4.0
-	gills.outer_radius = 8.0
-	gills.rings = 24
-	gills.ring_segments = 6
-	var spot := SphereMesh.new()
-	spot.radius = 0.9
-	spot.radial_segments = 8
-	spot.rings = 4
-
-	var stalk_parts := [
-		[s1, _at(Vector3(0.0, 17.0, 0.0), Vector3(0, 0, 4))],
-		[s2, _at(Vector3(2.2, 46.0, 0.0), Vector3(0, 0, 11))],
-		[s3, _at(Vector3(6.4, 67.0, 0.0), Vector3(0, 0, 20))],
-	]
-	var cap_parts := [[cap, _at(Vector3(10.5, 79.0, 0.0), Vector3(0, 0, 20))]]
-	var glow_parts := [
-		[gills, _at(Vector3(10.0, 76.0, 0.0), Vector3(0, 0, 20))],
-		[spot, _at(Vector3(8.0, 83.5, 3.0))],
-		[spot, _at(Vector3(13.5, 82.5, -2.0))],
-		[spot, _at(Vector3(10.5, 84.5, 0.5))],
-		[spot, _at(Vector3(7.0, 81.5, -3.5))],
-		[spot, _at(Vector3(14.0, 83.0, 2.5))],
-	]
-	var fungus_mesh := _bake_mesh([[stalk_mat, stalk_parts], [cap_mat, cap_parts], [glow_mat, glow_parts]])
-	for i in 6:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var fx := 9.0 + side * rng.randf_range(42.0, 70.0)
-		var fz := -70.0 - (absf(z_min) - 140.0) * float(i) / 5.0 + rng.randf_range(-20.0, 20.0)
-		var mi := MeshInstance3D.new()
-		mi.mesh = fungus_mesh
-		var sc := rng.randf_range(0.8, 1.35)
-		mi.transform = _at(Vector3(fx, -40.0, fz), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0)).scaled_local(Vector3.ONE * sc)
-		add_child(mi)
-
-	# Hanging vine-arcs: 4 tori baked into one mesh
-	var vine_mat := StandardMaterial3D.new()
-	vine_mat.albedo_color = Color(0.08, 0.17, 0.13)
-	vine_mat.roughness = 1.0
-	vine_mat.emission_enabled = true
-	vine_mat.emission = Color(0.85, 0.40, 0.50)
-	vine_mat.emission_energy_multiplier = 0.25
-	var arc := TorusMesh.new()
-	arc.inner_radius = 43.0
-	arc.outer_radius = 45.0
-	arc.rings = 40
-	arc.ring_segments = 6
-	var arc_parts := []
-	for i in 4:
-		var az := -120.0 - (absf(z_min) - 220.0) * float(i) / 3.0
-		arc_parts.append([arc, _at(Vector3(9.0 + rng.randf_range(-8.0, 8.0), -12.0, az), Vector3(90.0, 0.0, rng.randf_range(-10.0, 10.0)))])
-	var arcs_mi := MeshInstance3D.new()
-	arcs_mi.mesh = _bake_mesh([[vine_mat, arc_parts]])
-	add_child(arcs_mi)
-
-	# Garden floor far below
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(700.0, absf(z_min) + 400.0)
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.05, 0.10, 0.08)
-	floor_mat.roughness = 1.0
-	floor_mat.emission_enabled = true
-	floor_mat.emission = Color(0.10, 0.22, 0.16)
-	floor_mat.emission_energy_multiplier = 0.25
-	floor_mesh.material = floor_mat
-	var floor_mi := MeshInstance3D.new()
-	floor_mi.mesh = floor_mesh
-	floor_mi.transform = _at(Vector3(9.0, -55.0, z_min * 0.5))
-	add_child(floor_mi)
-
-	# Mother bloom on the horizon: core + corolla baked + 2 aura shells
+	# The garden: slim flowers and mushrooms out of the depths, islands, vine
+	# arches and the mother bloom behind the finish. No ground.
 	var bloom_pos := Vector3(-15.0, 22.0, z_min - 80.0)
-	var core_mat := StandardMaterial3D.new()
-	core_mat.albedo_color = Color(1.0, 0.60, 0.55)
-	core_mat.emission_enabled = true
-	core_mat.emission = Color(1.0, 0.55, 0.50)
-	core_mat.emission_energy_multiplier = 1.8
-	var core_sphere := SphereMesh.new()
-	core_sphere.radius = 42.0
-	core_sphere.height = 84.0
-	core_sphere.radial_segments = 24
-	core_sphere.rings = 12
-	var corolla := TorusMesh.new()
-	corolla.inner_radius = 46.0
-	corolla.outer_radius = 58.0
-	corolla.rings = 32
-	corolla.ring_segments = 8
-	var bloom_core := MeshInstance3D.new()
-	bloom_core.mesh = _bake_mesh([
-		[core_mat, [[core_sphere, Transform3D()]]],
-		[glow_mat, [[corolla, _at(Vector3.ZERO, Vector3(70.0, 0.0, 15.0))]]],
-	])
-	bloom_core.transform = _at(bloom_pos)
-	add_child(bloom_core)
-	for j in 2:
-		var shell := SphereMesh.new()
-		shell.radius = 58.0 + 22.0 * j
-		shell.height = shell.radius * 2.0
-		shell.radial_segments = 20
-		shell.rings = 10
-		var sm := StandardMaterial3D.new()
-		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		sm.cull_mode = BaseMaterial3D.CULL_FRONT
-		sm.albedo_color = Color(1.0, 0.50, 0.55, 0.16 - 0.07 * j)
-		shell.material = sm
-		var smi := MeshInstance3D.new()
-		smi.mesh = shell
-		smi.transform = _at(bloom_pos)
-		add_child(smi)
+	var garden := Node3D.new()
+	garden.name = "Garden"
+	add_child(garden)
+	var mother := BloomGarden.build(garden, z_min, bloom_pos)
+	var halo := LevelFx.corona(330.0, {"col": Color(1.0, 0.5, 0.42), "inner": 0.08, "energy": 0.5, "rays": 0.7})
+	halo.position = bloom_pos + Vector3(0, 0, -30.0)
+	garden.add_child(halo)
+	garden.add_child(BloomGarden.butterflies(z_min))
 
-	# Drifting spore motes: one MultiMesh, swayed by its shader
+	# Drifting pollen in meadow colours: one MultiMesh, swayed by its shader
 	var motes := MultiMesh.new()
 	motes.transform_format = MultiMesh.TRANSFORM_3D
-	motes.mesh = LevelFx.drift_mesh(1.1, {"col": Color(1.0, 0.7, 0.85), "energy": 0.9, "sway": 2.5})
+	motes.use_colors = true
+	motes.mesh = LevelFx.drift_mesh(1.1, {"col": Color.WHITE, "energy": 1.0, "sway": 2.5})
 	motes.instance_count = 260
+	var pollen := [Color(1.0, 0.8, 0.25), Color(1.0, 0.5, 0.75), Color(0.6, 0.85, 1.0), Color(1.0, 1.0, 0.9), Color(0.75, 1.0, 0.5)]
 	for i in 260:
 		var mx := rng.randf_range(-70.0, 90.0)
 		var my := rng.randf_range(-15.0, 45.0)
@@ -2476,9 +2140,10 @@ func _create_bloom_background():
 		if mx > -8.0 and mx < 28.0 and my < 10.0:
 			my += 24.0
 		motes.set_instance_transform(i, Transform3D(Basis(), Vector3(mx, my, mz)))
+		motes.set_instance_color(i, pollen[i % pollen.size()])
 	var motes_mi := MultiMeshInstance3D.new()
 	motes_mi.multimesh = motes
-	add_child(LevelFx.unlit(motes_mi))
+	garden.add_child(LevelFx.unlit(motes_mi))
 
 	# Fireflies: one MultiMesh; the shader blinks each on its own rhythm
 	var flies := MultiMesh.new()
@@ -2493,7 +2158,7 @@ func _create_bloom_background():
 	flies_mi.multimesh = flies
 	add_child(LevelFx.unlit(flies_mi))
 
-	# Two shadowless omni lights
+	# Two shadowless omni lights: the only light the garden gives the road
 	var l1 := OmniLight3D.new()
 	l1.light_color = Color(1.0, 0.55, 0.55)
 	l1.light_energy = 1.4
@@ -2511,8 +2176,8 @@ func _create_bloom_background():
 
 	# Ambient motion: the bloom breathes
 	var pulse := create_tween().set_loops()
-	pulse.tween_property(bloom_core, "scale", Vector3.ONE * 1.03, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	pulse.tween_property(bloom_core, "scale", Vector3.ONE, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_property(mother, "scale", Vector3.ONE * 1.03, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_property(mother, "scale", Vector3.ONE, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 # ---------------- Wormhole (theme 7) ----------------
 

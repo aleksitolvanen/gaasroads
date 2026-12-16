@@ -7,17 +7,24 @@
 # warmed, for instanced drawing where it is instanced and for an omni light's
 # reach where one of the level's omni lights can reach its node.
 #
+# The scenery of Dark Matter and The Bloom is drawn with four shaders of its
+# own (the plan accepted for the owner's ask for nicer ships and a colourful
+# garden): the warmup of each of the two worlds must have drawn its two.
+#
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/smoke_warmup.gd
 # Pass: "WARMUP SMOKE OK".
 extends SceneTree
 
-# Photon Ring for Dark Matter: a track of 800 m or more gets a second fleet,
-# and each fleet brings material objects of its own for the warmup to find.
+# Photon Ring for Dark Matter: the medium level, with a fleet on each side of
+# the road
 const LEVELS := ["nebula_prelude", "solar_aphelion", "dark_photon_ring", "grid_bootstrap", "wreck_flotsam", "bloom_bud"]
 # Generated Worm-theme track (twin bores), then one endless run
 const WORM_PARAMS := {"length": 200, "min_height": 1, "max_height": 4, "tunnel_weight": 25, "narrow_weight": 10,
 	"gap_weight": 5, "tunnel_lane_weight": 20, "sharpness": 0.10, "theme": 7, "seed": 4321}
 const PLAY_MSEC := 2500
+# level -> the shaders its scenery is drawn with: ships and black hole,
+# plants and butterflies
+const SCENERY_SHADERS := {"dark_photon_ring": ["hull", "black_hole"], "bloom_bud": ["flora", "flutter"]}
 
 var _case := 0  # LEVELS, then the Worm track, then one endless run
 var _loading := false
@@ -59,6 +66,11 @@ func _process(_delta) -> bool:
 		return true
 	if _fail_unwarmed(game, "crash"):
 		return true
+	for shader: String in SCENERY_SHADERS.get(_name(), []):
+		if not _warmed_shader(shader):
+			printerr("FAIL: the warmup of %s did not draw the %s shader" % [_name(), shader])
+			quit(1)
+			return true
 	print("%s: %d warmed uses cover the level" % [_name(), _warmed.size()])
 	_case += 1
 	_loading = false
@@ -74,6 +86,13 @@ func _fail_unwarmed(game: Node, moment: String) -> bool:
 		printerr("FAIL: %s draws materials at its %s the warmup did not: %s" % [_name(), moment, ", ".join(missed)])
 		quit(1)
 		return true
+	return false
+
+func _warmed_shader(shader: String) -> bool:
+	for entry: Array in _warmed:
+		var mat: Material = entry[0]
+		if mat is ShaderMaterial and mat.shader.resource_path.get_file() == shader + ".gdshader":
+			return true
 	return false
 
 func _name() -> String:
