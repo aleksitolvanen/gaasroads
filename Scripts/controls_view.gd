@@ -244,6 +244,13 @@ func _wrap(sentences: Array, px: int, room: float) -> Array:
 				line = word
 			else:
 				line = (line + " " + word).strip_edges()
+		# A word left alone on the last line takes the one before it along
+		if not out.is_empty() and line != sentence and not line.contains(" "):
+			var above: PackedStringArray = out[-1].split(" ")
+			if above.size() > 2:
+				line = above[-1] + " " + line
+				above.remove_at(above.size() - 1)
+				out[-1] = " ".join(above)
 		out.append(line)
 	return out
 
