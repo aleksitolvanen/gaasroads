@@ -118,7 +118,7 @@
 		var back = document.createElement('div');
 		back.id = 'gaas-paste';
 		back.style.cssText = 'position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;font:16px sans-serif;color:#eee';
-		back.innerHTML = '<form style="width:min(30em,88vw);display:flex;flex-direction:column;gap:12px">' +
+		back.innerHTML = '<form style="width:min(30em,88vw);box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:16px;background:#181818;border:1px solid #555;border-radius:10px">' +
 			'<label>Paste the track here<textarea rows="4" style="display:block;box-sizing:border-box;width:100%;margin-top:8px;font:16px monospace;background:#111;color:#eee;border:1px solid #888;border-radius:6px;padding:8px"></textarea></label>' +
 			'<div style="display:flex;gap:8px;justify-content:flex-end">' +
 			'<button type="button" style="min-height:44px;padding:0 18px;font:inherit;background:#222;color:#ccc;border:0;border-radius:6px">Cancel</button>' +
