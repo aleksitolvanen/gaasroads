@@ -720,6 +720,11 @@ func _create_solar_background():
 	corona.position = _star_place()
 	add_child(corona)
 
+	# Arches of plasma on its surface
+	var flares := LevelFx.sun_flares(sun_mesh.radius)
+	flares.position = sun_obj.position
+	add_child(flares)
+
 func _create_dark_matter_background():
 	_mothership_active = true
 	_laser_rng.seed = 88

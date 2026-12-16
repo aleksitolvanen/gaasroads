@@ -35,6 +35,8 @@ https://tolvanen.dev/gaasroads/
 - A finish gate at the end of every track, then a warp takeoff
 - Shader-drawn worlds: cloudy star skies, depth haze, a banded nebula ring, a
   sun with a moving surface and corona, embers, fireflies, a fireball crash
+- Small arches of glowing yellow plasma stand on Solar Burn's sun; each takes
+  nearly five minutes to rise and sink back
 - Dark Matter's warfleets drift beside the road, each a dreadnought with
   blade cruisers and ring-shaped collectors, plated hulls, lit windows and
   burning engines; fighters trade laser fire overhead, and the road runs

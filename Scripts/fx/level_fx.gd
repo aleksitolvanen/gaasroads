@@ -180,6 +180,30 @@ static func corona(size: float, params: Dictionary) -> MeshInstance3D:
 	node.extra_cull_margin = size
 	return unlit(node)
 
+# Arches of plasma that rise from a star's surface and sink back, to stand at
+# the star's centre. One MultiMesh, so one draw; sun_flares.gdshader bends,
+# moves and places the ribbons, three to each of its four arches.
+static func sun_flares(star_radius: float) -> MultiMeshInstance3D:
+	var strip := PlaneMesh.new()
+	strip.size = Vector2.ONE
+	strip.subdivide_width = 71
+	strip.subdivide_depth = 3
+	strip.material = _material("sun_flares", {"noise_tex": noise(), "star_r": star_radius})
+	# After the corona, before the finish gate
+	strip.material.render_priority = -15
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = strip
+	multi.instance_count = 12
+	for i in multi.instance_count:
+		multi.set_instance_transform(i, Transform3D.IDENTITY)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = multi
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader moves the ribbons out to the star's surface and above it
+	node.custom_aabb = AABB(Vector3.ONE * -1.45 * star_radius, Vector3.ONE * 2.9 * star_radius)
+	return unlit(node)
+
 # Camera-facing streak for a strip whose length runs along its local Z
 static func bolt_material(col: Color, energy: float, width: float) -> ShaderMaterial:
 	return _material("bolt", {"col": col, "energy": energy, "width": width})
