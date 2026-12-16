@@ -180,9 +180,8 @@ late in the track and while the ship warps out at the finish; the lamp shining
 from the ring and the sky glowing toward it, all three from
 `LevelFx.NEBULA_RING_TOWARD`. In Solar Burn: one node of arches on the
 sun, drawn once, at the sun's own centre and sized to its radius, so a level
-that moves the sun keeps them on it. In Dark Matter: a fleet every 400 m
-from 200 m in, on alternate sides, the first on the right (1, 2, 2, 3 and 4
-fleets);
+that moves the sun keeps them on it. In Dark Matter: a fleet every 400 m from
+200 m in, on alternate sides, the first on the right (1, 2, 2, 3 and 4 fleets);
 each one dreadnought, four cruisers and two collectors, 74 to 96 m from the
 road's middle and 2 to 20 m above the road; no ship within 15 m of the road's
 edge at any point of its drift; the black hole 900 m behind the finish, its
