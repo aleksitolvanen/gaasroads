@@ -178,4 +178,5 @@ with compression off.
 ## Testing
 
 Headless tests (physics smokes, generator fairness, level completability
-solver) are documented in [TESTING.md](TESTING.md).
+solver, a check that no level can be flown straight for long) are documented in
+[TESTING.md](TESTING.md).
