@@ -2,10 +2,10 @@ class_name CockpitDash
 extends Control
 
 # The bottom of the cockpit picture, for a phone and an upright tablet. The
-# whole picture stretched over a phone's wide screen is squashed and hides the road, so this draws only
-# the consoles, cut along their own outline. Its size is that of the whole
-# picture at one scale in both directions, and whoever places it lets row `cut`
-# lie on the screen's lower edge.
+# whole picture stretched over a phone's wide screen is squashed and hides the
+# road, so this draws only the consoles, cut along their own outline. Its size
+# is that of the whole picture at one scale in both directions, and whoever
+# places it lets row `cut` lie on the screen's lower edge.
 const PICTURE := Vector2(1920.0, 1080.0)
 const LOWER_EDGE := 930.0  # just under the dials
 # Left half of the outline in picture pixels, the right half mirrors it
