@@ -131,6 +131,17 @@ its cover picture and text tags:
 `ffmpeg -i "Pointless Return (LAME V0).mp3" -map 0:a -c copy -map_metadata -1 -bitexact Music/pointless_return.mp3`.
 The engine mixes at 48 kHz (`audio/driver/mix_rate`), the song's own rate.
 
+## Sounds
+
+A landing plays one of three takes of a soft, a normal or a hard thud: low
+noise under one smooth swell, with no note in it. A take never plays twice in a
+row. The menu ticks when the chosen row changes and plays two rising notes when
+a level starts. N, the Sounds row in Settings and the Sound button switch all of
+them. The files in `Sounds/` are generated, so they need no credit;
+`python3 raw/sounds/make_sounds.py` (needs NumPy) writes them again. Their
+loudness is in the files, so keep their `.import` settings, which are versioned
+with compression off.
+
 ## Testing
 
 Headless tests (physics smokes, generator fairness, level completability

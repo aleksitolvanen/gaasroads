@@ -1019,14 +1019,22 @@ func _tap(at: Vector2):
 					_start_game()
 				return
 	elif _rows_rect.has_point(at):
-		_track = _rows_top + int((at.y - _rows_rect.position.y) / _row_step)
+		var row := _rows_top + int((at.y - _rows_rect.position.y) / _row_step)
+		# Rows carry a mark only once their world is open
+		var moved := _screen == SCREEN_SETTINGS and row != _track
+		_track = row
 		if groups[_sel]["kind"] == "settings":
 			_adjust_setting(1)
+			# After the switch, so the Sounds row has the say
+			if moved:
+				MenuSounds.tick()
 		else:
 			_start_game()
 		return
 	for i in _name_bands.size():
 		if _name_bands[i].has_point(at):
+			if i != _sel:
+				MenuSounds.tick()
 			if _screen == SCREEN_HOME or i != _sel:
 				_open_group(i)
 			return
@@ -1066,9 +1074,11 @@ func _input_home(event):
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
 		_sel = (_sel + 1) % groups.size()
 		_update_home()
+		MenuSounds.tick()
 	elif event.is_action_pressed("ui_up") or _key(event, KEY_W):
 		_sel = (_sel - 1 + groups.size()) % groups.size()
 		_update_home()
+		MenuSounds.tick()
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_right") or _key(event, KEY_D):
 		_open_group(_sel)
 	elif _key(event, KEY_V):
@@ -1081,9 +1091,11 @@ func _input_tracks(event):
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
 		_track = (_track + 1) % count
 		_place()
+		MenuSounds.tick()
 	elif event.is_action_pressed("ui_up") or _key(event, KEY_W):
 		_track = (_track - 1 + count) % count
 		_place()
+		MenuSounds.tick()
 	elif event.is_action_pressed("ui_accept"):
 		_start_game()
 	elif event.is_action_pressed("ui_cancel") or _key(event, KEY_Q) or event.is_action_pressed("ui_left") or _key(event, KEY_A):
@@ -1094,9 +1106,11 @@ func _input_settings(event):
 	if event.is_action_pressed("ui_down") or _key(event, KEY_S):
 		_track = (_track + 1) % rows
 		_place()
+		MenuSounds.tick()
 	elif event.is_action_pressed("ui_up") or _key(event, KEY_W):
 		_track = (_track - 1 + rows) % rows
 		_place()
+		MenuSounds.tick()
 	elif event.is_action_pressed("ui_right") or _key(event, KEY_D) or _key(event, KEY_X):
 		_adjust_setting(1)
 	elif event.is_action_pressed("ui_left") or _key(event, KEY_A) or _key(event, KEY_Z):
@@ -1171,6 +1185,7 @@ func _close_sub():
 # ---------------- launching ----------------
 
 func _start_game():
+	MenuSounds.start()
 	GameState.is_endless = false
 	GameState.generated_content = ""
 	GameState.endless_params = {}
@@ -1235,6 +1250,7 @@ func _open_load_dialog():
 		GameState.gen_params = {}
 		GameState.selected_group = 1
 		GameState.generated_content = content
+		MenuSounds.start()
 		get_tree().change_scene_to_file("res://Scenes/Game.tscn")
 	)
 	add_child(dialog)
@@ -1257,4 +1273,5 @@ func _import_share_code():
 		GameState.selected_group = 1
 		GameState.generated_content = clipboard
 
+	MenuSounds.start()
 	get_tree().change_scene_to_file("res://Scenes/Game.tscn")

@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 GameState="*res://Scripts/game_state.gd"
 Music="*res://Scripts/music.gd"
+MenuSounds="*res://Scripts/menu_sounds.gd"
 ScreenMode="*res://Scripts/screen_mode.gd"
 TouchControls="*res://Scripts/touch_controls.gd"
 PerfMonitor="*res://Scripts/perf_monitor.gd"
