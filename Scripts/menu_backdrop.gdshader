@@ -11,22 +11,6 @@ uniform vec2 foot_y = vec2(0.86, 0.97);
 uniform sampler2D flow : filter_linear, hint_default_black;
 uniform float flow_by = 0.0; // how far the gas travels in one turn, as a share of the picture
 uniform float clock = 0.0;
-uniform int live = 0; // 0 nothing, 1 storms flash, 2 the far light breathes
-
-float hash(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
-float wave(float t) {
-	float i = floor(t);
-	return mix(hash(vec2(i, 7.0)), hash(vec2(i + 1.0, 7.0)), smoothstep(0.0, 1.0, fract(t)));
-}
-
-float storm_at(vec2 cell) {
-	float id = hash(cell);
-	return 0.25 + 1.1 * pow(wave(clock * (3.0 + 4.0 * id) + id * 50.0), 3.0) + 0.35 * wave(clock * 1.1 + id * 9.0);
-}
 
 void fragment() {
 	vec3 c;
@@ -39,20 +23,6 @@ void fragment() {
 		c = mix(texture(TEXTURE, UV - step_by * (a - 0.5)).rgb, texture(TEXTURE, UV - step_by * (b - 0.5)).rgb, abs(a * 2.0 - 1.0));
 	} else {
 		c = texture(TEXTURE, UV).rgb;
-	}
-	if (live == 1) {
-		// Storm light is the only violet in the picture; each cloud keeps its own time
-		float storm = clamp((c.b - c.r) * 8.0, 0.0, 1.0);
-		if (storm > 0.0) {
-			// Four neighbouring timings blended, so no cloud is cut where two areas meet
-			vec2 g = UV * vec2(9.0, 5.0) - 0.5;
-			vec2 i = floor(g);
-			vec2 f = smoothstep(0.0, 1.0, fract(g));
-			float lit = mix(mix(storm_at(i), storm_at(i + vec2(1.0, 0.0)), f.x), mix(storm_at(i + vec2(0.0, 1.0)), storm_at(i + vec2(1.0, 1.0)), f.x), f.y);
-			c *= mix(1.0, lit, storm);
-		}
-	} else if (live == 2) {
-		c *= 1.0 - 0.22 * wave(clock * 0.9) * smoothstep(0.42, 0.05, distance(UV * vec2(1.0, 0.5625), vec2(0.73, 0.31)));
 	}
 	vec2 at = FRAGCOORD.xy / window;
 	float dark = mix(shade, shade_far, smoothstep(shade_x.x, shade_x.y, at.x));

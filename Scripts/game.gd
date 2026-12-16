@@ -555,8 +555,8 @@ func _finish_gate_base() -> Vector3:
 	return Vector3((lo + hi) * 0.5 * TILE_SIZE, top * TILE_HEIGHT, _level_end_z - 4.0)
 
 func _create_image_background():
-	# The old look has no ship: the first backdrop's sky alone
-	var sky := GameState.backdrop_picture("a", "sky")
+	# The old look has no ship: the sky of the menu's background alone
+	var sky := GameState.backdrop_picture("sky")
 	if sky:
 		_bg_quad = MeshInstance3D.new()
 		var quad_mesh := QuadMesh.new()
