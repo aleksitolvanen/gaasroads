@@ -94,7 +94,8 @@ func _draw_keys():
 			own.append(line)
 		lines.append(own)
 		most = maxi(most, own.size())
-	var foot := go * 1.7 + status
+	var credit: int = at.call(15.0, 12.0)
+	var foot := go * 2.1 + status + credit * 1.1
 	var top := maxf(34.0 * s, 8.0 * d)
 	var show_title := true
 	var pitch := 0.0
@@ -126,7 +127,10 @@ func _draw_keys():
 		_text(Vector2(text_x, ty), row["name"], name_px, Color.WHITE)
 		for j in own.size():
 			_text(Vector2(text_x, ty + name_px * 0.3 + note * (1.0 + 1.35 * j)), own[j], note, GREY)
-	_text(Vector2(x, size.y - status - go * 0.5), "Press Space to start" if first_time else "Press Space to go back", go, GOLD)
+	var hint := size.y - status - go * 0.5
+	_text(Vector2(x, hint), "Press Space to start" if first_time else "Press Space to go back", go, GOLD)
+	# Above the start hint, where the status line in the corner cannot reach
+	_credit(Vector2(x, hint - go * 1.2), credit, 0.0)
 
 func _keys(row: Dictionary, at: Vector2, key: float, gap: float, caps: float):
 	var keys: Array = row["keys"]
@@ -193,6 +197,7 @@ func _draw_sideways():
 		_text(Vector2(left, y + i * step), notes_l[i], note, GREY)
 		_text(Vector2(right, y + i * step), notes_r[i], note, GREY, 1.0)
 	_go(Vector2(mid, size.y - m.w - 14.0 * d), pt.call(18.0), 12.0 * d)
+	_credit(Vector2(mid, size.y - 3.0 * d), pt.call(13.0))
 
 # The stick, jump half and pause button at their places on an upright screen,
 # with a column of notes over each disc
@@ -232,6 +237,8 @@ func _draw_upright():
 	for i in notes_r.size():
 		_text(Vector2(right, head + note * 1.8 + i * step), notes_r[i], note, GREY)
 	_go(Vector2(mid, (under_pause + head - name_px) * 0.5), pt.call(18.0), 12.0 * d)
+	# Over the discs, under the notes: the bottom edge has no room for it
+	_credit(Vector2(mid, stick.y - r - 4.0 * d), pt.call(12.0))
 
 # Sentences broken into lines no wider than the room, each starting its own line
 func _wrap(sentences: Array, px: int, room: float) -> Array:
@@ -253,6 +260,9 @@ func _wrap(sentences: Array, px: int, room: float) -> Array:
 				out[-1] = " ".join(above)
 		out.append(line)
 	return out
+
+func _credit(at: Vector2, px: int, align := 0.5):
+	_text(at, "Inspired by SkyRoads by BlueMoon Software", px, Color(GREY, 0.7), align)
 
 func _go(at: Vector2, px: int, pad: float):
 	var text := "Tap to start" if first_time else "Tap to go back"
