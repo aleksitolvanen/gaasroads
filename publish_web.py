@@ -11,6 +11,7 @@ Without --push the folder is only written, for a local check. The Godot binary
 comes from --godot, $GODOT or PATH.
 """
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -125,6 +126,17 @@ def check_page_files(page, files):
     return problems
 
 
+def name_scripts_by_content(page, files):
+    """The page, asking for each of its scripts at an address that changes with the script."""
+    # The site has browsers keep a script for four hours but fetch the page and the
+    # pack on every visit, so after a release they would run the new game with the old script
+    for name, data in files.items():
+        if name.endswith(".js"):
+            version = hashlib.sha256(data).hexdigest()[:12]
+            page = page.replace(f'src="{name}"', f'src="{name}?v={version}"')
+    return page
+
+
 def build_folder():
     """The folder's files as {name: bytes}, built whole before anything is written."""
     page = (BUILDS / f"{NAME}.html").read_text(encoding="utf-8")
@@ -151,6 +163,7 @@ def build_folder():
         parts.append(part)
 
     loader = LOADER % {"name": NAME, "parts": ", ".join(f"'{p}'" for p in parts)}
+    page = name_scripts_by_content(page, files)
     files["index.html"] = page.replace("</head>", loader + "</head>").encode("utf-8")
 
     for name, data in files.items():

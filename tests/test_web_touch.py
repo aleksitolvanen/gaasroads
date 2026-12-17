@@ -6,8 +6,8 @@ physically": Chrome, posing as a phone held upright, shows the game upright,
 and touches land where things are drawn, in the menu and in a level, before and
 after the phone turns. Its Sideways button draws the sideways game a quarter
 turn round on the same page, saves that choice, and Upright takes it back. Full
-screen keeps the player's direction: only a sideways game is locked sideways.
-The page script and the safe areas run only in a browser.
+screen locks no direction, from "it should be on portrait or landscape based on
+whatever user wants". The page script and the safe areas run only in a browser.
 
 Your own track, from the approved plan for moving it to PROCEDURAL: in the
 browser one tap on Paste, or one press of V, starts a copied track; where the
@@ -379,7 +379,7 @@ def play(chrome, url, check):
     time.sleep(0.5)  # the first frames after loading are slow enough to swallow a tap
     chrome.tap(*centre(chrome.probe()["buttons"]["screen"]))
     time.sleep(0.5)
-    check(chrome.js("gaasLocks") == ["landscape"], "full screen on the sideways game locks it sideways", chrome.js("gaasLocks"))
+    check(chrome.js("gaasLocks") == [], "full screen on the sideways game locks no direction", chrome.js("gaasLocks"))
     chrome.tap(*centre(chrome.probe()["buttons"]["turn"]))
     s = chrome.until(lambda s: not s["turned"] and s["size"] == list(UPRIGHT))
     check(not s["turned"] and canvas_box(chrome) == [0, 0, *UPRIGHT], "Upright takes the upright game back", (s, canvas_box(chrome)))

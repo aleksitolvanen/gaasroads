@@ -100,11 +100,10 @@ is read on the device and never uploaded.
   tablet keeps the menu a computer has, with Back, Music, Sound and Glow
   buttons.
 - Where the browser can take a page full screen (Android, iPad), a full-screen
-  button stands in the menu and in a level's pause panel. It keeps the player's
-  direction: a sideways game is also locked sideways, an upright one is not, and
-  leaving full screen ends the lock. iPhone Safari offers a
-  page neither, so there the menu says that adding the page to the Home Screen
-  hides the browser bars.
+  button stands in the menu and in a level's pause panel. It locks no direction,
+  so turning the phone switches the view in full screen too. iPhone Safari does
+  not offer it to a page, so there the menu says that adding the page to the Home
+  Screen hides the browser bars.
 
 ## Web build
 
@@ -136,7 +135,9 @@ sample playback closed an iPhone page in Godot issue 116750.
   exports the same preset, writes the `gaasroads/` folder of that checkout and
   pushes its `master`, which publishes it. The site's host refuses files over
   25 MiB, so the engine file is cut into parts and a small loader in the page
-  joins them. It also copies `web/` into the folder and stops if the song is
+  joins them. Browsers keep a script from that site for four hours, so the page
+  names each of its scripts with a version taken from its content, and a new
+  release never runs with an old one. It also copies `web/` into the folder and stops if the song is
   not an MP3 file, a file is missing or the page does not load them.
   Without `--push` the folder is only written. Godot comes from
   `--godot`, `$GODOT` or PATH

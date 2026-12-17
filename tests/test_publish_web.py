@@ -1,11 +1,15 @@
 """publish_web.py must refuse a page folder that cannot play the song or install.
+A changed page script must reach a phone that still holds the one before.
 
 Run: python tests/test_publish_web.py
 """
 import json
+import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import publish_web as pw  # noqa: E402
@@ -47,6 +51,25 @@ class PageFiles(unittest.TestCase):
         problems = pw.check_page_files(PAGE, files)
         self.assertTrue(any("browser bars" in p for p in problems))
         self.assertTrue(any("nothing.png" in p for p in problems))
+
+    def test_a_changed_script_is_published_at_a_new_address(self):
+        """From the report "mobile phone is forcing the game into landscape?": phones ran the
+        new game with the page script they still held from the release before."""
+        def published(script):
+            with tempfile.TemporaryDirectory() as folder:
+                builds, web = Path(folder, "Builds"), Path(folder, "web")
+                builds.mkdir()
+                web.mkdir()
+                (builds / "GaasRoads.html").write_text(f"<head>{PAGE}</head>", encoding="utf-8")
+                (builds / "GaasRoads.wasm").write_bytes(b"\0asm")
+                for name, data in (REAL | {"GaasRoads.page.js": script}).items():
+                    (web / name).write_bytes(data)
+                with mock.patch.multiple(pw, BUILDS=builds, WEB=web):
+                    page = pw.build_folder()["index.html"].decode("utf-8")
+            return re.search(r'<script src="(GaasRoads\.page\.js[^"]*)"', page).group(1)
+
+        script = REAL["GaasRoads.page.js"]
+        self.assertNotEqual(published(script + b"\n"), published(script))
 
 
 if __name__ == "__main__":
