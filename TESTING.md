@@ -357,16 +357,16 @@ The menu's list and `Levels/` hold the same levels: every listed level has its
 file, every file is listed, no two entries share a name to save under, each
 world lists as many levels as was asked for (six in Solar Burn, five in every
 other), and the worlds stand in the order asked for, The Grid first. Every level
-also has a `quickest` run no faster than full throttle, with its medal times in
-order.
+also has a `quickest` run no faster than full throttle, and a `par`, where it
+has one, no faster than that either, with its medal times in order.
 
     godot --headless --path . -s tests/test_level_catalog.gd
 
 Pass: `LEVEL CATALOG OK`, exit code 0.
 
-`tests/test_medals.gd` holds the medal times (quickest run x pace x step,
-rounded up to 0.1 s; the pace and steps are in `Scripts/game_state.gd`) and
-which best time earns which medal:
+`tests/test_medals.gd` holds the medal times (par x step, rounded up to 0.1 s;
+a level without a `par` takes its quickest run x the pace; the pace and steps
+are in `Scripts/game_state.gd`) and which best time earns which medal:
 
     godot --headless --path . -s tests/test_medals.gd
 
@@ -435,9 +435,9 @@ Flags:
 | `--quickest` | find the fastest run instead of any run (see below); writes no tape |
 | `--way left`, `--way right` | solve only that way of a level whose road forks (default: both, one after the other) |
 
-**Quickest run**: the medal times are worked out from the `quickest` that each
-level carries in `GROUPS` (`Scripts/main_menu.gd`). `--quickest` runs the plain
-search (up to 400 s), then drops every state more than L seconds behind full
+**Quickest run**: the medal times of a level with no `par` in `GROUPS`
+(`Scripts/main_menu.gd`) are worked out from its `quickest`. `--quickest` runs
+the plain search (up to 400 s), then drops every state more than L seconds behind full
 throttle and bisects L, at most four times (45 s each, 120 s for a level of
 more than 400 rows). Lost time cannot be won back at top speed, so the limit
 never throws away a faster run. It prints the fastest run found and the
@@ -765,7 +765,9 @@ not part of this repository, so after editing a level, play it.
    for each way (`--way left`, `--way right`).
 4. Run `python solve_level.py Levels/<prefix>_<id>.txt --quickest` and put the
    time in the level's `GROUPS` entry as `"quickest"`. Do the same after any
-   change to the level or to how the ship flies: the medal times come from it.
+   change to the level or to how the ship flies: the medal times come from it
+   until the level has a `"par"`, the maker's own best time on it as the menu
+   shows it. A changed level's `"par"` is set again from the maker's play.
 5. Run the catalog test (step 4a). It holds every world to its number of
    levels, so another level in a world also changes `LEVELS` in that test.
 6. Play it from the menu to the finish gate, in its own world, and see its

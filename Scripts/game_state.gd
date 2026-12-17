@@ -54,16 +54,17 @@ const OLD_KEYS := {
 	"4_3": "gen_tightrope", "4_4": "gen_gauntlet",
 }
 
-# A level's medal times are its quickest run (main_menu.gd's GROUPS) x the pace
-# x a step, rounded up to 0.1 s. The pace is how much slower than that run the
-# owner plays: the middle of three best times of Dec 15, 2026, to be set again
-# from more play. The steps are Trackmania's from a map maker's own run.
-const MEDAL_PACE := 1.22
+# A level's medal times are its par x a step, rounded up to 0.1 s; the steps are
+# Trackmania's from a map maker's own run. A level's par is the owner's best time
+# on it, "par" in main_menu.gd's GROUPS. A level the owner has not finished takes
+# its quickest run x the pace: how much slower than that run the owner plays, the
+# middle value over the 27 levels they had finished by Dec 17, 2026.
+const MEDAL_PACE := 1.04
 const MEDAL_STEPS := [1.06, 1.2, 1.5]  # gold, silver, bronze
 const MEDAL_NAMES := ["GOLD", "SILVER", "BRONZE"]
 const MEDAL_COLORS := [Color("e2b33c"), Color("b9c3cd"), Color("c27a3e")]
-# The quickest run of the level record_key names
-var record_quickest := 0.0
+# The par of the level record_key names
+var record_par := 0.0
 
 var save_path := "user://completed.cfg"
 var _completed: Dictionary = {}
@@ -102,18 +103,22 @@ func format_time(t: float) -> String:
 	var ms := int(fmod(t, 1.0) * 100)
 	return "%d:%02d.%02d" % [mins, secs, ms]
 
+# A GROUPS track's par in seconds
+static func par_of(track: Dictionary) -> float:
+	return track["par"] if track.has("par") else track["quickest"] * MEDAL_PACE
+
 # Gold, silver and bronze in seconds
-static func medal_times(quickest: float) -> Array:
+static func medal_times(par: float) -> Array:
 	# the hair taken off keeps a product that lands on a tenth from rounding past it
-	return MEDAL_STEPS.map(func(step): return ceilf(quickest * MEDAL_PACE * step * 10.0 - 0.000001) / 10.0)
+	return MEDAL_STEPS.map(func(step): return ceilf(par * step * 10.0 - 0.000001) / 10.0)
 
 # 0 gold, 1 silver, 2 bronze, -1 none. The time counts as format_time shows it,
 # cut to hundredths, so a time that reads as the target earns the medal.
-static func medal_for(time: float, quickest: float) -> int:
-	if time <= 0.0 or quickest <= 0.0:
+static func medal_for(time: float, par: float) -> int:
+	if time <= 0.0 or par <= 0.0:
 		return -1
 	var shown := int(time) * 100 + int(fmod(time, 1.0) * 100)
-	var times := medal_times(quickest)
+	var times := medal_times(par)
 	for i in times.size():
 		if shown <= roundi(times[i] * 100.0):
 			return i
