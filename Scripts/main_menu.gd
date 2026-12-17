@@ -41,7 +41,7 @@ const GROUPS := [
 		"prefix": "solar", "theme": 2, "kind": "tracks",
 		"tracks": [
 			{"id": "aphelion", "name": "Aphelion", "quickest": 19.35, "par": 19.57},
-			{"id": "skip_entry", "name": "Skip Entry", "quickest": 34.90},
+			{"id": "skip_entry", "name": "Skip Entry", "quickest": 34.90, "par": 47.12},
 			{"id": "transit", "name": "Transit", "quickest": 38.89, "par": 39.03},
 			{"id": "eclipse", "name": "Eclipse", "quickest": 43.58},
 			{"id": "parallax", "name": "Parallax", "quickest": 45.99, "par": 49.44},

@@ -58,7 +58,7 @@ const OLD_KEYS := {
 # Trackmania's from a map maker's own run. A level's par is the owner's best time
 # on it, "par" in main_menu.gd's GROUPS. A level the owner has not finished takes
 # its quickest run x the pace: how much slower than that run the owner plays, the
-# middle value over the 26 levels they had finished by Dec 17, 2026.
+# middle value over the 27 levels they had finished by Dec 17, 2026.
 const MEDAL_PACE := 1.04
 const MEDAL_STEPS := [1.06, 1.2, 1.5]  # gold, silver, bronze
 const MEDAL_NAMES := ["GOLD", "SILVER", "BRONZE"]
