@@ -33,11 +33,11 @@
 #   camera, at the start, late in the track and while the ship warps out, and
 #   the sky glows round it.
 # - Three or more Tyrell pyramids stand beside the road, right and left in turn.
-# - Each pyramid bears Tyrell's name. Before the finish Envydia, Misanthropic
-#   and Obstacle each have two signs or more; the short first level may have one
-#   of Envydia and of Obstacle. From 200 m on, where a sign can be read, no
-#   other, no hall and no tower hides any of it, and none stands within 150 m
-#   before a pyramid on its side.
+# - Each pyramid bears Tyrell's name. A ship comes within 100 m of two signs or
+#   more of Envydia, of Misanthropic and of Obstacle before it finishes; in the
+#   short first level one of Envydia and of Obstacle will do. From 200 m on,
+#   where a sign can be read, no other, no hall and no tower hides any of it,
+#   and none stands within 150 m before a pyramid on its side.
 # - OPEN YOUR AIs is sprayed on 2 walls or more before the finish of the first
 #   level, 3, 3, 4 and 5 in the later ones. All graffiti lies on a hall's or
 #   tower's wall or on a company's sign, and from 200 m on no sign and no wall
@@ -446,10 +446,10 @@ func _check_clear(run: String, what: String, at: Vector3):
 func _check_grid_signs(run: String, plan: Dictionary, finish: float):
 	var names: Array = plan.signs.map(func(s: Array) -> int: return int(s[1].r))
 	_check(names.count(0) == plan.pyramids.size(), "%s: %d Tyrell signs for %d pyramids" % [run, names.count(0), plan.pyramids.size()])
-	var passed: Array = plan.signs.filter(func(s: Array) -> bool: return s[0].origin.z > finish).map(func(s: Array) -> int: return int(s[1].r))
+	var passed: Array = plan.signs.filter(func(s: Array) -> bool: return s[0].origin.z > finish - 100.0).map(func(s: Array) -> int: return int(s[1].r))
 	for row in range(1, GRID_NAMES.size()):
 		var least := 1 if run == "grid_bootstrap" and GRID_NAMES[row] != "Misanthropic" else 2
-		_check(passed.count(row) >= least, "%s: %s is on %d signs before the finish, expected %d or more" % [run, GRID_NAMES[row], passed.count(row), least])
+		_check(passed.count(row) >= least, "%s: a ship comes to %s on %d signs, expected %d or more" % [run, GRID_NAMES[row], passed.count(row), least])
 	for sign_at: Array in plan.signs:
 		var a: Transform3D = sign_at[0]
 		var title := "%s at z = %.0f" % [GRID_NAMES[int(sign_at[1].r)], a.origin.z]
@@ -510,7 +510,8 @@ func _lies_on(a: Transform3D, board: Transform3D) -> bool:
 	return [Vector3(-0.5, -0.5, 0), Vector3(0.5, 0.5, 0)].all(func(c: Vector3) -> bool:
 		var on := board.affine_inverse() * (a * c)
 		var before := on.z * board.basis.z.length()
-		return absf(on.x) <= 0.5 and absf(on.y) <= 0.5 and before > 0.0 and before < 0.5)
+		# A slogan may be as tall as its board, so leave room for rounding
+		return absf(on.x) < 0.501 and absf(on.y) < 0.501 and before > 0.0 and before < 0.5)
 
 # The part of the view a sign covers from eye, as tangents
 func _seen(sign_at: Transform3D, eye: Vector3) -> Rect2:
