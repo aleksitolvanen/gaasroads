@@ -33,11 +33,11 @@
 # - Three or more Tyrell pyramids stand beside the road, right and left in turn.
 # - Envydia, Misanthropic and Obstacle each have signs, each pyramid bears
 #   Tyrell's name, and the OpenYourAIs poster hangs among them. From 200 m
-#   on, where a sign can be read, no other hides it, and none stands within
-#   150 m before a pyramid on its side.
+#   on, where a sign can be read, no other and no tower hides any of it, and
+#   none stands within 150 m before a pyramid on its side.
 # - Robots carry chips, graphics cards and server racks. Two that fly past each
-#   other are 5 m or more apart, and those on the left stay below the camera, so
-#   none crosses the eye's name.
+#   other are 5 m or more apart, none flies through a sign, and those on the
+#   left stay below the camera, so none crosses the eye's name.
 # - Nothing hangs over the road lower than 24 m. Where a ship that falls off the
 #   road can come, every roof is lower than the 10 m below the road where it
 #   crashes. On the left only the pyramids are taller than 26 m, so the eye
@@ -439,6 +439,18 @@ func _check_grid_signs(run: String, plan: Dictionary):
 				if other[0].origin.z > a.origin.z and eye.z - other[0].origin.z > 20.0:
 					_check(not _seen(a, eye).intersects(_seen(other[0], eye)), "%s: %s at z = %.0f hides %s at z = %.0f from %.0f m" % [
 						run, GRID_NAMES[int(other[1].r)], other[0].origin.z, GRID_NAMES[int(sign_at[1].r)], a.origin.z, away])
+			for block: Array in plan.blocks:
+				var size: Vector3 = block[0].basis.get_scale()
+				# Masts and posts are too thin to hide a letter
+				if size.x < 1.0:
+					continue
+				# A block's nearest and farthest face; a sign on a wall hangs 1 m
+				# behind its own tower's front
+				for end: float in [0.5, -0.5]:
+					var face: Transform3D = block[0].translated_local(Vector3(0, 0, end))
+					if face.origin.z > a.origin.z + 1.5 and eye.z - face.origin.z > 1.0:
+						_check(not _seen(a, eye).intersects(_seen(face, eye)), "%s: a block at %s hides %s at %s from %.0f m" % [
+							run, face.origin, GRID_NAMES[int(sign_at[1].r)], a.origin, away])
 		if int(sign_at[1].r) != 0:
 			for p: Array in plan.pyramids:
 				var before: float = a.origin.z - p[0].origin.z
@@ -470,6 +482,13 @@ func _check_grid_robots(run: String, plan: Dictionary, body: AABB, camera_y: flo
 				var apart: Vector3 = at.origin - other[0].origin
 				if -apart.z < other[1].g and apart.z < robot[1].g:
 					_check(Vector2(apart.x, apart.y).length() >= 5.0, "%s: robots flying from z = %.0f and %.0f pass %.1f m apart" % [run, at.origin.z, other[0].origin.z, Vector2(apart.x, apart.y).length()])
+			var across := Rect2(at.origin.x - half, at.origin.y, half * 2.0, body.end.y * at.basis.get_scale().y)
+			for sign_at: Array in plan.signs:
+				var low: Vector3 = sign_at[0] * Vector3(-0.5, -0.5, 0)
+				var high: Vector3 = sign_at[0] * Vector3(0.5, 0.5, 0)
+				if low.z < at.origin.z and low.z > at.origin.z - robot[1].g:
+					_check(not across.intersects(Rect2(low.x, low.y, high.x - low.x, high.y - low.y)), "%s: a robot %.0f m beside the road flies through %s at z = %.0f" % [
+						run, _outside(at.origin.x), GRID_NAMES[int(sign_at[1].r)], low.z])
 			flyers.append(robot)
 	for load_kind in LOADS.size():
 		_check(loads.has(load_kind), "%s: no robot carries %s" % [run, LOADS[load_kind]])

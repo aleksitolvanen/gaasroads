@@ -23,8 +23,10 @@ const EYE_DOWN := 0.53
 # raw/grid/make_grid.py prints it
 enum {TYRELL, ENVYDIA, MISANTHROPIC, OBSTACLE, POSTER}
 const NAME_WIDTHS := [983.0 / 1024.0, 563.0 / 1024.0, 842.0 / 1024.0, 643.0 / 1024.0]
-# From this far a sign can be read, so from here on no other covers it
+# From this far a sign can be read, so from here on nothing covers it, and the
+# distances on the way there from which the layout looks
 const READ := 200.0
+const READ_FROM := [READ, READ * 0.85, READ * 0.7, READ * 0.55, READ * 0.4]
 
 # A cabinet's width and a rack unit's height in metres, and how many of each
 # grid_racks.png shows
@@ -290,15 +292,18 @@ static func _beam(k: SceneryKit, a: Vector3, b: Vector3, out: Vector3, width: fl
 
 # ---------------- signs ----------------
 
+static func _width(row: int, high: float) -> float:
+	return high * 2.0 if row == POSTER else high * 8.0 * float(NAME_WIDTHS[row])
+
 # Data: the name's row, seed, share of the row it fills, 1 when it stands on end
 static func _sign(row: int, at: Vector3, high: float, turn: float, upright: bool, seed: float) -> Array:
-	var wide := high * 2.0 if row == POSTER else high * 8.0 * float(NAME_WIDTHS[row])
+	var wide := _width(row, high)
 	var size := Vector3(high, wide, 1.0) if upright else Vector3(wide, high, 1.0)
 	return [Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), at),
 		Color(row, seed, 1.0 if row == POSTER else NAME_WIDTHS[row], 1.0 if upright else 0.0)]
 
 # Each pyramid's name, the poster and names in turn on posts beside the road,
-# and names standing on the towers where no post's sign is in the way
+# and names standing on the towers where nothing is in the way
 static func _lay_signs(plan: Dictionary, z_min: float, walls: Array[Dictionary]):
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x516
@@ -317,13 +322,17 @@ static func _lay_signs(plan: Dictionary, z_min: float, walls: Array[Dictionary])
 		if side < 0.0:
 			# Low on the left, where the eye's lower rim stands just over the roofs
 			y -= 3.0 if row == POSTER else 1.3
-		var at := Vector3(ROAD_MIDDLE + side * rng.randf_range(40.0, 48.0), y, z)
+		var wide := _width(row, high)
+		# On the right its far end stays short of the third street's towers, on
+		# the left its near end stays clear of the two lanes of flying robots
+		var aside := rng.randf_range(40.0, 48.0)
+		aside = minf(aside, 58.0 - wide * 0.5) if side > 0.0 else maxf(aside, 31.0 + wide * 0.5)
+		var at := Vector3(ROAD_MIDDLE + side * aside, y, z)
 		var board := _sign(row, at, high, -side * 0.22, false, rng.randf())
-		if _before_pyramid(plan.pyramids, side, z) or _covered(board, plan.signs):
+		if _before_pyramid(plan.pyramids, side, z) or _covered(board, plan):
 			z -= 10.0
 			continue
 		plan.signs.append(board)
-		var wide: float = board[0].basis.get_scale().x
 		for e in [-0.32, 0.32]:
 			var foot := Vector3(at.x + e * wide, GROUND, z - 0.6 + side * e * wide * 0.22)
 			_put(plan.blocks, foot, Vector3(0.8, y - GROUND - high * 0.3, 0.8), Color(0.5, 0.0, 0.0, 0.0))
@@ -343,9 +352,9 @@ static func _lay_signs(plan: Dictionary, z_min: float, walls: Array[Dictionary])
 				turn += 1
 				row = [MISANTHROPIC, OBSTACLE, ENVYDIA][turn % 3]
 		var high := 5.6
-		var y := minf(clampf(GROUND + wall.high * 0.62, 4.0, 18.0), GROUND + wall.high - high * 4.0 * float(NAME_WIDTHS[row]))
+		var y := minf(clampf(GROUND + wall.high * 0.62, 4.0, 18.0), GROUND + wall.high - _width(row, high) * 0.5)
 		var board := _sign(row, Vector3(at.x + wall.toward * high * 0.55, y, at.z + wall.long * 0.5 - 1.0), high, 0.0, true, rng.randf())
-		if _covered(board, plan.signs):
+		if _covered(board, plan):
 			continue
 		plan.signs.append(board)
 		turn += 1
@@ -357,8 +366,27 @@ static func _before_pyramid(pyramids: Array, side: float, z: float) -> bool:
 		var at: Vector3 = p[0].origin
 		return signf(at.x - ROAD_MIDDLE) == side and at.z - z < 60.0 and z - at.z < 200.0)
 
-static func _covered(board: Array, signs: Array) -> bool:
-	return signs.any(func(other: Array) -> bool: return _covers(board[0], other[0]))
+static func _covered(board: Array, plan: Dictionary) -> bool:
+	return plan.signs.any(func(other: Array) -> bool: return _covers(board[0], other[0])) or _walled(board[0], plan.blocks)
+
+# Whether a hall or tower stands before any of a sign for a ship that can read it
+static func _walled(board: Transform3D, blocks: Array) -> bool:
+	var at := board.origin.z
+	for block: Array in blocks:
+		var box: Transform3D = block[0]
+		var size := box.basis.get_scale()
+		# Only what stands before it, and no mast or post. A sign on a wall
+		# hangs 1 m behind its own tower's front.
+		if size.x < 1.0 or box.origin.z + size.z * 0.5 < at + 1.1 or box.origin.z - size.z * 0.5 > at + READ:
+			continue
+		for away: float in READ_FROM:
+			var eye := Vector3(ROAD_MIDDLE, 4.0, at + away)
+			var sign_seen := _seen(board, eye)
+			for end: float in [0.5, -0.5]:
+				var face := box.translated_local(Vector3(0, 0, end))
+				if face.origin.z > at + 1.1 and eye.z - face.origin.z > 1.0 and _seen(face, eye).intersects(sign_seen):
+					return true
+	return false
 
 # Whether the nearer of two signs stands in front of the other, or all but
 # touches it, for a ship in the road's middle that can read the other
@@ -367,13 +395,14 @@ static func _covers(a: Transform3D, b: Transform3D) -> bool:
 		var swap := a
 		a = b
 		b = swap
-	for away: float in [READ, READ * 0.85, READ * 0.7, READ * 0.55, READ * 0.4]:
+	for away: float in READ_FROM:
 		var eye := Vector3(ROAD_MIDDLE, 4.0, b.origin.z + away)
 		if eye.z - a.origin.z > 20.0 and _seen(a, eye).grow(0.015).intersects(_seen(b, eye)):
 			return true
 	return false
 
-# The part of the view a sign takes, in metres at 1 m from the eye
+# The part of the view a sign or a block's face takes, in metres at 1 m from
+# the eye
 static func _seen(board: Transform3D, eye: Vector3) -> Rect2:
 	var low := board * Vector3(-0.5, -0.5, 0) - eye
 	var high := board * Vector3(0.5, 0.5, 0) - eye

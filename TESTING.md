@@ -194,21 +194,21 @@ finish. In The Grid, also in an endless run: the eye 9.5 degrees left, 8 degrees
 up and 900 m from the camera at the start, late in the track and while the ship
 warps out, with the sky glowing round it; three or more Tyrell pyramids, right
 and left in turn; signs of all three companies and the OpenYourAIs poster, none
-hidden by another from 200 m on and none within 150 m before a pyramid; robots
-with chips, graphics cards and server racks, the flying ones 5 m or more apart
-and on the left below the camera; nothing over the road lower than 24 m; every
-roof that a falling ship can reach below the 10 m under the road where it
-crashes; and nothing but the pyramids taller than 26 m on the left, where the
-eye stands. In The Bloom: a flower or mushroom about every 10 m on both sides,
-of eight kinds, in sixteen strong colours and the dandelion clock's white; no
-part of a plant within 6 m of the road's side, its sway in the wind included;
-vine arches 190 to 250 m apart that cross the road 25 m or more above the
-tallest tile; every stem reaching 62 m below the road, where the shader has
-thinned it to nothing; islands, butterflies, coloured pollen and one flower
-behind the finish; and no other mesh, so no floor. Bud's garden is also pinned
-to its sums as they were before any garden grew between paths: a change made for
-a wide level must not move a ten-column level's plants. In all five worlds only
-the track and the ship may be collision bodies.
+hidden by another or by a tower from 200 m on and none within 150 m before a
+pyramid; robots with chips, graphics cards and server racks, the flying ones 5 m
+or more apart, through no sign, and on the left below the camera; nothing over
+the road lower than 24 m; every roof that a falling ship can reach below the 10
+m under the road where it crashes; and nothing but the pyramids taller than 26 m
+on the left, where the eye stands. In The Bloom: a flower or mushroom about
+every 10 m on both sides, of eight kinds, in sixteen strong colours and the
+dandelion clock's white; no part of a plant within 6 m of the road's side, its
+sway in the wind included; vine arches 190 to 250 m apart that cross the road 25
+m or more above the tallest tile; every stem reaching 62 m below the road, where
+the shader has thinned it to nothing; islands, butterflies, coloured pollen and
+one flower behind the finish; and no other mesh, so no floor. Bud's garden is
+also pinned to its sums as they were before any garden grew between paths: a
+change made for a wide level must not move a ten-column level's plants. In all
+five worlds only the track and the ship may be collision bodies.
 
 Blossom is wider than ten columns, and there the garden grows between the paths,
 the jumps and both ways of the fork included. The test works the paths out from
