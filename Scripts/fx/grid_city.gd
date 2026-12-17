@@ -3,9 +3,9 @@ extends RefCounted
 
 # The Grid's city of datacenters and the machine that watches it: server halls
 # beside the road, towers behind them, the Tyrell Corporation's pyramids, the
-# companies' signs and a protest poster, cables, and robots at work (see
-# grid_robots.gd). Nothing here has a collision body, and the same road always
-# gets the same city.
+# companies' signs, the graffiti of a movement against them, cables, and robots
+# at work (see grid_robots.gd). Nothing here has a collision body, and the same
+# road always gets the same city.
 
 # The city stands on the floor's streets: grid_floor.gdshader's cells, 25 m
 # below the road's foot
@@ -21,8 +21,18 @@ const EYE_DOWN := 0.53
 
 # Rows of grid_signs.png, and how much of its width each name fills, as
 # raw/grid/make_grid.py prints it
-enum {TYRELL, ENVYDIA, MISANTHROPIC, OBSTACLE, POSTER}
-const NAME_WIDTHS := [983.0 / 1024.0, 563.0 / 1024.0, 842.0 / 1024.0, 643.0 / 1024.0]
+enum {TYRELL, ENVYDIA, MISANTHROPIC, OBSTACLE}
+const NAME_WIDTHS := [1003.0 / 1024.0, 575.0 / 1024.0, 798.0 / 1024.0, 692.0 / 1024.0]
+# How tall each company's board is in metres
+const NAME_HEIGHTS := [6.6, 6.2, 5.6, 6.2]
+# The graffiti: OPEN YOUR AIs with an open eye, the machine's eye struck out over
+# "wake up, unplug", two slogans and the struck eye alone; and where
+# raw/grid/make_grid.py puts each in grid_signs.png, in 1024ths
+enum {PIECE, MARK, NO_AI, AI_LIES, STRUCK_EYE}
+const GRAFFITI := [Rect2(0, 512, 640, 512), Rect2(640, 512, 384, 512), Rect2(736, 384, 288, 128), Rect2(672, 128, 352, 128), Rect2(700, 512, 272, 256)]
+# What gets sprayed over the end of a company's sign, and how tall it is and how
+# far from the board's end it stops, as shares of the board's height
+const TAGS := {ENVYDIA: [STRUCK_EYE, 1.0, 0.23], MISANTHROPIC: [AI_LIES, 0.85, 0.36], OBSTACLE: [NO_AI, 1.0, 0.16]}
 # From this far a sign can be read, so from here on nothing covers it, and the
 # distances on the way there from which the layout looks
 const READ := 200.0
@@ -56,6 +66,11 @@ static func build(z_min: float) -> Node3D:
 	board.size = Vector2.ONE
 	board.material = LevelFx._material("grid_sign", {"atlas": _SIGNS})
 	city.add_child(multi(board, plan.signs, box))
+	var paint := QuadMesh.new()
+	paint.size = Vector2.ONE
+	paint.material = LevelFx._material("grid_graffiti", {"atlas": _SIGNS})
+	# Before the ship's flames and the robots' jets, which it would paint over
+	city.add_child(multi(paint, plan.graffiti, box, -1))
 	for node in GridRobots.build(plan.robots):
 		city.add_child(node)
 	return city
@@ -69,31 +84,37 @@ static func _add(city: Node3D, title: String, meshes: Array):
 		group.add_child(_dress(node, mesh))
 	city.add_child(group)
 
-static func _dress(node: GeometryInstance3D, mesh: Mesh) -> GeometryInstance3D:
+static func _dress(node: GeometryInstance3D, mesh: Mesh, priority := 1) -> GeometryInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# After the road, which hides a good part of the city
 	for i in mesh.get_surface_count():
-		mesh.surface_get_material(i).render_priority = 1
+		mesh.surface_get_material(i).render_priority = priority
 	return LevelFx.unlit(node)
 
 # Where everything stands down to z_min, each kind a list of [transform,
-# data for its shader]. Headless Godot keeps no instance transforms, so tests
-# read them here.
+# data for its shader], graffiti also with which one it is. Headless Godot keeps
+# no instance transforms, so tests read them here.
 static func layout(z_min: float) -> Dictionary:
-	var plan := {"blocks": [], "pyramids": [], "signs": [], "cables": [], "traffic": [], "robots": []}
+	var plan := {"blocks": [], "pyramids": [], "signs": [], "graffiti": [], "cables": [], "traffic": [], "robots": []}
 	# What the towers leave for the rest: roofs to walk on, walls toward the
 	# road, and high corners to hang cables from
 	var roofs: Array[Dictionary] = []
 	var walls: Array[Dictionary] = []
 	var corners: Array[Vector3] = []
 	_lay_blocks(plan, z_min, roofs, walls, corners)
+	# The walls fit for a big piece are few, so those go first, and a small one
+	# only where the names have left room
+	_lay_pyramid_names(plan)
+	_lay_pieces(plan, roofs)
 	_lay_signs(plan, z_min, walls)
+	_lay_marks(plan, z_min, roofs, walls)
 	_lay_cables(plan, corners)
 	_lay_traffic(plan, z_min)
-	plan.robots = GridRobots.layout(z_min, roofs, walls)
+	var pieces: Array = plan.graffiti.filter(func(g: Array) -> bool: return g[2] == PIECE).map(func(g: Array) -> Transform3D: return g[0])
+	plan.robots = GridRobots.layout(z_min, roofs, walls, plan.signs.map(func(s: Array) -> Transform3D: return s[0]), pieces)
 	return plan
 
-static func multi(mesh: Mesh, placed: Array, box: AABB) -> MultiMeshInstance3D:
+static func multi(mesh: Mesh, placed: Array, box: AABB, priority := 1) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	# Without instance colors the mesh's own COLOR reaches the shader as black
@@ -109,7 +130,7 @@ static func multi(mesh: Mesh, placed: Array, box: AABB) -> MultiMeshInstance3D:
 	node.multimesh = mm
 	# Robots leave their own bounds in the shader
 	node.custom_aabb = box
-	return _dress(node, mesh)
+	return _dress(node, mesh, priority)
 
 # ---------------- halls, towers and pyramids ----------------
 
@@ -214,9 +235,9 @@ static func _lay_blocks(plan: Dictionary, z_min: float, roofs: Array[Dictionary]
 			_put(plan.blocks, foot, size, data)
 			var to_road := Vector3(-side * size.x * 0.5, 0, 0)
 			if out <= 2 and h < 20.0:
-				roofs.append({"at": foot + Vector3(0, h, 0), "long": size.z})
+				roofs.append({"at": foot + Vector3(0, h, 0), "long": size.z, "block": plan.blocks.back()})
 			elif out <= 5 and h > 24.0:
-				walls.append({"at": foot + to_road, "toward": -side, "high": h, "long": size.z})
+				walls.append({"at": foot + to_road, "toward": -side, "high": h, "long": size.z, "block": plan.blocks.back()})
 			if h > 26.0 and out < 7:
 				corners.append(foot + to_road + Vector3(0, h * rng.randf_range(0.82, 1.0), 0))
 			if h > 50.0:
@@ -292,52 +313,58 @@ static func _beam(k: SceneryKit, a: Vector3, b: Vector3, out: Vector3, width: fl
 
 # ---------------- signs ----------------
 
-static func _width(row: int, high: float) -> float:
-	return high * 2.0 if row == POSTER else high * 8.0 * float(NAME_WIDTHS[row])
+static func _width(row: int) -> float:
+	return NAME_HEIGHTS[row] * 8.0 * NAME_WIDTHS[row]
 
 # Data: the name's row, seed, share of the row it fills, 1 when it stands on end
-static func _sign(row: int, at: Vector3, high: float, turn: float, upright: bool, seed: float) -> Array:
-	var wide := _width(row, high)
-	var size := Vector3(high, wide, 1.0) if upright else Vector3(wide, high, 1.0)
-	return [Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), at),
-		Color(row, seed, 1.0 if row == POSTER else NAME_WIDTHS[row], 1.0 if upright else 0.0)]
+static func _sign(row: int, at: Vector3, turn: float, upright: bool, seed: float, scale := 1.0) -> Array:
+	var size := Vector3(_width(row), NAME_HEIGHTS[row], 1.0)
+	if upright:
+		size = Vector3(size.y, size.x, 1.0)
+	return [Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size * scale), at),
+		Color(row, seed, NAME_WIDTHS[row], 1.0 if upright else 0.0)]
 
-# Each pyramid's name, the poster and names in turn on posts beside the road,
-# and names standing on the towers where nothing is in the way
+static func _lay_pyramid_names(plan: Dictionary):
+	for i in plan.pyramids.size():
+		var pyramid: Transform3D = plan.pyramids[i][0]
+		plan.signs.append(_sign(TYRELL, pyramid * Vector3(0, 40.2, 35.0), 0.0, false, fmod(i * 0.37, 1.0), pyramid.basis.get_scale().x))
+
+# Names in turn on posts beside the road, and names standing on the towers where
+# nothing is in the way
 static func _lay_signs(plan: Dictionary, z_min: float, walls: Array[Dictionary]):
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x516
-	for pyramid: Array in plan.pyramids:
-		var s: float = pyramid[0].basis.get_scale().x
-		plan.signs.append(_sign(TYRELL, pyramid[0].origin + Vector3(0, 40.2, 35.0) * s, 6.6 * s, 0.0, false, rng.randf()))
 	var z := -115.0
 	var turn := 0
+	var tries := 0
 	while z > z_min - 40.0:
-		var row: int = [POSTER, ENVYDIA, MISANTHROPIC, OBSTACLE][turn % 4]
-		var side := -1.0 if turn % 2 == 0 else 1.0
-		if _before_pyramid(plan.pyramids, side, z):
-			side = -side
-		var high := 10.0 if row == POSTER else 5.2
-		var y := 2.0 if row == POSTER else 0.8
-		if side < 0.0:
-			# Low on the left, where the eye's lower rim stands just over the roofs
-			y -= 3.0 if row == POSTER else 1.3
-		var wide := _width(row, high)
+		var row: int = [MISANTHROPIC, OBSTACLE, ENVYDIA][turn % 3]
+		# Left and right in turn, or the other side where this one has no room
+		var side := -1.0 if (turn + tries) % 2 == 0 else 1.0
+		var high: float = NAME_HEIGHTS[row]
+		var wide := _width(row)
+		# Low on the left, where the eye's lower rim stands just over the roofs
+		var y := 0.8 if side > 0.0 else -0.5
 		# On the right its far end stays short of the third street's towers, on
 		# the left its near end stays clear of the two lanes of flying robots
 		var aside := rng.randf_range(40.0, 48.0)
 		aside = minf(aside, 58.0 - wide * 0.5) if side > 0.0 else maxf(aside, 31.0 + wide * 0.5)
 		var at := Vector3(ROAD_MIDDLE + side * aside, y, z)
-		var board := _sign(row, at, high, -side * 0.22, false, rng.randf())
+		var board := _sign(row, at, -side * 0.22, false, rng.randf())
 		if _before_pyramid(plan.pyramids, side, z) or _covered(board, plan):
-			z -= 10.0
+			tries += 1
+			if tries % 2 == 0:
+				z -= 5.0
 			continue
+		tries = 0
 		plan.signs.append(board)
+		if turn % 4 == 1:
+			_spray_sign(plan, board)
 		for e in [-0.32, 0.32]:
 			var foot := Vector3(at.x + e * wide, GROUND, z - 0.6 + side * e * wide * 0.22)
 			_put(plan.blocks, foot, Vector3(0.8, y - GROUND - high * 0.3, 0.8), Color(0.5, 0.0, 0.0, 0.0))
 		turn += 1
-		z -= rng.randf_range(80.0, 105.0)
+		z -= rng.randf_range(65.0, 85.0)
 	var next := -30.0
 	turn = 0
 	for wall in walls:
@@ -351,9 +378,10 @@ static func _lay_signs(plan: Dictionary, z_min: float, walls: Array[Dictionary])
 			if near.any(func(other: Array) -> bool: return int(other[1].r) == row):
 				turn += 1
 				row = [MISANTHROPIC, OBSTACLE, ENVYDIA][turn % 3]
-		var high := 5.6
-		var y := minf(clampf(GROUND + wall.high * 0.62, 4.0, 18.0), GROUND + wall.high - _width(row, high) * 0.5)
-		var board := _sign(row, Vector3(at.x + wall.toward * high * 0.55, y, at.z + wall.long * 0.5 - 1.0), high, 0.0, true, rng.randf())
+		# Over the signs on posts, which end where a ship flies, if the tower is
+		# tall enough
+		var y := minf(5.0, GROUND + wall.high - _width(row)) + _width(row) * 0.5
+		var board := _sign(row, Vector3(at.x + wall.toward * NAME_HEIGHTS[row] * 0.55, y, at.z + wall.long * 0.5 - 1.0), 0.0, true, rng.randf())
 		if _covered(board, plan):
 			continue
 		plan.signs.append(board)
@@ -366,11 +394,12 @@ static func _before_pyramid(pyramids: Array, side: float, z: float) -> bool:
 		var at: Vector3 = p[0].origin
 		return signf(at.x - ROAD_MIDDLE) == side and at.z - z < 60.0 and z - at.z < 200.0)
 
-static func _covered(board: Array, plan: Dictionary) -> bool:
-	return plan.signs.any(func(other: Array) -> bool: return _covers(board[0], other[0])) or _walled(board[0], plan.blocks)
+static func _covered(board: Array, plan: Dictionary, read := 1.0) -> bool:
+	return (plan.signs + plan.graffiti).any(func(other: Array) -> bool: return _covers(board[0], other[0])) or _walled(board[0], plan.blocks, read)
 
-# Whether a hall or tower stands before any of a sign for a ship that can read it
-static func _walled(board: Transform3D, blocks: Array) -> bool:
+# Whether a hall or tower stands before any of a sign for a ship that can read
+# it, which a smaller one can only from that share of the way
+static func _walled(board: Transform3D, blocks: Array, read := 1.0) -> bool:
 	var at := board.origin.z
 	for block: Array in blocks:
 		var box: Transform3D = block[0]
@@ -380,7 +409,7 @@ static func _walled(board: Transform3D, blocks: Array) -> bool:
 		if size.x < 1.0 or box.origin.z + size.z * 0.5 < at + 1.1 or box.origin.z - size.z * 0.5 > at + READ:
 			continue
 		for away: float in READ_FROM:
-			var eye := Vector3(ROAD_MIDDLE, 4.0, at + away)
+			var eye := Vector3(ROAD_MIDDLE, 4.0, at + away * read)
 			var sign_seen := _seen(board, eye)
 			for end: float in [0.5, -0.5]:
 				var face := box.translated_local(Vector3(0, 0, end))
@@ -408,6 +437,83 @@ static func _seen(board: Transform3D, eye: Vector3) -> Rect2:
 	var high := board * Vector3(0.5, 0.5, 0) - eye
 	var from := Vector2(low.x, low.y) / -low.z
 	return Rect2(from, Vector2(high.x, high.y) / -high.z - from)
+
+# ---------------- graffiti ----------------
+
+static func _paint(kind: int, at: Transform3D, wide: float) -> Array:
+	var part: Rect2 = GRAFFITI[kind]
+	return [at.scaled_local(Vector3(wide, wide * part.size.y / part.size.x, 1.0)),
+		Color(part.position.x, part.position.y, part.size.x, part.size.y) / 1024.0, kind]
+
+# Over the last letters, never the first: without its E, Envydia would read
+# almost as the real company's name
+static func _spray_sign(plan: Dictionary, board: Array):
+	var row := int(board[1].r)
+	var kind: int = TAGS[row][0]
+	var wide: float = NAME_HEIGHTS[row] * TAGS[row][1] * GRAFFITI[kind].size.aspect()
+	var at := Transform3D(board[0].basis.orthonormalized(), board[0].origin)
+	plan.graffiti.append(_paint(kind, at.translated_local(Vector3(_width(row) * 0.5 - NAME_HEIGHTS[row] * TAGS[row][2] - wide * 0.5, 0.0, 0.25)), wide))
+
+# OPEN YOUR AIs before each pyramid, on its side of the road, where no company
+# has a sign: on the hall that stands best for it, 70 m before the pyramid
+static func _lay_pieces(plan: Dictionary, roofs: Array[Dictionary]):
+	for pyramid: Array in plan.pyramids:
+		var at: Vector3 = pyramid[0].origin
+		var off := func(roof: Dictionary) -> float: return absf(_front(roof) - at.z - 70.0)
+		var halls := roofs.filter(func(roof: Dictionary) -> bool: return roof.at.x * at.x > 0.0 and off.call(roof) < 110.0)
+		halls.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return off.call(a) < off.call(b))
+		for hall: Dictionary in halls:
+			if _spray_hall(plan, roofs, hall, PIECE):
+				break
+
+# The small piece on halls and towers between the big ones and the names
+static func _lay_marks(plan: Dictionary, z_min: float, roofs: Array[Dictionary], walls: Array[Dictionary]):
+	var ends := roofs + walls
+	ends.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _front(a) > _front(b))
+	for end: Dictionary in ends:
+		var z := _front(end)
+		if z > -60.0 or z < z_min - 40.0 or plan.graffiti.any(func(g: Array) -> bool: return absf(g[0].origin.z - z) < 60.0):
+			continue
+		if end.has("high"):
+			_spray_tower(plan, end)
+		else:
+			_spray_hall(plan, roofs, end, MARK)
+
+# Where the end wall toward the start stands that a hall or tower shows a ship
+static func _front(of: Dictionary) -> float:
+	var block: Transform3D = of.block[0]
+	return block.origin.z + block.basis.get_scale().z * 0.5
+
+# Sprays the end wall of a hall in the second street. The hall grows to its
+# whole cell, and until the paint shows over the road's edge; on the left it
+# stays lower, under the eye. Nobody walks on that roof.
+static func _spray_hall(plan: Dictionary, roofs: Array[Dictionary], hall: Dictionary, kind: int) -> bool:
+	var old: Transform3D = hall.block[0]
+	if absf(old.origin.x - CELL * 0.5) != CELL * 2.0:
+		return false
+	var side := signf(old.origin.x)
+	var top := 6.5 if side > 0.0 else 3.5
+	var grown := Transform3D(Basis.from_scale(Vector3(CELL - 1.5, top - GROUND, old.basis.get_scale().z)), Vector3(old.origin.x, (top + GROUND) * 0.5, old.origin.z))
+	var wide := 20.0 if kind == PIECE else 11.0
+	var high: float = wide / GRAFFITI[kind].size.aspect()
+	var paint := _paint(kind, Transform3D(Basis(), Vector3(old.origin.x - side * (20.0 - wide) * 0.4, top - 0.4 - high * 0.5, _front(hall) + 0.35)), wide)
+	if _covered(paint, plan, 1.0 if kind == PIECE else 0.6) or (plan.signs + plan.graffiti).any(func(other: Array) -> bool: return _walled(other[0], [[grown]])):
+		return false
+	hall.block[0] = grown
+	roofs.erase(hall)
+	plan.graffiti.append(paint)
+	return true
+
+# Sprays the small piece on the end wall of a tower near the road
+static func _spray_tower(plan: Dictionary, tower: Dictionary):
+	var block: Transform3D = tower.block[0]
+	var wide := block.basis.get_scale().x
+	if wide > CELL or absf(block.origin.x - ROAD_MIDDLE) > 95.0:
+		return
+	var at := Vector3(block.origin.x + tower.toward * (wide * 0.5 - 6.5), minf(tower.high + GROUND, 14.0) - 8.0, _front(tower) + 0.35)
+	var paint := _paint(MARK, Transform3D(Basis(), at), 11.0)
+	if not _covered(paint, plan, 0.6):
+		plan.graffiti.append(paint)
 
 # ---------------- cables and traffic ----------------
 

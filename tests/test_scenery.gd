@@ -4,7 +4,9 @@
 # "those arches coming from sun"; the one for nicer, more complex Dark Matter
 # ships and a colourful Bloom with slimmer flowers and no floor; the one for a wide Bloom
 # level "where the ship sort of goes between the flowers"; the one for a more
-# interesting "city" and background in The Grid; and the plans accepted for them.
+# interesting "city" and background in The Grid; the one for company signs that
+# do not all look the same and an "Open your AIs" that is graffiti, some of it
+# over the signs; and the plans accepted for them.
 #
 # Nebula Run
 # - On every level and in an endless run the fire ring stands 16 degrees left
@@ -31,17 +33,26 @@
 #   camera, at the start, late in the track and while the ship warps out, and
 #   the sky glows round it.
 # - Three or more Tyrell pyramids stand beside the road, right and left in turn.
-# - Envydia, Misanthropic and Obstacle each have signs, each pyramid bears
-#   Tyrell's name, and the OpenYourAIs poster hangs among them. From 200 m
-#   on, where a sign can be read, no other and no tower hides any of it, and
-#   none stands within 150 m before a pyramid on its side.
+# - Each pyramid bears Tyrell's name. Before the finish Envydia, Misanthropic
+#   and Obstacle each have two signs or more; the short first level may have one
+#   of Envydia and of Obstacle. From 200 m on, where a sign can be read, no
+#   other, no hall and no tower hides any of it, and none stands within 150 m
+#   before a pyramid on its side.
+# - OPEN YOUR AIs is sprayed on 2 walls or more before the finish of the first
+#   level, 3, 3, 4 and 5 in the later ones. All graffiti lies on a hall's or
+#   tower's wall or on a company's sign, and from 200 m on no sign and no wall
+#   hides an OPEN YOUR AIs.
+# - Every level has a sign with graffiti on it. It stays on the board and
+#   leaves the first half of the name alone: an Envydia without its E would
+#   almost be the real company.
 # - Robots carry chips, graphics cards and server racks. Two that fly past each
 #   other are 5 m or more apart, none flies through a sign, and those on the
-#   left stay below the camera, so none crosses the eye's name.
+#   left stay below the camera, so none crosses the eye's name, and pass before
+#   no OPEN YOUR AIs. None walks before a sign.
 # - Nothing hangs over the road lower than 24 m. Where a ship that falls off the
 #   road can come, every roof is lower than the 10 m below the road where it
-#   crashes. On the left only the pyramids are taller than 26 m, so the eye
-#   stands clear.
+#   crashes. On the left only the pyramids are taller than 26 m, and halls with
+#   graffiti than 28.5, so the eye stands clear.
 # The Bloom, on ten columns
 # - Both sides of the road carry a flower or mushroom about every 10 m, of
 #   eight kinds, in sixteen strong colours.
@@ -99,9 +110,14 @@ const CRASH_DEPTH := -10.0
 # The Grid's ground, 25 m below the road's foot
 const GRID_GROUND := -25.0
 # The rows of grid_signs.png, and the kinds of load and of robot, by number
-const GRID_NAMES := ["Tyrell Corporation", "Envydia", "Misanthropic", "Obstacle", "OpenYourAIs"]
+const GRID_NAMES := ["Tyrell Corporation", "Envydia", "Misanthropic", "Obstacle"]
 const LOADS := ["a chip", "a graphics card", "a server rack"]
+const WALKS := 0
 const FLIES := 2
+# How many OPEN YOUR AIs each level has at least, from the plan
+const GRID_PIECES := {"grid_bootstrap": 2, "grid_crosstalk": 3, "grid_bitstream": 3, "grid_stack_overflow": 4, "grid_overclock": 5, "endless Grid": 2}
+# From these distances a sign can be read
+const READ_FROM := [200.0, 160.0, 120.0, 80.0]
 # flora.gdshader's wind moves a vertex of sway weight w on a plant of scale s
 # up to 1.4 * w * w * s metres to one side
 const WIND := 1.4
@@ -369,7 +385,7 @@ func _check_grid(level: String, endless := false):
 	for node: MultiMeshInstance3D in city.find_children("*", "MultiMeshInstance3D", true, false):
 		var shader := _shader_name(node.multimesh.mesh.surface_get_material(0))
 		drawn[shader] = drawn.get(shader, 0) + node.multimesh.instance_count
-	var placed := {"grid_pyramid": plan.pyramids.size(), "grid_sign": plan.signs.size(), "grid_robot": plan.robots.size()}
+	var placed := {"grid_pyramid": plan.pyramids.size(), "grid_sign": plan.signs.size(), "grid_graffiti": plan.graffiti.size(), "grid_robot": plan.robots.size()}
 	_check(drawn == placed, "%s: the level draws %s, the layout places %s" % [run, drawn, placed])
 
 	var sides: Array = plan.pyramids.map(func(p: Array) -> float: return signf(p[0].origin.x - ROAD_MIDDLE))
@@ -387,8 +403,10 @@ func _check_grid(level: String, endless := false):
 				nearest_roof = maxf(nearest_roof, at.y)
 			if at.x < ROAD_MIDDLE:
 				left_roof = maxf(left_roof, at.y)
+				var painted: bool = at.y - GRID_GROUND > 26.0 and plan.graffiti.any(func(g: Array) -> bool:
+					return absf(at.x - g[0].origin.x) < 15.0 and at.z < g[0].origin.z and at.z > g[0].origin.z - 44.0)
+				_check(at.y - GRID_GROUND <= (28.5 if painted else 26.0), "%s: a block on the left is %.1f m tall at %s, expected 26 at most, 28.5 with graffiti" % [run, at.y - GRID_GROUND, at])
 	_check(nearest_roof < CRASH_DEPTH, "%s: a roof beside the road stands at %.1f m, expected under %.0f" % [run, nearest_roof, CRASH_DEPTH])
-	_check(left_roof - GRID_GROUND <= 26.0, "%s: a block on the left is %.1f m tall, expected 26 at most" % [run, left_roof - GRID_GROUND])
 	for node: MeshInstance3D in city.get_node("Cables").get_children():
 		for at: Vector3 in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			_check_clear(run, "a cable", at)
@@ -397,7 +415,8 @@ func _check_grid(level: String, endless := false):
 		for i in 8:
 			_check_clear(run, "a pyramid", p[0] * pyramid.get_endpoint(i))
 
-	_check_grid_signs(run, plan)
+	_check_grid_signs(run, plan, game._level_end_z)
+	_check_grid_graffiti(run, plan, game._level_end_z)
 	_check_grid_robots(run, plan, _multi(city, "grid_robot").mesh.get_aabb(), game._camera.global_position.y)
 
 	var to_halo: Vector3 = (game._env.sky.sky_material as ShaderMaterial).get_shader_parameter("glow_dir")
@@ -413,7 +432,7 @@ func _check_grid(level: String, endless := false):
 		await physics_frame
 		await physics_frame
 		_check_eye(run + " as the ship warps out", game, to_halo)
-	print("%s: %d pyramids, %d signs, %d robots; roofs beside the road up to %.1f m, on the left %.1f m tall" % [run, plan.pyramids.size(), plan.signs.size(), plan.robots.size(), nearest_roof, left_roof - GRID_GROUND])
+	print("%s: %d pyramids, %d signs, %d graffiti, %d robots; roofs beside the road up to %.1f m, on the left %.1f m tall" % [run, plan.pyramids.size(), plan.signs.size(), plan.graffiti.size(), plan.robots.size(), nearest_roof, left_roof - GRID_GROUND])
 
 func _multi(city: Node, shader: String) -> MultiMesh:
 	for node: MultiMeshInstance3D in city.find_children("*", "MultiMeshInstance3D", true, false):
@@ -424,38 +443,74 @@ func _multi(city: Node, shader: String) -> MultiMesh:
 func _check_clear(run: String, what: String, at: Vector3):
 	_check(_outside(at.x) > 0.0 or at.y >= 24.0, "%s: %s reaches over the road at %s, expected 24 m up or more" % [run, what, at])
 
-func _check_grid_signs(run: String, plan: Dictionary):
+func _check_grid_signs(run: String, plan: Dictionary, finish: float):
 	var names: Array = plan.signs.map(func(s: Array) -> int: return int(s[1].r))
-	for row in GRID_NAMES.size():
-		_check(names.has(row), "%s: %s is on no sign" % [run, GRID_NAMES[row]])
 	_check(names.count(0) == plan.pyramids.size(), "%s: %d Tyrell signs for %d pyramids" % [run, names.count(0), plan.pyramids.size()])
+	var passed: Array = plan.signs.filter(func(s: Array) -> bool: return s[0].origin.z > finish).map(func(s: Array) -> int: return int(s[1].r))
+	for row in range(1, GRID_NAMES.size()):
+		var least := 1 if run == "grid_bootstrap" and GRID_NAMES[row] != "Misanthropic" else 2
+		_check(passed.count(row) >= least, "%s: %s is on %d signs before the finish, expected %d or more" % [run, GRID_NAMES[row], passed.count(row), least])
 	for sign_at: Array in plan.signs:
 		var a: Transform3D = sign_at[0]
+		var title := "%s at z = %.0f" % [GRID_NAMES[int(sign_at[1].r)], a.origin.z]
 		for corner: Vector3 in [Vector3(-0.5, -0.5, 0), Vector3(0.5, -0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(0.5, 0.5, 0)]:
 			_check_clear(run, "a sign", a * corner)
-		for away: float in [200.0, 160.0, 120.0, 80.0]:
-			var eye := Vector3(ROAD_MIDDLE, 4.0, a.origin.z + away)
-			for other: Array in plan.signs:
-				if other[0].origin.z > a.origin.z and eye.z - other[0].origin.z > 20.0:
-					_check(not _seen(a, eye).intersects(_seen(other[0], eye)), "%s: %s at z = %.0f hides %s at z = %.0f from %.0f m" % [
-						run, GRID_NAMES[int(other[1].r)], other[0].origin.z, GRID_NAMES[int(sign_at[1].r)], a.origin.z, away])
-			for block: Array in plan.blocks:
-				var size: Vector3 = block[0].basis.get_scale()
-				# Masts and posts are too thin to hide a letter
-				if size.x < 1.0:
-					continue
-				# A block's nearest and farthest face; a sign on a wall hangs 1 m
-				# behind its own tower's front
-				for end: float in [0.5, -0.5]:
-					var face: Transform3D = block[0].translated_local(Vector3(0, 0, end))
-					if face.origin.z > a.origin.z + 1.5 and eye.z - face.origin.z > 1.0:
-						_check(not _seen(a, eye).intersects(_seen(face, eye)), "%s: a block at %s hides %s at %s from %.0f m" % [
-							run, face.origin, GRID_NAMES[int(sign_at[1].r)], a.origin, away])
+		_check_seen(run, title, a, plan)
 		if int(sign_at[1].r) != 0:
 			for p: Array in plan.pyramids:
 				var before: float = a.origin.z - p[0].origin.z
 				_check(signf(a.origin.x - ROAD_MIDDLE) != signf(p[0].origin.x - ROAD_MIDDLE) or before < 46.0 or before > 150.0,
-					"%s: %s stands %.0f m before a pyramid" % [run, GRID_NAMES[int(sign_at[1].r)], before])
+					"%s: %s stands %.0f m before a pyramid" % [run, title, before])
+
+# That no other sign and no wall, with its paint, hides any of a sign or a
+# piece of graffiti from a ship that can read it
+func _check_seen(run: String, title: String, a: Transform3D, plan: Dictionary):
+	for away: float in READ_FROM:
+		var eye := Vector3(ROAD_MIDDLE, 4.0, a.origin.z + away)
+		for other: Array in plan.signs:
+			if other[0].origin.z > a.origin.z and eye.z - other[0].origin.z > 20.0:
+				_check(not _seen(a, eye).intersects(_seen(other[0], eye)), "%s: %s at z = %.0f hides %s from %.0f m" % [
+					run, GRID_NAMES[int(other[1].r)], other[0].origin.z, title, away])
+		for block: Array in plan.blocks:
+			var size: Vector3 = block[0].basis.get_scale()
+			# Masts and posts are too thin to hide a letter
+			if size.x < 1.0:
+				continue
+			# A block's nearest and farthest face; a sign on a wall hangs 1 m
+			# behind its own tower's front
+			for end: float in [0.5, -0.5]:
+				var face: Transform3D = block[0].translated_local(Vector3(0, 0, end))
+				if face.origin.z > a.origin.z + 1.5 and eye.z - face.origin.z > 1.0:
+					_check(not _seen(a, eye).intersects(_seen(face, eye)), "%s: a block at %s hides %s from %.0f m" % [run, face.origin, title, away])
+
+func _check_grid_graffiti(run: String, plan: Dictionary, finish: float):
+	var pieces := 0
+	var tags := 0
+	for paint: Array in plan.graffiti:
+		var a: Transform3D = paint[0]
+		var title := "the graffiti at %s" % a.origin
+		for corner: Vector3 in [Vector3(-0.5, -0.5, 0), Vector3(0.5, 0.5, 0)]:
+			_check_clear(run, title, a * corner)
+		# The sign it lies on: its corners on the board, less than 1 m before it
+		var boards: Array = plan.signs.filter(func(s: Array) -> bool: return _lies_on(a, s[0]))
+		if not boards.is_empty():
+			tags += int(a.origin.z > finish)
+			var left: float = (boards[0][0].affine_inverse() * (a * Vector3(-0.5, 0, 0))).x
+			_check(left >= 0.0, "%s: %s starts %.0f %% along the name %s, expected past its middle" % [run, title, (left + 0.5) * 100.0, GRID_NAMES[int(boards[0][1].r)]])
+			continue
+		_check(plan.blocks.any(func(b: Array) -> bool: return _lies_on(a, b[0].translated_local(Vector3(0, 0, 0.5)))), "%s: %s lies on no wall and no sign" % [run, title])
+		if paint[2] == _city.PIECE:
+			pieces += int(a.origin.z > finish)
+			_check_seen(run, title, a, plan)
+	_check(pieces >= GRID_PIECES[run], "%s: %d OPEN YOUR AIs before the finish, expected %d or more" % [run, pieces, GRID_PIECES[run]])
+	_check(tags >= 1, "%s: no company sign before the finish has graffiti on it" % run)
+
+# Whether all of a picture lies on a board or wall, up to half a metre before it
+func _lies_on(a: Transform3D, board: Transform3D) -> bool:
+	return [Vector3(-0.5, -0.5, 0), Vector3(0.5, 0.5, 0)].all(func(c: Vector3) -> bool:
+		var on := board.affine_inverse() * (a * c)
+		var before := on.z * board.basis.z.length()
+		return absf(on.x) <= 0.5 and absf(on.y) <= 0.5 and before > 0.0 and before < 0.5)
 
 # The part of the view a sign covers from eye, as tangents
 func _seen(sign_at: Transform3D, eye: Vector3) -> Rect2:
@@ -489,10 +544,30 @@ func _check_grid_robots(run: String, plan: Dictionary, body: AABB, camera_y: flo
 				if low.z < at.origin.z and low.z > at.origin.z - robot[1].g:
 					_check(not across.intersects(Rect2(low.x, low.y, high.x - low.x, high.y - low.y)), "%s: a robot %.0f m beside the road flies through %s at z = %.0f" % [
 						run, _outside(at.origin.x), GRID_NAMES[int(sign_at[1].r)], low.z])
+			if at.origin.x < ROAD_MIDDLE:
+				for paint: Array in plan.graffiti:
+					if paint[2] == _city.PIECE:
+						_check_passes(run, robot, half, body.end.y, paint[0], "an OPEN YOUR AIs")
 			flyers.append(robot)
+		elif int(robot[1].a) % 4 == WALKS:
+			for sign_at: Array in plan.signs:
+				_check_passes(run, robot, half, body.end.y, sign_at[0], GRID_NAMES[int(sign_at[1].r)])
 	for load_kind in LOADS.size():
 		_check(loads.has(load_kind), "%s: no robot carries %s" % [run, LOADS[load_kind]])
 	_check(not flyers.is_empty(), "%s: no robot flies" % run)
+
+# That nowhere on its beat a robot hides any of a board from a ship that can
+# read it
+func _check_passes(run: String, robot: Array, half: float, high: float, board: Transform3D, title: String):
+	var at: Transform3D = robot[0]
+	var body := Transform3D(Basis.from_scale(Vector3(half * 2.0, high * at.basis.get_scale().y, 1.0)), at.origin + Vector3(0, high * at.basis.get_scale().y * 0.5, 0))
+	for away: float in READ_FROM:
+		var eye := Vector3(ROAD_MIDDLE, 4.0, board.origin.z + away)
+		for i in 9:
+			var there := body.translated(Vector3(0, 0, -robot[1].g * i / 8.0))
+			if there.origin.z > board.origin.z and eye.z - there.origin.z > 1.0 and _seen(there, eye).intersects(_seen(board, eye)):
+				_check(false, "%s: a robot at %s hides %s at %s from %.0f m" % [run, there.origin, title, board.origin, away])
+				return
 
 func _check_eye(where: String, game: Node, to_halo: Vector3):
 	var eyes := game.find_children("*", "MeshInstance3D", true, false).filter(func(node: MeshInstance3D) -> bool: return _shader_name(node.get_active_material(0)) == "grid_eye")

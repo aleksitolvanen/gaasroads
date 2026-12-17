@@ -193,22 +193,28 @@ shadow 10 to 15 % of a 16:9 screen's width at the start and 21 to 36 % at the
 finish. In The Grid, also in an endless run: the eye 9.5 degrees left, 8 degrees
 up and 900 m from the camera at the start, late in the track and while the ship
 warps out, with the sky glowing round it; three or more Tyrell pyramids, right
-and left in turn; signs of all three companies and the OpenYourAIs poster, none
-hidden by another or by a tower from 200 m on and none within 150 m before a
-pyramid; robots with chips, graphics cards and server racks, the flying ones 5 m
-or more apart, through no sign, and on the left below the camera; nothing over
-the road lower than 24 m; every roof that a falling ship can reach below the 10
-m under the road where it crashes; and nothing but the pyramids taller than 26 m
-on the left, where the eye stands. In The Bloom: a flower or mushroom about
-every 10 m on both sides, of eight kinds, in sixteen strong colours and the
-dandelion clock's white; no part of a plant within 6 m of the road's side, its
-sway in the wind included; vine arches 190 to 250 m apart that cross the road 25
-m or more above the tallest tile; every stem reaching 62 m below the road, where
-the shader has thinned it to nothing; islands, butterflies, coloured pollen and
-one flower behind the finish; and no other mesh, so no floor. Bud's garden is
-also pinned to its sums as they were before any garden grew between paths: a
-change made for a wide level must not move a ten-column level's plants. In all
-five worlds only the track and the ship may be collision bodies.
+and left in turn; two or more signs of each other company before the finish, in
+the first level one of Envydia and of Obstacle, none hidden by another, a hall
+or a tower from 200 m on and none within 150 m before a pyramid; OPEN YOUR AIs
+sprayed on at least 2, 3, 3, 4 and 5 walls of the five levels, as clear to see;
+graffiti on a company's sign in every level, on the board and past the middle of
+the name, and no graffiti anywhere but on a sign or a wall; robots with chips,
+graphics cards and server racks, the flying ones 5 m or more apart, through no
+sign, and on the left below the camera and never before an OPEN YOUR AIs, the
+walking ones never before a sign; nothing over the road lower than 24 m; every
+roof that a falling ship can reach below the 10 m under the road where it
+crashes; and nothing on the left, where the eye stands, taller than 26 m but the
+pyramids and the halls with graffiti, which reach 28.5. In The Bloom: a flower
+or mushroom about every 10 m on both sides, of eight kinds, in sixteen strong
+colours and the dandelion clock's white; no part of a plant within 6 m of the
+road's side, its sway in the wind included; vine arches 190 to 250 m apart that
+cross the road 25 m or more above the tallest tile; every stem reaching 62 m
+below the road, where the shader has thinned it to nothing; islands,
+butterflies, coloured pollen and one flower behind the finish; and no other
+mesh, so no floor. Bud's garden is also pinned to its sums as they were before
+any garden grew between paths: a change made for a wide level must not move a
+ten-column level's plants. In all five worlds only the track and the ship may be
+collision bodies.
 
 Blossom is wider than ten columns, and there the garden grows between the paths,
 the jumps and both ways of the fork included. The test works the paths out from
@@ -225,18 +231,19 @@ moving a platform of Blossom, correct the test's `BLOSSOM_JUMPS`.
 
 Pass: `SCENERY OK`, exit code 0. Headless Godot keeps no instance transforms,
 so the test reads where the plants stand from `BloomGarden.layout()` and where
-The Grid's pyramids, signs and robots stand from `GridCity.layout()`, and
-holds the scene's MultiMeshes to them by kind and count. It draws nothing:
+The Grid's pyramids, signs, graffiti and robots stand from `GridCity.layout()`,
+and holds the scene's MultiMeshes to them by kind and count. It draws nothing:
 after changing a scenery mesh or one of `nebula_ring`, `sun_flares`, `hull`,
 `black_hole`, `flora`, `flutter` and The Grid's `grid_*.gdshader`, look at the
 world in a window, with glow on and off. On The Grid look also on an upright
-phone: the eye's name must be readable there and under a computer's window frame,
-and the road ahead must not turn white. After moving Nebula Run's ring or
-changing its lamp, look also on an upright phone, where the ring just fits at
-the left edge, and check that a raised block's top still stands out from its
-side: the lamp lights the tops. The arches' shader moves and places them: the
-tallest stays under 30 m, 14 m on the road's side, and none comes within 35 m of
-the road.
+phone: the eye's name must be readable there and under a computer's window
+frame, the four companies must look different from each other, the graffiti must
+look sprayed and not lit, and the road ahead must not turn white. After moving
+Nebula Run's ring or changing its lamp, look also on an upright phone, where the
+ring just fits at the left edge, and check that a raised block's top still
+stands out from its side: the lamp lights the tops. The arches' shader moves and
+places them: the tallest stays under 30 m, 14 m on the road's side, and none
+comes within 35 m of the road.
 
 ### 3a. Lighter web page — `tests/test_web_page.gd`, `tests/test_publish_web.py`
 

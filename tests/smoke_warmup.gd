@@ -11,8 +11,8 @@
 # own (the plan accepted for the owner's ask for nicer ships and a colourful
 # garden): the warmup of each of the two worlds must have drawn its two. Solar
 # Burn's must have drawn the one of the sun's arches (the owner's ask for solar
-# flares), and The Grid's the nine of its city and eye (the plan accepted for
-# the owner's ask for a more interesting background there).
+# flares), and The Grid's the ten of its city and eye (the plans accepted for
+# the owner's asks for a more interesting background there and for graffiti).
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/smoke_warmup.gd
 # Pass: "WARMUP SMOKE OK".
@@ -28,7 +28,7 @@ const PLAY_MSEC := 2500
 # level -> the shaders its scenery is drawn with: the sun's arches, ships and
 # black hole, the city and its eye, plants and butterflies
 const SCENERY_SHADERS := {"solar_aphelion": ["sun_flares"], "dark_photon_ring": ["hull", "black_hole"], "bloom_bud": ["flora", "flutter"],
-	"grid_bootstrap": ["grid_floor", "grid_tower", "grid_roof", "grid_pyramid", "grid_sign", "grid_cable", "grid_traffic", "grid_robot", "grid_eye"]}
+	"grid_bootstrap": ["grid_floor", "grid_tower", "grid_roof", "grid_pyramid", "grid_sign", "grid_graffiti", "grid_cable", "grid_traffic", "grid_robot", "grid_eye"]}
 
 var _case := 0  # LEVELS, then the Worm track, then one endless run
 var _loading := false

@@ -59,10 +59,12 @@ https://tolvanen.dev/gaasroads/
   toward a black hole with a fiery disc, 900 m behind the finish
 - The Grid's road runs through a dark city of AI datacenters under a red sky:
   halls and towers filled with server racks, stepped pyramids of the Tyrell
-  Corporation, signs of Envydia, Misanthropic and Obstacle, and the OpenYourAIs
-  poster against them. Two-legged robots carry chips, graphics cards and server
-  racks over the roofs, up the towers and through the air. Spylantir, a huge red
-  eye, looks down on it all from the left and follows the ship
+  Corporation, and signs of Envydia, Misanthropic and Obstacle, each company in
+  letters, colours and light of its own. A movement against them sprays OPEN YOUR
+  AIs and an open eye on the halls' walls, and slogans over some of the signs.
+  Two-legged robots carry chips, graphics cards and server racks over the roofs,
+  up the towers and through the air. Spylantir, a huge red eye, looks down on it
+  all from the left and follows the ship
 - The Bloom is a garden with no ground: slim flowers and mushrooms in sixteen
   colours rise beside the road from far below and sway, with garden islands,
   vine arches high over the road, butterflies and coloured pollen
@@ -201,18 +203,27 @@ with compression off.
 
 ## The Grid's signs
 
-The companies' names, the poster and the name round the eye are parodies in plain
-lettering, with no logo. `python3 raw/grid/make_grid.py` (needs NumPy and Pillow)
-draws them and the wall of server racks into `Scripts/fx/grid_*.png`. The `.import`
-settings of the three pictures are versioned. Only the drawn letters ship, no font
-file. The fonts:
+The companies' names and the name round the eye are parodies with no logo, in
+letters and colours unlike the real companies' own. Tyrell's is gold and gleams,
+a rainbow runs round Envydia's rim, Misanthropic's is a cold pale panel, and two
+lamps blink on Obstacle's barrier. The graffiti is spray paint with no light of
+its own: OPEN YOUR AIs with a wide open eye, the machine's eye struck out over
+"wake up, unplug", and NO AI, AI LIES and the struck eye over the ends of some
+signs.
+
+`python3 raw/grid/make_grid.py` (needs NumPy and Pillow) draws the names, the
+graffiti and the wall of server racks into `Scripts/fx/grid_*.png`, the same each
+time. The `.import` settings of the three pictures are versioned. Only the drawn
+letters ship, no font file. All fonts but C059 lie in `raw/grid/fonts` with their
+licence texts. The fonts:
 
 | Font | Used for | Licence |
 |---|---|---|
-| Noto Sans Medium | Tyrell Corporation | SIL Open Font License 1.1 |
-| Hack Bold | Envydia | MIT, with parts under the Bitstream Vera licence |
-| DejaVu Serif Bold | Misanthropic | Bitstream Vera licence |
-| DejaVu Sans Condensed Bold | Obstacle and the poster | Bitstream Vera licence |
+| Cinzel Black | Tyrell Corporation | SIL Open Font License 1.1 |
+| Racing Sans One | Envydia | SIL Open Font License 1.1 |
+| Grenze Gotisch Bold | Misanthropic | SIL Open Font License 1.1 |
+| Black Ops One | Obstacle | SIL Open Font License 1.1 |
+| Sedgwick Ave Display | The graffiti | SIL Open Font License 1.1 |
 | C059 Bold | Spylantir | AGPL 3 with an exception for documents that embed the font |
 
 ## Testing

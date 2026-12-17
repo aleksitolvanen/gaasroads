@@ -50,7 +50,9 @@ static func cargo(robot: Array) -> int:
 static func _robot(rng: RandomNumberGenerator, at: Transform3D, beat: float, speed: float, way: Way) -> Array:
 	return [at, Color(rng.randf(), beat, speed, way + 4 * rng.randi_range(0, 2))]
 
-static func layout(z_min: float, roofs: Array[Dictionary], walls: Array[Dictionary]) -> Array:
+# No walker may hide one of the names or of the pieces, the big graffiti. A flyer
+# passes in a moment, so only on the left it keeps clear, and of the pieces alone.
+static func layout(z_min: float, roofs: Array[Dictionary], walls: Array[Dictionary], names: Array, pieces: Array) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0xB06
 	var robots: Array = []
@@ -60,7 +62,9 @@ static func layout(z_min: float, roofs: Array[Dictionary], walls: Array[Dictiona
 		if beat < 8.0 or rng.randf() < 0.35:
 			continue
 		var at: Vector3 = roof.at + Vector3(rng.randf_range(-3.0, 3.0), 0.0, beat * 0.5)
-		robots.append(_robot(rng, Transform3D(Basis.from_scale(Vector3.ONE * s), at), beat, rng.randf_range(2.6, 4.0), Way.WALKS))
+		var walker := _robot(rng, Transform3D(Basis.from_scale(Vector3.ONE * s), at), beat, rng.randf_range(2.6, 4.0), Way.WALKS)
+		if not _hides(walker[0], beat, names + pieces):
+			robots.append(walker)
 	for wall in walls:
 		if rng.randf() < 0.4:
 			continue
@@ -70,18 +74,45 @@ static func layout(z_min: float, roofs: Array[Dictionary], walls: Array[Dictiona
 		var at: Vector3 = wall.at + Vector3(wall.toward * 1.5 * s, 6.0, rng.randf_range(-4.0, 4.0))
 		robots.append(_robot(rng, Transform3D(b, at), minf(wall.high - 18.0, 60.0), rng.randf_range(4.0, 7.0), Way.RIDES))
 	# Flyers, each beat in a lane no other shares. On the right eight lanes
-	# above the signs; on the left two low ones, so none crosses the eye's name
+	# above the signs; on the left two low ones, so none crosses the eye's name,
+	# and only where none passes before a big piece of graffiti
 	var lane := [0, 0]
 	var z := -10.0
 	while z > z_min:
 		var right := rng.randf() < 0.5
-		var l: int = lane[int(right)]
-		lane[int(right)] = (l + 3) % 8 if right else 1 - l
-		var at := Vector3(31.0 + 6.0 * (l % 4), 8.5 + 7.5 * (l / 4), z) if right else Vector3(-12.0 - 5.5 * l, -5.0, z)
-		var beat := rng.randf_range(110.0, 190.0) if right else rng.randf_range(45.0, 68.0)
-		robots.append(_robot(rng, Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(1.15, 1.4)), at), beat, rng.randf_range(14.0, 22.0), Way.FLIES))
+		var share := rng.randf()
+		var b := Basis.from_scale(Vector3.ONE * rng.randf_range(1.15, 1.4))
+		var l: int = lane[0]
+		var at := Vector3(-12.0 - 5.5 * l, -5.0, z)
+		var beat := lerpf(45.0, 68.0, share)
+		if right or _hides(Transform3D(b, at), beat, pieces):
+			l = lane[1]
+			lane[1] = (l + 3) % 8
+			at = Vector3(31.0 + 6.0 * (l % 4), 8.5 + 7.5 * (l / 4), z)
+			beat = lerpf(110.0, 190.0, share)
+		else:
+			lane[0] = 1 - l
+		robots.append(_robot(rng, Transform3D(b, at), beat, rng.randf_range(14.0, 22.0), Way.FLIES))
 		z -= rng.randf_range(35.0, 60.0)
 	return robots
+
+# Whether a robot passes before one of the boards anywhere on its beat, for a
+# ship on the road that can read the board
+static func _hides(at: Transform3D, beat: float, boards: Array) -> bool:
+	# A little more than its body, which ends 5 m up
+	var body := at * Transform3D(Basis.from_scale(Vector3(4.6, 6.0, 1.0)), Vector3(0, 2.8, 0))
+	var steps := ceili(beat / 5.0)
+	for board: Transform3D in boards:
+		if at.origin.z < board.origin.z or at.origin.z - beat > board.origin.z + GridCity.READ:
+			continue
+		for away: float in GridCity.READ_FROM:
+			var eye := Vector3(GridCity.ROAD_MIDDLE, 4.0, board.origin.z + away)
+			var board_seen := GridCity._seen(board, eye)
+			for i in steps + 1:
+				var there := body.translated(Vector3(0, 0, -beat * i / steps))
+				if there.origin.z > board.origin.z and eye.z - there.origin.z > 1.0 and GridCity._seen(there, eye).intersects(board_seen):
+					return true
+	return false
 
 # One robot, 5 m tall before its scale, its feet at y = 0, facing -Z
 static func _mesh() -> ArrayMesh:
