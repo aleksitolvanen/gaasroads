@@ -274,7 +274,7 @@ func _check_return_by_touch():
 			await process_frame
 	await _menu_opens(3.0)
 	_check(gs.touch_active, "the menu is in touch mode after the pause button")
-	await _check_back_on("THE GRID", ["Bootstrap", "Crosstalk", "Bitstream"], "SOLAR BURN", "after the pause button")
+	await _check_back_on("THE GRID", ["Bootstrap", "Overclock", "Bitstream"], "SOLAR BURN", "after the pause button")
 	controls.scale_override = 0.0
 
 # The menu as it stands after the second of a world's levels, before any key;

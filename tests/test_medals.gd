@@ -10,12 +10,12 @@
 extends SceneTree
 
 const GameStateScript := preload("res://Scripts/game_state.gd")
-# The Grid's Bootstrap, finished by the owner in 0:19.61, and Overclock, which
+# The Grid's Bootstrap, finished by the owner in 0:19.61, and Gaaspack, which
 # they had not finished, as GROUPS lists them, with their targets worked out by hand
 const BOOTSTRAP := {"id": "bootstrap", "name": "Bootstrap", "quickest": 19.62, "par": 19.61}
 const BOOTSTRAP_TARGETS := [20.8, 23.6, 29.5]  # gold, silver, bronze
-const OVERCLOCK := {"id": "overclock", "name": "Overclock", "quickest": 60.42}
-const OVERCLOCK_TARGETS := [66.7, 75.5, 94.3]
+const GAASPACK := {"id": "overclock", "name": "Gaaspack", "quickest": 60.42}
+const GAASPACK_TARGETS := [66.7, 75.5, 94.3]
 # Best time -> medal on Bootstrap, 0 gold to 2 bronze, -1 none. A time counts as the
 # menu shows it, cut to hundredths: 20.809 reads 0:20.80, which is the gold target.
 const EARNED := [[0.0, -1], [19.61, 0], [20.8, 0], [20.809, 0], [20.815, 1], [23.6, 1], [23.615, 2],
@@ -23,7 +23,7 @@ const EARNED := [[0.0, -1], [19.61, 0], [20.8, 0], [20.809, 0], [20.815, 1], [23
 
 func _initialize():
 	var fails := 0
-	for level in [[BOOTSTRAP, BOOTSTRAP_TARGETS], [OVERCLOCK, OVERCLOCK_TARGETS]]:
+	for level in [[BOOTSTRAP, BOOTSTRAP_TARGETS], [GAASPACK, GAASPACK_TARGETS]]:
 		var times: Array = GameStateScript.medal_times(GameStateScript.par_of(level[0]))
 		for i in level[1].size():
 			fails += _check(is_equal_approx(times[i], level[1][i]),
