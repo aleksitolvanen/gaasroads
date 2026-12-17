@@ -13,7 +13,7 @@ grid_eye_name.png  the name round the eye's iris, with room round it for its glo
 The names are parodies with no logo, in letters and colors unlike the real
 companies' own. Only the drawn letters ship, no font file. The fonts of
 grid_signs.png lie in raw/grid/fonts with their licences, the SIL Open Font
-License 1.1. C059 Bold (AGPL 3 with an exception for documents that embed it) is
+License 1.1, and Permanent Marker the Apache License 2.0. C059 Bold (AGPL 3 with an exception for documents that embed it) is
 found by file name among the system's own. The seeds are fixed, so a run draws
 the same pictures again.
 """
@@ -276,7 +276,7 @@ def mark():
 def wake_unplug():
     """Dashed across a company's sign, 352 x 128"""
     wall = Wall(352, 128, 4)
-    f = font("SedgwickAveDisplay", 56)
+    f = font("PermanentMarker", 56)
     wall.write(wall.white, "WAKE UP.", f, 24, 58, 2, off=1, thick=1.6)
     wall.write(wall.red, "UNPLUG.", f, 24, 116, 2, off=1, thick=1.6)
     return wall.scrawled(((1, 10, 4), (2, 10, 4)))

@@ -224,6 +224,7 @@ licence texts. The fonts:
 | Grenze Gotisch Bold | Misanthropic | SIL Open Font License 1.1 |
 | Black Ops One | Obstacle | SIL Open Font License 1.1 |
 | Sedgwick Ave Display | The graffiti | SIL Open Font License 1.1 |
+| Permanent Marker | "WAKE UP. / UNPLUG." graffiti | Apache License 2.0 |
 | C059 Bold | Spylantir | AGPL 3 with an exception for documents that embed the font |
 
 ## Testing
