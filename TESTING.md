@@ -408,8 +408,8 @@ levels: `nebula_refrain`, `solar_skip_entry`, `grid_crosstalk` and
 and `solar_transit` 65 s. Of the long ones: `nebula_cadence` about 5 s,
 `solar_perihelion` 13 s, `dark_event_horizon` 90 s, `grid_overclock` 7 s,
 `wreck_breakers_yard` 2 s and `bloom_dandelion_clock` 45 s. Of the fourth
-levels: `wreck_list_to_port` 1 s, `nebula_syncopation` 4 s, `solar_eclipse` 6
-to 9 s, `grid_stack_overflow` 9 to 13 s, `bloom_fairy_ring` 37 to 46 s and
+levels: `wreck_list_to_port` 1 s, `nebula_syncopation` 4 s, `solar_eclipse` 3
+to 7 s, `grid_stack_overflow` 9 to 13 s, `bloom_fairy_ring` 37 to 46 s and
 `dark_lagrange_point` 65 to 87 s. `solar_parallax`, as long as a fourth level,
 takes 25 s for its left way and 15 s for its right.
 
@@ -433,8 +433,8 @@ physics.
 
 `--all S` lists every part of `S` seconds or more, and `--limit S` sets the
 length that fails. Expected: no level over the limit of 13 s, exit code 0, in
-about four seconds. The longest part is 12.9 s, on the right way of Parallax;
-the other levels stay within about 11 s.
+about five seconds. The longest part is 12.9 s, on the right way of Parallax;
+the other levels stay within about 12 s.
 
 It finds a line a player could hold, not every trick: a part that only a jump
 from the top of a landing bounce joins up is not found.
@@ -635,17 +635,17 @@ open-loop drift step 8 describes. It passes on all six short levels, on
 `nebula_interlude`, `solar_transit`, `bloom_blossom`, `nebula_cadence`,
 `grid_overclock`, `wreck_breakers_yard`, `bloom_dandelion_clock`,
 `grid_crosstalk`, `grid_stack_overflow`, `nebula_refrain`, `solar_skip_entry`,
-`wreck_list_to_port`, `bloom_tendril`, `bloom_fairy_ring` and both ways of
-`solar_parallax`, and fails on `dark_photon_ring`, `grid_bitstream`,
-`wreck_salvage`, `dark_event_horizon`, `solar_perihelion`,
-`nebula_syncopation`, `solar_eclipse`, `dark_slingshot`, `dark_lagrange_point`
-and `wreck_anchor_chain`, where the solver's run leans on moves the game does
-not repeat without correction, such as riding the outermost centimetres of a
-plate's side or stopping to hop at the road's edge. Those ten failures come
+`solar_eclipse`, `wreck_list_to_port`, `bloom_tendril`, `bloom_fairy_ring` and
+both ways of `solar_parallax`, and fails on `dark_photon_ring`,
+`grid_bitstream`, `wreck_salvage`, `dark_event_horizon`, `solar_perihelion`,
+`nebula_syncopation`, `dark_slingshot`, `dark_lagrange_point` and
+`wreck_anchor_chain`, where the solver's run leans on moves the game does not
+repeat without correction, such as riding the outermost centimetres of a
+plate's side or stopping to hop at the road's edge. Those nine failures come
 from the solver's run, not from the level; `dark_photon_ring`,
-`wreck_salvage`, `nebula_syncopation`, `solar_eclipse`, `dark_lagrange_point`
-and `wreck_anchor_chain` pass with a tape found at `--k 3`, `grid_bitstream`
-with one found at `--k 5` and `dark_slingshot` with one found at `--k 12`. When
+`wreck_salvage`, `nebula_syncopation`, `dark_lagrange_point` and
+`wreck_anchor_chain` pass with a tape found at `--k 3`, `grid_bitstream` with
+one found at `--k 5` and `dark_slingshot` with one found at `--k 12`. When
 the levels were added, and again when Cadence, Overclock and Breaker's Yard
 were changed, each was flown from the menu to the finish in the real game by a
 scripted pilot that corrects speed and line toward a planned run. That pilot is
