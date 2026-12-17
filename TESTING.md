@@ -195,26 +195,27 @@ up and 900 m from the camera at the start, late in the track and while the ship
 warps out, with the sky glowing round it; three or more Tyrell pyramids, right
 and left in turn; two or more signs of each other company that a ship comes
 within 100 m of, in the first level one of Envydia and of Obstacle, none hidden
-by another, a hall or a tower from 200 m on and none within 150 m before a
-pyramid; OPEN YOUR AIs sprayed on at least 2, 3, 3, 4 and 5 walls of the five
-levels, as clear to see; graffiti on a company's sign in every level, on the
-board and past the middle of the name, and no graffiti anywhere but on a sign or
-a wall; robots with chips, graphics cards and server racks, the flying ones 5 m
-or more apart, through no sign, and on the left below the camera and never
-before an OPEN YOUR AIs, the walking ones never before a sign; nothing over the
-road lower than 24 m; every roof that a falling ship can reach below the 10 m
-under the road where it crashes; and nothing on the left, where the eye stands,
-taller than 26 m but the pyramids and the halls with graffiti, which reach 28.5.
-In The Bloom: a flower or mushroom about every 10 m on both sides, of eight
-kinds, in sixteen strong colours and the dandelion clock's white; no part of a
-plant within 6 m of the road's side, its sway in the wind included; vine arches
-190 to 250 m apart that cross the road 25 m or more above the tallest tile;
-every stem reaching 62 m below the road, where the shader has thinned it to
-nothing; islands, butterflies, coloured pollen and one flower behind the finish;
-and no other mesh, so no floor. Bud's garden is also pinned to its sums as they
-were before any garden grew between paths: a change made for a wide level must
-not move a ten-column level's plants. In all five worlds only the track and the
-ship may be collision bodies.
+by another, a hall, a tower or a pyramid from 200 m on and none within 150 m
+before a pyramid; OPEN YOUR AIs sprayed on at least 2, 3, 3, 4 and 5 walls of
+the five levels, as clear to see, and the smaller pieces from 120 m on; graffiti
+on a company's sign in every level, on the board and past the middle of the
+name, and no graffiti anywhere but on a sign or a wall; robots with chips,
+graphics cards and server racks, the flying ones 5 m or more apart, through no
+sign, and on the left below the camera and never before an OPEN YOUR AIs, the
+walking ones never before a sign; nothing over the road lower than 24 m; every
+roof that a falling ship can reach below the 10 m under the road where it
+crashes; and nothing on the left, where the eye stands, taller than 26 m but the
+pyramids and the halls with graffiti, which reach 28.5. In The Bloom: a flower
+or mushroom about every 10 m on both sides, of eight kinds, in sixteen strong
+colours and the dandelion clock's white; no part of a plant within 6 m of the
+road's side, its sway in the wind included; vine arches 190 to 250 m apart that
+cross the road 25 m or more above the tallest tile; every stem reaching 62 m
+below the road, where the shader has thinned it to nothing; islands,
+butterflies, coloured pollen and one flower behind the finish; and no other
+mesh, so no floor. Bud's garden is also pinned to its sums as they were before
+any garden grew between paths: a change made for a wide level must not move a
+ten-column level's plants. In all five worlds only the track and the ship may be
+collision bodies.
 
 Blossom is wider than ten columns, and there the garden grows between the paths,
 the jumps and both ways of the fork included. The test works the paths out from

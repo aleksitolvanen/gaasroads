@@ -36,12 +36,12 @@
 # - Each pyramid bears Tyrell's name. A ship comes within 100 m of two signs or
 #   more of Envydia, of Misanthropic and of Obstacle before it finishes; in the
 #   short first level one of Envydia and of Obstacle will do. From 200 m on,
-#   where a sign can be read, no other, no hall and no tower hides any of it,
-#   and none stands within 150 m before a pyramid on its side.
+#   where a sign can be read, no other, no hall, no tower and no pyramid hides
+#   any of it, and none stands within 150 m before a pyramid on its side.
 # - OPEN YOUR AIs is sprayed on 2 walls or more before the finish of the first
 #   level, 3, 3, 4 and 5 in the later ones. All graffiti lies on a hall's or
-#   tower's wall or on a company's sign, and from 200 m on no sign and no wall
-#   hides an OPEN YOUR AIs.
+#   tower's wall or on a company's sign. Nothing that stands hides any of an
+#   OPEN YOUR AIs from 200 m on, or of another piece on a wall from 120 m on.
 # - Every level has a sign with graffiti on it. It stays on the board and
 #   leaves the first half of the name alone: an Envydia without its E would
 #   almost be the real company.
@@ -455,23 +455,29 @@ func _check_grid_signs(run: String, plan: Dictionary, finish: float):
 		var title := "%s at z = %.0f" % [GRID_NAMES[int(sign_at[1].r)], a.origin.z]
 		for corner: Vector3 in [Vector3(-0.5, -0.5, 0), Vector3(0.5, -0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(0.5, 0.5, 0)]:
 			_check_clear(run, "a sign", a * corner)
-		_check_seen(run, title, a, plan)
+		_check_seen(run, title, a, plan, READ_FROM)
 		if int(sign_at[1].r) != 0:
 			for p: Array in plan.pyramids:
 				var before: float = a.origin.z - p[0].origin.z
 				_check(signf(a.origin.x - ROAD_MIDDLE) != signf(p[0].origin.x - ROAD_MIDDLE) or before < 46.0 or before > 150.0,
 					"%s: %s stands %.0f m before a pyramid" % [run, title, before])
 
-# That no other sign and no wall, with its paint, hides any of a sign or a
-# piece of graffiti from a ship that can read it
-func _check_seen(run: String, title: String, a: Transform3D, plan: Dictionary):
-	for away: float in READ_FROM:
+# That no other sign, hall, tower or pyramid hides any of a sign or a piece of
+# graffiti from a ship that far before it
+func _check_seen(run: String, title: String, a: Transform3D, plan: Dictionary, from: Array):
+	# A pyramid's lowest tier narrows from 92 m to 62 m over 36 m; here as a block
+	# as wide as it is at the height of the sign
+	var pyramids: Array = plan.pyramids.map(func(p: Array) -> Array:
+		var up := clampf((p[0].affine_inverse() * a.origin).y / 36.0, 0.0, 1.0)
+		var wide := lerpf(92.0, 62.0, up)
+		return [p[0] * Transform3D(Basis.from_scale(Vector3(wide, 36.0, wide)), Vector3(0, 18.0, 0))])
+	for away: float in from:
 		var eye := Vector3(ROAD_MIDDLE, 4.0, a.origin.z + away)
 		for other: Array in plan.signs:
 			if other[0].origin.z > a.origin.z and eye.z - other[0].origin.z > 20.0:
 				_check(not _seen(a, eye).intersects(_seen(other[0], eye)), "%s: %s at z = %.0f hides %s from %.0f m" % [
 					run, GRID_NAMES[int(other[1].r)], other[0].origin.z, title, away])
-		for block: Array in plan.blocks:
+		for block: Array in plan.blocks + pyramids:
 			var size: Vector3 = block[0].basis.get_scale()
 			# Masts and posts are too thin to hide a letter
 			if size.x < 1.0:
@@ -501,7 +507,9 @@ func _check_grid_graffiti(run: String, plan: Dictionary, finish: float):
 		_check(plan.blocks.any(func(b: Array) -> bool: return _lies_on(a, b[0].translated_local(Vector3(0, 0, 0.5)))), "%s: %s lies on no wall and no sign" % [run, title])
 		if paint[2] == _city.PIECE:
 			pieces += int(a.origin.z > finish)
-			_check_seen(run, title, a, plan)
+			_check_seen(run, title, a, plan, READ_FROM)
+		else:
+			_check_seen(run, title, a, plan, [120.0, 80.0])
 	_check(pieces >= GRID_PIECES[run], "%s: %d OPEN YOUR AIs before the finish, expected %d or more" % [run, pieces, GRID_PIECES[run]])
 	_check(tags >= 1, "%s: no company sign before the finish has graffiti on it" % run)
 

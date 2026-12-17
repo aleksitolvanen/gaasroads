@@ -37,6 +37,8 @@ const TAGS := {ENVYDIA: [STRUCK_EYE, 1.0, 0.23], MISANTHROPIC: [AI_LIES, 0.85, 0
 # distances on the way there from which the layout looks
 const READ := 200.0
 const READ_FROM := [READ, READ * 0.85, READ * 0.7, READ * 0.55, READ * 0.4]
+# The same for the small pieces of graffiti
+const READ_SMALL := [120.0, 100.0, 80.0]
 
 # A cabinet's width and a rack unit's height in metres, and how many of each
 # grid_racks.png shows
@@ -394,12 +396,24 @@ static func _before_pyramid(pyramids: Array, side: float, z: float) -> bool:
 		var at: Vector3 = p[0].origin
 		return signf(at.x - ROAD_MIDDLE) == side and at.z - z < 60.0 and z - at.z < 200.0)
 
-static func _covered(board: Array, plan: Dictionary, read := 1.0) -> bool:
-	return (plan.signs + plan.graffiti).any(func(other: Array) -> bool: return _covers(board[0], other[0])) or _walled(board[0], plan.blocks, read)
+# Whether a board hides another, or another, a hall, a tower or a pyramid hides
+# it from a ship at those distances
+static func _covered(board: Array, plan: Dictionary, from := READ_FROM) -> bool:
+	var z: float = board[0].origin.z
+	return (plan.signs + plan.graffiti).any(func(other: Array) -> bool: return _covers(board[0], other[0], from if z < other[0].origin.z else READ_FROM)) \
+		or _walled(board[0], plan.blocks + _pyramid_boxes(plan.pyramids), from)
 
-# Whether a hall or tower stands before any of a sign for a ship that can read
-# it, which a smaller one can only from that share of the way
-static func _walled(board: Transform3D, blocks: Array, read := 1.0) -> bool:
+# The two lower tiers of each pyramid, as boxes of their width halfway up
+static func _pyramid_boxes(pyramids: Array) -> Array:
+	var boxes := []
+	for p: Array in pyramids:
+		for tier: Array in [[77.0, 0.0, 36.0], [45.0, 36.0, 62.0]]:
+			boxes.append([p[0] * Transform3D(Basis.from_scale(Vector3(tier[0], tier[2] - tier[1], tier[0])), Vector3(0, (tier[1] + tier[2]) * 0.5, 0))])
+	return boxes
+
+# Whether one of the blocks stands before any of a sign for a ship at those
+# distances
+static func _walled(board: Transform3D, blocks: Array, from := READ_FROM) -> bool:
 	var at := board.origin.z
 	for block: Array in blocks:
 		var box: Transform3D = block[0]
@@ -408,8 +422,8 @@ static func _walled(board: Transform3D, blocks: Array, read := 1.0) -> bool:
 		# hangs 1 m behind its own tower's front.
 		if size.x < 1.0 or box.origin.z + size.z * 0.5 < at + 1.1 or box.origin.z - size.z * 0.5 > at + READ:
 			continue
-		for away: float in READ_FROM:
-			var eye := Vector3(ROAD_MIDDLE, 4.0, at + away * read)
+		for away: float in from:
+			var eye := Vector3(ROAD_MIDDLE, 4.0, at + away)
 			var sign_seen := _seen(board, eye)
 			for end: float in [0.5, -0.5]:
 				var face := box.translated_local(Vector3(0, 0, end))
@@ -418,13 +432,13 @@ static func _walled(board: Transform3D, blocks: Array, read := 1.0) -> bool:
 	return false
 
 # Whether the nearer of two signs stands in front of the other, or all but
-# touches it, for a ship in the road's middle that can read the other
-static func _covers(a: Transform3D, b: Transform3D) -> bool:
+# touches it, for a ship in the road's middle at those distances from the other
+static func _covers(a: Transform3D, b: Transform3D, from: Array) -> bool:
 	if a.origin.z < b.origin.z:
 		var swap := a
 		a = b
 		b = swap
-	for away: float in READ_FROM:
+	for away: float in from:
 		var eye := Vector3(ROAD_MIDDLE, 4.0, b.origin.z + away)
 		if eye.z - a.origin.z > 20.0 and _seen(a, eye).grow(0.015).intersects(_seen(b, eye)):
 			return true
@@ -472,7 +486,8 @@ static func _lay_marks(plan: Dictionary, z_min: float, roofs: Array[Dictionary],
 	ends.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _front(a) > _front(b))
 	for end: Dictionary in ends:
 		var z := _front(end)
-		if z > -60.0 or z < z_min - 40.0 or plan.graffiti.any(func(g: Array) -> bool: return absf(g[0].origin.z - z) < 60.0):
+		if z > -60.0 or z < z_min - 40.0 or plan.graffiti.any(func(g: Array) -> bool:
+			return absf(g[0].origin.z - z) < 60.0 and (g[2] == MARK or g[0].origin.x * end.at.x > 0.0)):
 			continue
 		if end.has("high"):
 			_spray_tower(plan, end)
@@ -497,7 +512,7 @@ static func _spray_hall(plan: Dictionary, roofs: Array[Dictionary], hall: Dictio
 	var wide := 20.0 if kind == PIECE else 11.0
 	var high: float = wide / GRAFFITI[kind].size.aspect()
 	var paint := _paint(kind, Transform3D(Basis(), Vector3(old.origin.x - side * (20.0 - wide) * 0.4, top - 0.4 - high * 0.5, _front(hall) + 0.35)), wide)
-	if _covered(paint, plan, 1.0 if kind == PIECE else 0.6) or (plan.signs + plan.graffiti).any(func(other: Array) -> bool: return _walled(other[0], [[grown]])):
+	if _covered(paint, plan, READ_FROM if kind == PIECE else READ_SMALL) or (plan.signs + plan.graffiti).any(func(other: Array) -> bool: return _walled(other[0], [[grown]])):
 		return false
 	hall.block[0] = grown
 	roofs.erase(hall)
@@ -512,7 +527,7 @@ static func _spray_tower(plan: Dictionary, tower: Dictionary):
 		return
 	var at := Vector3(block.origin.x + tower.toward * (wide * 0.5 - 6.5), minf(tower.high + GROUND, 14.0) - 8.0, _front(tower) + 0.35)
 	var paint := _paint(MARK, Transform3D(Basis(), at), 11.0)
-	if not _covered(paint, plan, 0.6):
+	if not _covered(paint, plan, READ_SMALL):
 		plan.graffiti.append(paint)
 
 # ---------------- cables and traffic ----------------
