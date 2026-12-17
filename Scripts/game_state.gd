@@ -24,7 +24,7 @@ var classical_mode := true
 # through this flag.
 var autopilot := false
 # Prefix of the world the menu opens on
-var menu_group := "grid"
+var menu_group := "dark"
 # Row of that world's list the menu opens on, -1 to open on the list of worlds
 var menu_track := -1
 var ship_style := 0

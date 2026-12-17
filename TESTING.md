@@ -356,9 +356,9 @@ reports its real length (`PERF MONITOR OK`).
 The menu's list and `Levels/` hold the same levels: every listed level has its
 file, every file is listed, no two entries share a name to save under, each
 world lists as many levels as was asked for (six in Solar Burn, five in every
-other), and the worlds stand in the order asked for, The Grid first. Every level
-also has a `quickest` run no faster than full throttle, and a `par`, where it
-has one, no faster than that either, with its medal times in order.
+other), and the worlds stand in the order asked for, Dark Matter first. Every
+level also has a `quickest` run no faster than full throttle, and a `par`, where
+it has one, no faster than that either, with its medal times in order.
 
     godot --headless --path . -s tests/test_level_catalog.gd
 
