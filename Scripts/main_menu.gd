@@ -9,19 +9,6 @@ extends Control
 # from it, or from the quickest run on a level without one (GameState.par_of).
 const GROUPS := [
 	{
-		"name": "THE GRID",
-		"sub": "narrow lanes",
-		"color": Color(0.25, 0.95, 1.0),
-		"prefix": "grid", "theme": 4, "kind": "tracks",
-		"tracks": [
-			{"id": "bootstrap", "name": "Bootstrap", "quickest": 19.62, "par": 19.61},
-			{"id": "crosstalk", "name": "Crosstalk", "quickest": 34.40, "par": 38.48},
-			{"id": "bitstream", "name": "Bitstream", "quickest": 38.49, "par": 36.64},
-			{"id": "stack_overflow", "name": "Stack Overflow", "quickest": 53.57, "par": 55.59},
-			{"id": "overclock", "name": "Overclock", "quickest": 60.42},
-		],
-	},
-	{
 		"name": "DARK MATTER",
 		"sub": "floaty jumps",
 		"color": Color(0.4, 0.9, 0.6),
@@ -32,6 +19,19 @@ const GROUPS := [
 			{"id": "photon_ring", "name": "Photon Ring", "quickest": 35.93, "par": 36.01},
 			{"id": "lagrange_point", "name": "Lagrange Point", "quickest": 50.41, "par": 53.62},
 			{"id": "event_horizon", "name": "Event Horizon", "quickest": 73.51, "par": 74.43},
+		],
+	},
+	{
+		"name": "THE GRID",
+		"sub": "narrow lanes",
+		"color": Color(0.25, 0.95, 1.0),
+		"prefix": "grid", "theme": 4, "kind": "tracks",
+		"tracks": [
+			{"id": "bootstrap", "name": "Bootstrap", "quickest": 19.62, "par": 19.61},
+			{"id": "crosstalk", "name": "Crosstalk", "quickest": 34.40, "par": 38.48},
+			{"id": "bitstream", "name": "Bitstream", "quickest": 38.49, "par": 36.64},
+			{"id": "stack_overflow", "name": "Stack Overflow", "quickest": 53.57, "par": 55.59},
+			{"id": "overclock", "name": "Overclock", "quickest": 60.42},
 		],
 	},
 	{

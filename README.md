@@ -13,7 +13,7 @@ https://tolvanen.dev/gaasroads/
 
 ## Features
 
-- 31 authored tracks in 6 themed groups (The Grid, Dark Matter, Solar Burn,
+- 31 authored tracks in 6 themed groups (Dark Matter, The Grid, Solar Burn,
   The Graveyard, Nebula Run, The Bloom), five in each, easiest first: a short,
   easy one of 225 to 262 rows, one of 445 to 491 rows that goes from easy to
   medium, a medium one of 435 to 500 rows, one of 611 to 689 rows that goes

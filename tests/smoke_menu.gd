@@ -71,7 +71,7 @@
 # From a bug: the worlds and the rows beside them, dragged past their first one, stay
 # there. With a later one chosen they once jumped back down to it.
 #
-# Coming back, from the owner's ask: The Grid is chosen when the game opens, and
+# Coming back, from the owner's ask: the first world is chosen when the game opens, and
 # after a level the menu has that level's world open with the level chosen, so Up and
 # Down move between its levels with no key before them. Escape then shows the worlds.
 # Checked with real key and touch events after leaving by Escape, by the finish gate
@@ -130,7 +130,7 @@ func _run():
 	var menu = current_scene
 
 	_check(menu._home_names.size() == menu.GROUPS.size(), "one home entry per group")
-	_check(_chosen_world() == "THE GRID" and _chosen_row() == "", "the game opens on the worlds with The Grid chosen, not %s" % _chosen_world())
+	_check(_chosen_world() == "DARK MATTER" and _chosen_row() == "", "the game opens on the worlds with Dark Matter chosen, not %s" % _chosen_world())
 	root.size = Vector2i(1280, 720)
 	await process_frame
 	await process_frame
@@ -274,7 +274,7 @@ func _check_return_by_touch():
 			await process_frame
 	await _menu_opens(3.0)
 	_check(gs.touch_active, "the menu is in touch mode after the pause button")
-	await _check_back_on("THE GRID", ["Bootstrap", "Crosstalk", "Bitstream"], "DARK MATTER", "after the pause button")
+	await _check_back_on("THE GRID", ["Bootstrap", "Crosstalk", "Bitstream"], "SOLAR BURN", "after the pause button")
 	controls.scale_override = 0.0
 
 # The menu as it stands after the second of a world's levels, before any key;
@@ -891,7 +891,7 @@ func _check_turn_tap(menu):
 # Where lists still scroll, a finger drags them and taps nothing
 func _check_scrolling(menu):
 	await _resize(menu, Vector2i(360, 360) * 3, 3.0)
-	menu._sel = 0
+	menu._sel = _world(menu, "grid")
 	menu._update_home()
 	menu._close_sub()
 	_check(not menu._fit.phone and menu._fit.shown < menu.groups.size(), "the worlds need scrolling at 360 x 360")
@@ -908,8 +908,8 @@ func _check_scrolling(menu):
 	await process_frame
 	await _check_description_scrolls(menu, "PROCEDURAL", two_rows)
 	await _drag(menu, menu._name_bands[menu._names_top].get_center(), Vector2(0, menu._names_step * (menu._names_top + 1.3)))
-	_check(_first_shown(menu._home_names) == "THE GRID",
-			"dragged one row past the first, the worlds start at THE GRID, not %s" % _first_shown(menu._home_names))
+	_check(_first_shown(menu._home_names) == "DARK MATTER",
+			"dragged one row past the first, the worlds start at DARK MATTER, not %s" % _first_shown(menu._home_names))
 	# A 12-track list scrolls under the finger and starts nothing
 	await _resize(menu, Vector2i(1024, 540), 1.0)
 	menu._open_group(0)
