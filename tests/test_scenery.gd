@@ -2,8 +2,9 @@
 # owner's finding that Nebula Run's glow was in the middle and too bright, with
 # no telling where the light came from; the ask for solar flares, "those arches
 # coming from sun"; the one for nicer, more complex Dark Matter ships and a
-# colourful Bloom with slimmer flowers and no floor; and the plans accepted for
-# all three.
+# colourful Bloom with slimmer flowers and no floor; the one for a wide Bloom
+# level "where the ship sort of goes between the flowers"; and the plans accepted
+# for them.
 #
 # Nebula Run
 # - On every level and in an endless run the fire ring stands 16 degrees left
@@ -25,7 +26,7 @@
 # - The black hole stands 900 m behind the finish. Its shadow covers a tenth
 #   to a seventh of the screen's width at the start and a fifth to a good
 #   third at the finish: 10 to 15 % and 21 to 36 %.
-# The Bloom
+# The Bloom, on ten columns
 # - Both sides of the road carry a flower or mushroom about every 10 m, of
 #   eight kinds, in sixteen strong colours.
 # - No part of a plant is within 6 m of the road's side, its sway included.
@@ -35,6 +36,18 @@
 # - A vine arch every 190 to 250 m; islands, butterflies, coloured pollen and
 #   the flower behind the finish are there; the floor, fungi and rings are
 #   not.
+# - The garden is the one it was before Blossom grew wide.
+# Blossom, The Bloom's wide level
+# - Flowers and mushrooms stand close to the paths all along the level: a ship
+#   at full speed never flies more than two seconds, 30 rows, without one less
+#   than 6 m from a path. No part of one, its sway included, is where a ship
+#   flies: within 3 m of a path's side, between the path and 5 m above it.
+# - A head nearer to a path than the 6 m of the other levels stays 3 m clear of
+#   it and hangs 5 m or more above it or stands wholly below it.
+# - One giant daisy, about 33 m across, stands in the middle of the fork at row
+#   336, its heart 15 m up.
+# - Vine arches cross 5 m or more above the paths; butterflies, wandering 2.6 m,
+#   and drifting lights keep clear of them.
 # All four worlds: the scenery has no collision body.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
@@ -47,7 +60,12 @@ const SOLAR_PREFIX := "solar_"
 # level, fleets
 const DARK_LEVELS := [["dark_accretion", 1], ["dark_slingshot", 2], ["dark_photon_ring", 2], ["dark_lagrange_point", 3],
 		["dark_event_horizon", 4]]
-const BLOOM_LEVELS := ["bloom_bud", "bloom_tendril", "bloom_blossom", "bloom_fairy_ring", "bloom_dandelion_clock"]
+const BLOOM_LEVELS := ["bloom_bud", "bloom_tendril", "bloom_fairy_ring", "bloom_dandelion_clock"]
+const WIDE_BLOOM_LEVEL := "bloom_blossom"
+# Bud's garden as it was before any garden grew between paths: its plants and
+# the sums of their distances from the road's middle, heights, places along the
+# road and sizes
+const BUD_GARDEN := [204, 9447.43, 1358.46, -68966.07, 258.97]
 const GIANTS := ["daisy", "poppy", "lily", "bells", "dandelion", "parasol", "bonnet", "trio"]
 const ISLANDS := ["island0", "island1", "island2"]
 
@@ -62,6 +80,23 @@ const TALLEST_TILE := 4.5
 const WIND := 1.4
 # flora.gdshader marks a stem's vertices with pattern 7 in UV2.y
 const STEM_PATTERN := 7.0
+# and a leaf's with pattern 4
+const LEAF_PATTERN := 4.0
+# The ring on a parasol mushroom's stalk is this far or more below its cap
+const PARASOL_RING := -4.0
+
+const LEVEL_ROWS := 500
+# Blossom's route, from its plan: each jump from the last row of one road to the
+# first row of the next, [row, first column, last column, height in steps]
+const BLOSSOM_LEFT := 11
+const BLOSSOM_JUMPS := [
+	[[37, 7, 12, 1], [54, -2, 3, 1]], [[67, -2, 3, 1], [83, -11, -6, 3]], [[98, -11, -6, 3], [111, -11, -5, 5]],
+	[[126, -11, -5, 5], [140, -1, 5, 1]], [[156, -1, 5, 1], [169, 8, 13, 1]], [[261, 10, 14, 1], [280, 0, 9, 2]],
+	[[293, 0, 9, 2], [308, -9, -4, 4]], [[323, -9, -4, 4], [338, -9, -4, 2]], [[350, -9, -4, 2], [367, 0, 9, 1]],
+	[[293, 0, 9, 2], [310, 13, 18, 1]], [[324, 13, 18, 1], [338, 13, 18, 3]], [[350, 13, 18, 3], [367, 0, 9, 1]],
+	[[411, -3, 2, 1], [427, 5, 10, 4]], [[439, 5, 10, 4], [459, 14, 19, 1]], [[471, 14, 19, 1], [488, 4, 10, 1]],
+]
+const FORK_MIDDLE := Vector3(9.0, 15.0, -720.0)
 # The game's window is 16 wide to 9 high
 const ASPECT := 16.0 / 9.0
 
@@ -153,6 +188,7 @@ func _run():
 		await _check_dark(spec[0], spec[1])
 	for level in BLOOM_LEVELS:
 		await _check_bloom(level)
+	await _check_wide_bloom(WIDE_BLOOM_LEVEL)
 	unload_current_scene()
 	if _failed:
 		quit(1)
@@ -288,8 +324,9 @@ func _check_dark(level: String, expected_fleets: int):
 	_check(at_finish >= 0.21 and at_finish <= 0.36, "%s: the shadow covers %.1f %% of the screen's width at the finish, expected 21 to 36" % [level, at_finish * 100.0])
 	print("%s: %d fleets, nearest ship %.1f m from the road's edge, shadow %.0f m across, %.1f %% of the width at the start and %.1f %% at the finish" % [level, fleets.size(), nearest, shadow, at_start * 100.0, at_finish * 100.0])
 
-func _check_bloom(level: String):
-	var game: Node = await _load(6, level)
+# The plants of a loaded Bloom level, kind -> [[transform, colour], ...], after
+# holding the scene to the garden's layout
+func _bloom_plants(game: Node, level: String) -> Dictionary:
 	_check_no_bodies(game, level)
 	var garden: Node3D = game.get_node("Garden")
 
@@ -305,8 +342,7 @@ func _check_bloom(level: String):
 	# is read from the garden's layout, and the scene is held to it: one
 	# MultiMesh for each kind in each stretch of road, with as many instances
 	var z_min := minf(-400.0, game._level_end_z - 100.0)
-	var placed: Dictionary = _garden.layout(z_min)
-	# kind -> [[transform, colour], ...]
+	var placed: Dictionary = _garden.layout(z_min, game._paths)
 	var plants := {}
 	var expected := {}
 	for key: Array in placed:
@@ -338,6 +374,24 @@ func _check_bloom(level: String):
 	_check(drawn.get("flutter", 0) >= 70, "%s: %d butterflies, expected 70 or more" % [level, drawn.get("flutter", 0)])
 	_check(drawn.has("drift_sprite"), "%s: the garden has no pollen" % level)
 	_check(mothers.size() == 1 and mothers[0].global_position.z < game._level_end_z, "%s: expected one flower behind the finish, found %d" % [level, mothers.size()])
+
+	return plants
+
+func _check_bloom(level: String):
+	var game: Node = await _load(6, level)
+	var plants := _bloom_plants(game, level)
+	if level == "bloom_bud":
+		var garden := [0, 0.0, 0.0, 0.0, 0.0]
+		for kind: String in plants:
+			for plant: Array in plants[kind]:
+				var at: Transform3D = plant[0]
+				garden[0] += 1
+				garden[1] += absf(at.origin.x - ROAD_MIDDLE)
+				garden[2] += at.origin.y
+				garden[3] += at.origin.z
+				garden[4] += at.basis.get_scale().x
+		for i in garden.size():
+			_check(absf(garden[i] - BUD_GARDEN[i]) <= 0.02, "%s: the garden sums up to %s, expected today's %s" % [level, garden, BUD_GARDEN])
 
 	# No part of a plant near the road; a vine arch only high above it
 	var nearest := INF
@@ -413,6 +467,126 @@ func _check_bloom(level: String):
 		_check(gap >= 190.0 and gap <= 250.0, "%s: two vine arches are %.0f m apart, expected 190 to 250" % [level, gap])
 
 	print("%s: %d flowers and mushrooms in %d colours, nearest part %.3f m from the road's side, lowest arch %.1f m above the tallest tile" % [level, _count(plants, GIANTS), colours.size(), nearest, lowest_arch - TALLEST_TILE])
+
+# For each row from the file's first, the paths over it: the road, and over a
+# gap the jumps. [left x, right x, height]
+func _blossom_paths() -> Array:
+	var paths := []
+	for line in FileAccess.get_file_as_string("res://Levels/bloom_blossom.txt").split("\n", false):
+		var row := []
+		var c := 0
+		while c < line.length() / 2:
+			var from := c
+			while c < line.length() / 2 and line[c * 2] != "." and line[c * 2] == line[from * 2]:
+				c += 1
+			if c > from:
+				row.append([(from - BLOSSOM_LEFT) * 2.0 - 1.0, (c - BLOSSOM_LEFT) * 2.0 - 1.0, line[from * 2].to_int() * 0.5])
+			c = maxi(c, from + 1)
+		paths.append(row)
+	for jump: Array in BLOSSOM_JUMPS:
+		var a: Array = jump[0]
+		var b: Array = jump[1]
+		for row in range(a[0] + 1, b[0]):
+			var t: float = float(row - a[0]) / (b[0] - a[0])
+			paths[row].append([lerpf(a[1], b[1], t) * 2.0 - 1.0, lerpf(a[2], b[2], t) * 2.0 + 1.0, lerpf(a[3], b[3], t) * 0.5])
+	return paths
+
+# [metres, path] for every path nearer than within to a point, seen from above
+func _paths_near(paths: Array, p: Vector3, within: float) -> Array:
+	var found := []
+	var here := roundi(-p.z / 2.0) - 24
+	var reach := int(within / 2.0) + 1
+	for row in range(maxi(here - reach, 0), mini(here + reach + 1, paths.size())):
+		var dz := maxf(absf(-2.0 * (row + 24) - p.z) - 1.0, 0.0)
+		for path: Array in paths[row]:
+			var away := Vector2(maxf(maxf(path[0] - p.x, p.x - path[1]), 0.0), dz).length()
+			if away < within:
+				found.append([away, path])
+	return found
+
+func _check_wide_bloom(level: String):
+	var game: Node = await _load(6, level)
+	var plants := _bloom_plants(game, level)
+	var paths := _blossom_paths()
+	var rows_with := {}
+	var close := 0
+	var giants := 0
+	var lowest_arch := INF
+	var nearest := INF
+	for kind: String in plants:
+		var arrays: Array = _garden.mesh(kind).surface_get_arrays(0)
+		var local: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var name := kind.trim_prefix("near ").trim_prefix("fork ")
+		for plant: Array in plants[kind]:
+			var at: Transform3D = plant[0]
+			var s := at.basis.get_scale().y
+			var giant := at.origin.is_equal_approx(FORK_MIDDLE)
+			var world := at * local
+			# The head: how near it comes to a path, its height, and the
+			# lowest and highest path less than 6 m from it
+			var head_near := INF
+			var head := Vector2(INF, -INF)
+			var beside := Vector2(INF, -INF)
+			var wide := Vector2(INF, -INF)
+			var foot := INF
+			var in_the_way := false
+			for v in world.size():
+				var p := world[v]
+				var sways := WIND * uv2[v].x * uv2[v].x * s
+				var stalk := uv2[v].y == STEM_PATTERN or uv2[v].y == LEAF_PATTERN or (name == "parasol" and local[v].y < PARASOL_RING)
+				if uv2[v].y == STEM_PATTERN:
+					foot = minf(foot, p.y)
+				if not stalk:
+					head = Vector2(minf(head.x, p.y), maxf(head.y, p.y))
+					wide = Vector2(minf(wide.x, p.x), maxf(wide.y, p.x))
+				for near: Array in _paths_near(paths, p, 6.0 + sways):
+					var road: float = near[1][2]
+					# To the centimetre: a plant is stood exactly 3 or 6 m out
+					if near[0] - sways < 2.99 and p.y > road and p.y < road + 5.0:
+						in_the_way = true
+					if kind == "arch":
+						# Its feet go down past the road's height, further out
+						if p.y > road:
+							lowest_arch = minf(lowest_arch, p.y - road)
+					elif not stalk and near[0] - sways < 5.99:
+						head_near = minf(head_near, near[0] - sways)
+						beside = Vector2(minf(beside.x, road), maxf(beside.y, road))
+			_check(not in_the_way, "%s: a %s at row %.0f reaches into the way of a ship" % [level, kind, -at.origin.z / 2.0 - 24.0])
+			if name in GIANTS:
+				_check(foot <= -62.0, "%s: a %s at z = %.0f has a stem that ends %.1f m below the road, in view, expected 62 m or more" % [level, kind, at.origin.z, -foot])
+			if giant:
+				giants += 1
+				_check(name == "daisy" and wide.y - wide.x >= 30.0 and wide.y - wide.x <= 36.0, "%s: a %s %.1f m across stands in the fork, expected a daisy of about 33 m" % [level, kind, wide.y - wide.x])
+			elif head_near < INF and kind != "arch":
+				close += 1
+				nearest = minf(nearest, head_near)
+				rows_with[int(-at.origin.z / 2.0) - 24] = true
+				_check(head_near >= 2.99, "%s: the head of a %s at row %.0f comes within %.2f m of a path, expected 3 m or more" % [level, kind, -at.origin.z / 2.0 - 24.0, head_near])
+				_check(head.x >= beside.y + 4.99 or head.y <= beside.x, "%s: the head of a %s at row %.0f is %.1f to %.1f m up beside a path %.1f to %.1f m up" % [level, kind, -at.origin.z / 2.0 - 24.0, head.x, head.y, beside.x, beside.y])
+	_check(giants == 1, "%s: %d flowers in the middle of the fork, expected one giant daisy" % [level, giants])
+	_check(lowest_arch >= 5.0, "%s: a vine arch crosses a path %.1f m above it, expected 5 m or more" % [level, lowest_arch])
+	var rows := rows_with.keys()
+	rows.append_array([0, LEVEL_ROWS])
+	rows.sort()
+	var widest := 0
+	for i in range(1, rows.size()):
+		widest = maxi(widest, rows[i] - rows[i - 1])
+	_check(widest <= 30, "%s: %d rows without a flower less than 6 m from a path, expected 30 at most" % [level, widest])
+	print("%s: %d flowers and mushrooms less than 6 m from a path, the nearest %.2f m, at most %d rows apart, lowest arch %.1f m above a path" % [level, close, nearest, widest, lowest_arch])
+
+	var z_min := minf(-400.0, game._level_end_z - 100.0)
+	var butterfly := INF
+	for place: Array in _garden.butterfly_places(z_min, game._paths):
+		for near: Array in _paths_near(paths, (place[0] as Transform3D).origin, 6.0):
+			butterfly = minf(butterfly, near[0])
+	_check(butterfly - 2.6 >= 2.89, "%s: a butterfly comes within %.2f m of a path, expected 2.9 m or more" % [level, butterfly - 2.6])
+	# Two metres up over the left way at row 315, over the gap beside it, and
+	# over the same spot beside a road of ten columns
+	var light := Vector3(-13.0, 2.0, -678.0)
+	_check(is_equal_approx(_garden.drift_height(light, game._paths), 26.0), "%s: a light over the left way drifts %.1f m up, expected 26" % [level, _garden.drift_height(light, game._paths)])
+	_check(is_equal_approx(_garden.drift_height(light + Vector3(22.0, 0, 0), game._paths), 2.0), "%s: a light in the middle of the fork must stay where it is" % level)
+	_check(is_equal_approx(_garden.drift_height(light), 2.0), "a light beside a road of ten columns must stay where it is")
 
 func _count(plants: Dictionary, kinds: Array) -> int:
 	var n := 0

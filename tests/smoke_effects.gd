@@ -91,9 +91,9 @@ func _run():
 	# nebula_prelude: 225 rows after the runway, last row has tiles in columns 0 to 5
 	var game: Node = await _load(1, "nebula_prelude")
 	_check_gate(game, Vector3(5.0, 0.5, -500.0), "nebula_prelude")
-	# bloom_blossom: 500 rows, last row has tiles in columns 2 to 7
+	# bloom_blossom: 500 rows, last row has tiles in columns 4 to 10
 	game = await _load(6, "bloom_blossom")
-	_check_gate(game, Vector3(9.0, 0.5, -1050.0), "bloom_blossom")
+	_check_gate(game, Vector3(14.0, 0.5, -1050.0), "bloom_blossom")
 	game = await _load(2, "solar_aphelion", RAISED_END_TRACK)
 	_check_gate(game, Vector3(7.0, 1.5, -62.0), "track with a raised last row")
 	game = await _load(3, "dark_accretion", "", true)

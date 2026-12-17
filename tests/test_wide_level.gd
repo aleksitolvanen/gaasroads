@@ -1,7 +1,7 @@
-# Wide level test: a level wider than ten columns. Source: the owner's ask for
+# Wide level test: a level wider than ten columns. Sources: the owner's ask for
 # a level whose road forks in a Y, goes much wider to the left and right than
-# the ten columns of the others and comes back to one road for the finish, and
-# the plan accepted for it.
+# the ten columns of the others and comes back to one road for the finish, the
+# one for a Bloom level wider than the others, and the plans accepted for them.
 #
 # - A wide level grows to both sides of the road every level starts on. A
 #   ten-column level stands where it always has, its first column at x = 0.
@@ -19,19 +19,22 @@
 # Pass: "WIDE LEVEL OK", exit code 0.
 extends SceneTree
 
-# Level, its columns left of the ten every level has, the star's place, the
-# most meshes its road may take to draw (0: one for each block), and the middle
-# of its last row: columns 2 to 7 in Parallax, 0 to 3 in Transit
+# Group, level, its columns left of the ten every level has, the star's place
+# (null in a world without one), the most meshes its road may take to draw (0:
+# one for each block), and the middle of its last row: columns 2 to 7 in
+# Parallax, 0 to 3 in Transit, 4 to 10 in Blossom
 const LEVELS := [
-	["solar_parallax", 19, Vector3(-158.0, 80.0, -600.0), 40, 9.0],
-	["solar_transit", 0, Vector3(-120.0, 80.0, -600.0), 0, 3.0],
+	[SOLAR, "solar_parallax", 19, Vector3(-158.0, 80.0, -600.0), 40, 9.0],
+	[SOLAR, "solar_transit", 0, Vector3(-120.0, 80.0, -600.0), 0, 3.0],
+	[BLOOM, "bloom_blossom", 11, null, 40, 14.0],
 ]
 const RUNWAY_ROWS := 24
 const TILE_M := 2.0
 const STEP_M := 0.5
 const SOLAR := 2
+const BLOOM := 6
 const WORMHOLE := 7
-# Both levels end one step high
+# All three levels end one step high
 const GATE_Y := 0.5
 
 # A pasted track of ten columns: twin bores in columns 2 and 7, from the third row on
@@ -96,7 +99,7 @@ func _add_top(tiles: Dictionary, lo: Vector3, hi: Vector3):
 
 func _run():
 	for entry in LEVELS:
-		await _check_level(entry[0], entry[1], entry[2], entry[3], entry[4])
+		await _check_level(entry[0], entry[1], entry[2], entry[3], entry[4], entry[5])
 	await _check_padded_track()
 	root.get_node("GameState").generated_content = ""
 	unload_current_scene()
@@ -106,8 +109,8 @@ func _run():
 		print("WIDE LEVEL OK")
 		quit(0)
 
-func _check_level(level: String, left: int, star_at: Vector3, most_meshes: int, gate_x: float):
-	var game: Node = await _load(SOLAR, level)
+func _check_level(group: int, level: String, left: int, star_at: Variant, most_meshes: int, gate_x: float):
+	var game: Node = await _load(group, level)
 	var solid := {}
 	var drawn := {}
 	var blocks := 0
@@ -137,6 +140,11 @@ func _check_level(level: String, left: int, star_at: Vector3, most_meshes: int, 
 	var gate: Vector3 = game._fx.gate_node().global_position
 	_check(is_equal_approx(gate.x, gate_x) and is_equal_approx(gate.y, GATE_Y), "%s: the finish gate stands at x %.1f, y %.1f, expected %.1f, %.1f" % [level, gate.x, gate.y, gate_x, GATE_Y])
 
+	if star_at != null:
+		_check_star(game, level, star_at)
+	print("%s: %d tiles, %d blocks drawn with %d meshes" % [level, file.size(), blocks, meshes])
+
+func _check_star(game: Node, level: String, star_at: Vector3):
 	var stars := 0
 	for body in game.find_children("*", "MeshInstance3D", true, false):
 		if body.mesh is SphereMesh and body.mesh.radius > 50.0:
@@ -147,7 +155,6 @@ func _check_level(level: String, left: int, star_at: Vector3, most_meshes: int, 
 				lit = lit or light.global_position.is_equal_approx(star_at)
 			_check(lit, "%s: the star's light is not where the star is" % level)
 	_check(stars == 1, "%s: expected one star, found %d" % [level, stars])
-	print("%s: %d tiles, %d blocks drawn with %d meshes" % [level, file.size(), blocks, meshes])
 
 func _check_same(level: String, what: String, found: Dictionary, file: Dictionary):
 	var wrong := 0
