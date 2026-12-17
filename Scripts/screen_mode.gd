@@ -5,7 +5,7 @@ extends Node
 # button has the page's own script (web/GaasRoads.page.js) draw it a quarter turn
 # round instead; here touches and safe-area insets are mapped back to match.
 # Also the full-screen button, where the browser offers full screen (Android,
-# iPad): a sideways game also locks the screen sideways.
+# iPad). It never locks the screen's direction: the player turns the phone as they like.
 
 signal changed
 
@@ -29,18 +29,13 @@ S.on = function(){ return !!(document.fullscreenElement || document.webkitFullsc
 S.can = !!(req && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) && window.matchMedia('(pointer: coarse)').matches;
 S.standalone = !!(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches);
 S.enter = function(){
-  // The player's direction is kept: only a sideways game is locked sideways
-  var sideways = window.innerWidth > window.innerHeight;
   var p = req.call(de, {navigationUI: 'hide'});
-  var lock = function(){ if (!sideways) return; try { var l = screen.orientation.lock('landscape'); if (l && l.catch) l.catch(function(){}); } catch (e) {} };
-  if (p && p.then) p.then(lock).catch(function(){}); else lock();
+  if (p && p.catch) p.catch(function(){});
 };
 S.exit = function(){
-  try { screen.orientation.unlock(); } catch (e) {}
   var x = document.exitFullscreen || document.webkitExitFullscreen;
   if (x) x.call(document);
 };
-document.addEventListener('fullscreenchange', function(){ if (!S.on()) { try { screen.orientation.unlock(); } catch (e) {} } });
 window.__gaasScreen = S;
 })();
 """

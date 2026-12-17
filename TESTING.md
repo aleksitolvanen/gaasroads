@@ -213,7 +213,8 @@ same for the jump sound, which a landing on the same tick does not hold back. Th
 second checks that `publish_web.py` refuses a page folder without the song, with
 a song that is not an MP3 file, a page that does not load the script or
 manifest, or a manifest that opens with browser bars or names an unpublished
-icon. The page's own script, the audio player and the 1.5 dots per point cap run
+icon, and that a changed page script is published at a new address, which a phone
+holding the old script has to fetch. The page's own script, the audio player and the 1.5 dots per point cap run
 only in a browser; they were checked in Chrome at 844 x 390 points with three
 dots per point (see the pull request).
 
@@ -268,15 +269,15 @@ The second runs the page script for real. It exports a copy of the game with
 `tests/web_probe.gd` added, serves it on this computer and drives Chrome, posing
 as a phone, with touch events: the menu's rows, the stick and jump half upright,
 turning the phone in mid-level, the safe areas, the pause button, the Sideways
-and Upright buttons and the saved choice, which direction full screen locks, and
+and Upright buttons and the saved choice, that full screen locks no direction, and
 PROCEDURAL's Paste and Load with the clipboard granted and refused; then V and
 Esc as a computer. It needs Godot's web export templates and Chrome or Chromium
 (`$CHROME` or PATH), and takes a few minutes.
 
     python tests/test_web_touch.py
 
-Pass: `WEB TOUCH OK`. Real full screen and its lock are not in it, since
-headless Chrome has neither; try them on an Android phone.
+Pass: `WEB TOUCH OK`. Real full screen is not in it, since headless Chrome has
+none; try it on an Android phone.
 
 If a `.gd` test never ends, look at its output for a script error: the script
 stops before it can quit. A fresh checkout first needs
