@@ -337,8 +337,8 @@ func _create_hud():
 	_targets.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_targets.visible = false
 	canvas.add_child(_targets)
-	if _records() and GameState.record_quickest > 0.0:
-		var times := GameState.medal_times(GameState.record_quickest)
+	if _records() and GameState.record_par > 0.0:
+		var times := GameState.medal_times(GameState.record_par)
 		for i in times.size():
 			var target := HBoxContainer.new()
 			var disc := MedalDisc.new()
@@ -1763,7 +1763,7 @@ func _records() -> bool:
 	return not GameState.is_endless and not GameState.autopilot and GameState.record_key != ""
 
 func _show_finish_medal():
-	var medal := GameState.medal_for(GameState.elapsed_time, GameState.record_quickest) if _records() else -1
+	var medal := GameState.medal_for(GameState.elapsed_time, GameState.record_par) if _records() else -1
 	if medal < 0:
 		return
 	var px := TouchControls.text_px(14.0) if GameState.touch_active else 16

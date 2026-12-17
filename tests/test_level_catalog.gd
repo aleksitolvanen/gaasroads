@@ -4,7 +4,9 @@
 # under, and each world lists as many levels as the owner asked for. The worlds
 # stand in the order the owner asked for, The Grid first. From the approved medal
 # plan: every level has a quickest run, no faster than full throttle all the way,
-# and its medal times stand in order, gold the fastest.
+# and its medal times stand in order, gold the fastest. From the ask to put the
+# owner's current times on the medals: a par, where a level has one, is no faster
+# than full throttle either.
 #
 # Run:  godot --headless --path . -s tests/test_level_catalog.gd
 # Pass: "LEVEL CATALOG OK", exit code 0.
@@ -31,7 +33,7 @@ func _initialize():
 				var path := "res://Levels/%s.txt" % key
 				listed[path.get_file()] = true
 				fails += _check(FileAccess.file_exists(path), "%s (%s) has no file %s" % [track["name"], info["name"], path])
-				fails += _check_medals(key, path, track.get("quickest", 0.0))
+				fails += _check_medals(key, path, track)
 		if info["kind"] == "tracks":
 			worlds.append(info["name"])
 			var asked: int = LEVELS.get(info["name"], 0)
@@ -49,15 +51,19 @@ func _initialize():
 	quit(0 if fails == 0 else 1)
 
 # Full throttle reaches 30 m/s from 12 in 1.5 s, then flies to 5 m past the last
-# of the level's 2 m rows. The quickest run is kept to hundredths.
-func _check_medals(key: String, path: String, quickest: float) -> int:
+# of the level's 2 m rows. The quickest run and the par are kept to hundredths.
+func _check_medals(key: String, path: String, track: Dictionary) -> int:
 	var rows := 0
 	for line in FileAccess.get_file_as_string(path).split("\n"):
 		rows += int(line.strip_edges() != "")
 	var floor_time := 1.5 + (2.0 * rows + 19.5) / 30.0
-	var times: Array = load("res://Scripts/game_state.gd").medal_times(quickest)
+	var quickest: float = track.get("quickest", 0.0)
+	var gs := load("res://Scripts/game_state.gd")
+	var times: Array = gs.medal_times(gs.par_of(track)) if track.has("quickest") else []
 	return _check(quickest >= floor_time - 0.01, "%s: quickest %.2f s, full throttle takes %.2f s" % [key, quickest, floor_time]) \
-			+ _check(quickest < times[0] and times[0] < times[1] and times[1] < times[2], "%s: medal times %s are out of order" % [key, times])
+			+ _check(track.get("par", INF) >= floor_time - 0.01, "%s: par %.2f s, full throttle takes %.2f s" % [key, track.get("par"), floor_time]) \
+			+ _check(times.size() == 3 and quickest < times[0] and times[0] < times[1] and times[1] < times[2],
+					"%s: medal times %s are out of order" % [key, times])
 
 func _check(cond: bool, what: String) -> int:
 	if cond:

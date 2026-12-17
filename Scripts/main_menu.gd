@@ -4,7 +4,9 @@ extends Control
 # its file, Levels/<prefix>_<id>.txt, and its saved record, <prefix>_<id>, so the
 # name on screen and the order can change without moving a record. An id is
 # never reused for another level. "quickest" is the fastest run in seconds that
-# solve_level.py --quickest found; the medal times are worked out from it.
+# solve_level.py --quickest found. "par" is the owner's best time on the level as
+# the menu shows it, from the save of Dec 17, 2026; the medal times are worked out
+# from it, or from the quickest run on a level without one (GameState.par_of).
 const GROUPS := [
 	{
 		"name": "THE GRID",
@@ -12,10 +14,10 @@ const GROUPS := [
 		"color": Color(0.25, 0.95, 1.0),
 		"prefix": "grid", "theme": 4, "kind": "tracks",
 		"tracks": [
-			{"id": "bootstrap", "name": "Bootstrap", "quickest": 19.62},
-			{"id": "crosstalk", "name": "Crosstalk", "quickest": 34.40},
-			{"id": "bitstream", "name": "Bitstream", "quickest": 38.49},
-			{"id": "stack_overflow", "name": "Stack Overflow", "quickest": 53.57},
+			{"id": "bootstrap", "name": "Bootstrap", "quickest": 19.62, "par": 19.61},
+			{"id": "crosstalk", "name": "Crosstalk", "quickest": 34.40, "par": 38.48},
+			{"id": "bitstream", "name": "Bitstream", "quickest": 38.49, "par": 36.64},
+			{"id": "stack_overflow", "name": "Stack Overflow", "quickest": 53.57, "par": 55.59},
 			{"id": "overclock", "name": "Overclock", "quickest": 60.42},
 		],
 	},
@@ -25,11 +27,11 @@ const GROUPS := [
 		"color": Color(0.4, 0.9, 0.6),
 		"prefix": "dark", "theme": 3, "kind": "tracks",
 		"tracks": [
-			{"id": "accretion", "name": "Accretion", "quickest": 18.82},
-			{"id": "slingshot", "name": "Slingshot", "quickest": 33.14},
-			{"id": "photon_ring", "name": "Photon Ring", "quickest": 35.93},
-			{"id": "lagrange_point", "name": "Lagrange Point", "quickest": 50.41},
-			{"id": "event_horizon", "name": "Event Horizon", "quickest": 73.51},
+			{"id": "accretion", "name": "Accretion", "quickest": 18.82, "par": 18.71},
+			{"id": "slingshot", "name": "Slingshot", "quickest": 33.14, "par": 35.64},
+			{"id": "photon_ring", "name": "Photon Ring", "quickest": 35.93, "par": 36.01},
+			{"id": "lagrange_point", "name": "Lagrange Point", "quickest": 50.41, "par": 53.62},
+			{"id": "event_horizon", "name": "Event Horizon", "quickest": 73.51, "par": 74.43},
 		],
 	},
 	{
@@ -38,12 +40,12 @@ const GROUPS := [
 		"color": Color(1.0, 0.6, 0.25),
 		"prefix": "solar", "theme": 2, "kind": "tracks",
 		"tracks": [
-			{"id": "aphelion", "name": "Aphelion", "quickest": 19.35},
+			{"id": "aphelion", "name": "Aphelion", "quickest": 19.35, "par": 19.57},
 			{"id": "skip_entry", "name": "Skip Entry", "quickest": 34.90},
-			{"id": "transit", "name": "Transit", "quickest": 38.89},
+			{"id": "transit", "name": "Transit", "quickest": 38.89, "par": 39.03},
 			{"id": "eclipse", "name": "Eclipse", "quickest": 43.58},
-			{"id": "parallax", "name": "Parallax", "quickest": 45.99},
-			{"id": "perihelion", "name": "Perihelion", "quickest": 66.85},
+			{"id": "parallax", "name": "Parallax", "quickest": 45.99, "par": 49.44},
+			{"id": "perihelion", "name": "Perihelion", "quickest": 66.85, "par": 74.55},
 		],
 	},
 	{
@@ -52,11 +54,11 @@ const GROUPS := [
 		"color": Color(0.84, 0.47, 0.28),
 		"prefix": "wreck", "theme": 5, "kind": "tracks",
 		"tracks": [
-			{"id": "flotsam", "name": "Flotsam", "quickest": 17.15},
-			{"id": "anchor_chain", "name": "Anchor Chain", "quickest": 32.69},
-			{"id": "salvage", "name": "Salvage", "quickest": 35.07},
-			{"id": "list_to_port", "name": "List to Port", "quickest": 45.90},
-			{"id": "breakers_yard", "name": "Breaker's Yard", "quickest": 63.57},
+			{"id": "flotsam", "name": "Flotsam", "quickest": 17.15, "par": 17.40},
+			{"id": "anchor_chain", "name": "Anchor Chain", "quickest": 32.69, "par": 34.64},
+			{"id": "salvage", "name": "Salvage", "quickest": 35.07, "par": 36.54},
+			{"id": "list_to_port", "name": "List to Port", "quickest": 45.90, "par": 48.99},
+			{"id": "breakers_yard", "name": "Breaker's Yard", "quickest": 63.57, "par": 65.86},
 		],
 	},
 	{
@@ -65,11 +67,11 @@ const GROUPS := [
 		"color": Color(0.7, 0.4, 0.9),
 		"prefix": "nebula", "theme": 1, "kind": "tracks",
 		"tracks": [
-			{"id": "prelude", "name": "Prelude", "quickest": 17.15},
+			{"id": "prelude", "name": "Prelude", "quickest": 17.15, "par": 18.70},
 			{"id": "refrain", "name": "Refrain", "quickest": 33.27},
-			{"id": "interlude", "name": "Interlude", "quickest": 32.04},
+			{"id": "interlude", "name": "Interlude", "quickest": 32.04, "par": 33.64},
 			{"id": "syncopation", "name": "Syncopation", "quickest": 49.59},
-			{"id": "cadence", "name": "Cadence", "quickest": 74.36},
+			{"id": "cadence", "name": "Cadence", "quickest": 74.36, "par": 76.50},
 		],
 	},
 	{
@@ -78,11 +80,11 @@ const GROUPS := [
 		"color": Color(0.98, 0.6, 0.72),
 		"prefix": "bloom", "theme": 6, "kind": "tracks",
 		"tracks": [
-			{"id": "bud", "name": "Bud", "quickest": 18.82},
-			{"id": "tendril", "name": "Tendril", "quickest": 33.36},
-			{"id": "blossom", "name": "Blossom", "quickest": 36.08},
-			{"id": "fairy_ring", "name": "Fairy Ring", "quickest": 51.76},
-			{"id": "dandelion_clock", "name": "Dandelion Clock", "quickest": 65.30},
+			{"id": "bud", "name": "Bud", "quickest": 18.82, "par": 19.47},
+			{"id": "tendril", "name": "Tendril", "quickest": 33.36, "par": 34.87},
+			{"id": "blossom", "name": "Blossom", "quickest": 36.08, "par": 36.49},
+			{"id": "fairy_ring", "name": "Fairy Ring", "quickest": 51.76, "par": 55.40},
+			{"id": "dandelion_clock", "name": "Dandelion Clock", "quickest": 65.30, "par": 86.45},
 		],
 	},
 	{
@@ -987,7 +989,7 @@ func _row_medal(i: int) -> int:
 	var info: Dictionary = groups[_sel]
 	if info["kind"] != "tracks":
 		return -1
-	return GameState.medal_for(GameState.get_best_time(_level_key(info, i)), info["tracks"][i]["quickest"])
+	return GameState.medal_for(GameState.get_best_time(_level_key(info, i)), GameState.par_of(info["tracks"][i]))
 
 # The width a medal's disc and its gap take before the time
 func _disc_room(px: int) -> float:
@@ -1287,7 +1289,7 @@ func _start_game():
 	var info: Dictionary = groups[_sel]
 	# A track of the player's own has no stable identity to record against
 	GameState.record_key = "" if info["kind"] == "own" else _level_key(info, _track)
-	GameState.record_quickest = 0.0 if info["kind"] == "own" else info["tracks"][_track]["quickest"]
+	GameState.record_par = 0.0 if info["kind"] == "own" else GameState.par_of(info["tracks"][_track])
 	if info["kind"] == "own":
 		var params := {
 			"length": CUSTOM_OPTIONS[0][_cidx(0)],
@@ -1361,7 +1363,7 @@ func _play_text(text: String, source: int):
 		_place()
 		return
 	GameState.record_key = ""
-	GameState.record_quickest = 0.0
+	GameState.record_par = 0.0
 	GameState.is_endless = false
 	GameState.gen_params = params.duplicate()
 	GameState.selected_group = params.get("theme", 1)

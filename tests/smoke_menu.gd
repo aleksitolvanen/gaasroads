@@ -360,7 +360,7 @@ func _check_medals(menu):
 	var grid := _world(menu, "grid")
 	var tracks: Array = menu.groups[grid]["tracks"]
 	for i in 4:
-		var times: Array = gs.medal_times(tracks[i]["quickest"])
+		var times: Array = gs.medal_times(gs.par_of(tracks[i]))
 		gs._best_times["grid_" + tracks[i]["id"]] = times[i] if i < 3 else times[2] + 1.0
 	gs._best_times.erase("grid_" + tracks[4]["id"])
 	menu._open_group(grid)
@@ -371,7 +371,7 @@ func _check_medals(menu):
 	menu._close_sub()
 	gs._best_times = kept
 
-# Bootstrap, whose targets are 0:25.4, 0:28.8 and 0:36.0, finished in 25 s
+# Bootstrap, whose targets are 0:20.8, 0:23.6 and 0:29.5, finished in 20 s
 func _check_medals_in_level():
 	var menu = current_scene
 	menu._open_group(_world(menu, "grid"))
@@ -381,18 +381,18 @@ func _check_medals_in_level():
 		await process_frame
 	var game = current_scene
 	var targets: Array = game._targets.get_children().map(func(target): return target.get_child(1).text)
-	_check(game._targets.visible and targets == ["0:25.4", "0:28.8", "0:36.0"],
+	_check(game._targets.visible and targets == ["0:20.8", "0:23.6", "0:29.5"],
 			"under GET READY stand %s" % [targets])
 	while not game._level_ready:
 		await process_frame
 	_check(not game._targets.visible, "the targets leave with GET READY")
-	root.get_node("GameState").elapsed_time = 25.0
+	root.get_node("GameState").elapsed_time = 20.0
 	game._ship.global_position.z = game._level_end_z - 5.5
 	while not game._finishing:
 		await process_frame
 	var won: Array = [] if game._finish_medal == null else game._finish_medal.find_children("*", "Label", false, false) \
 			.map(func(label): return label.text)
-	_check(won.size() == 2 and won[0] == "GOLD" and won[1].begins_with("0:25."), "the finish shows %s" % [won])
+	_check(won.size() == 2 and won[0] == "GOLD" and won[1].begins_with("0:20."), "the finish shows %s" % [won])
 	await _menu_opens(1.0)
 	await _press(KEY_ESCAPE)
 
@@ -954,7 +954,7 @@ func _check_layout(menu):
 			# The longest time the save holds earns gold, so every row is at its
 			# widest: a disc and ten minutes and more
 			for i in info["tracks"].size():
-				info["tracks"][i] = info["tracks"][i].merged({"quickest": 754.32}, true)
+				info["tracks"][i] = info["tracks"][i].merged({"par": 754.32}, true)
 	var gs = root.get_node("GameState")
 	_fill_save(gs, menu.groups)
 	# The longest status line the game writes, with the longest ship name
