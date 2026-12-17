@@ -165,6 +165,7 @@ var _tag: Label
 var _sub: Label
 var _hint: Label
 var _more: Label
+var _credit: Label  # the inspiration, over the bottom row
 var _rule: ColorRect
 var _controls: ControlsView
 var _split: ColorRect  # above the paste and load rows
@@ -227,6 +228,7 @@ class Fit:
 	var y_list: float
 	var list_height: float
 	var y_hint: float
+	var y_credit: float  # top of the credit line, over the hint
 	var touch: bool
 	var phone: bool    # every name in one list, the levels on the right
 	var columns: int   # of the level or settings rows on a phone
@@ -269,6 +271,7 @@ func _ready():
 		_open_controls(true)
 
 func _open_controls(first: bool):
+	_credit.visible = false  # the controls screen has its own line
 	_controls = ControlsView.new()
 	_controls.first_time = first
 	_controls.dots = pixel_ratio
@@ -294,6 +297,7 @@ func _close_controls():
 	_controls.queue_free()
 	_controls = null
 	_backdrop.visible = true
+	_credit.visible = true
 
 func _input_controls(event):
 	if event is InputEventKey:
@@ -329,6 +333,7 @@ func _build():
 	_sub = _label("", Color(0.86, 0.86, 0.91))
 	_hint = _label("", Color(0.68, 0.68, 0.74))
 	_more = _label("", Color(0.68, 0.68, 0.74))
+	_credit = _label("Inspired by SkyRoads by BlueMoon Software", Color(0.78, 0.78, 0.84, 0.7))
 	_rule = ColorRect.new()
 	add_child(_rule)
 	_split = ColorRect.new()
@@ -477,6 +482,7 @@ func _fit_phone(f: Fit, wide: float):
 		bottom = f.bar_y - 8.0 * d
 		if ScreenMode.tip() != "":
 			bottom -= f.note * 2.0
+		bottom -= f.note * 1.5  # the credit line
 	f.pitch = minf((bottom - top) / count, (62.0 if up else 54.0) * d)
 	f.list_height = f.pitch * count
 	f.y_list = top + (bottom - top - f.list_height) * 0.5
@@ -508,7 +514,7 @@ func _fit_phone(f: Fit, wide: float):
 func _finish_layout(f: Fit):
 	_fit = f
 	_font(_title, f.title)
-	for l in [_tag, _hint, _more]:
+	for l in [_tag, _hint, _more, _credit]:
 		_font(l, f.note)
 	_font(_sub, f.sub)
 	# The first textures are drawn at once; later sizes wait for the window to rest
@@ -560,7 +566,7 @@ func _fit_height(f: Fit, h: float):
 		f.tag_height = f.note * 1.5 if f.show_tag else 0.0
 		var under_title := maxf(26.0 * f.scale, 8.0 * pixel_ratio) if f.show_title else 0.0
 		f.y_list = pad + f.title_height + f.tag_height + under_title
-		return h - f.y_list - hint_height - pad * 0.4
+		return h - f.y_list - hint_height - f.note * 1.5 - pad * 0.4
 
 	var others := groups.size() - 1
 	var left: float = room.call()
@@ -580,6 +586,7 @@ func _fit_height(f: Fit, h: float):
 	f.y_list += slack * 0.42
 	f.list_height = f.pitch * (f.shown - 1) + f.tall
 	f.y_hint = h - hint_height
+	f.y_credit = f.y_hint - f.note * 1.5
 
 # Cover the window without squashing the picture; the dark behind the list ends
 # where the rows' column does
@@ -715,6 +722,7 @@ func _place():
 	_set_hint(f)
 	_hint.position = Vector2(f.x, f.y_hint)
 	_hint.size = Vector2.ZERO
+	_place_credit(Vector2(size.x * 0.5, f.y_credit), size.x)
 
 func _place_phone():
 	var f := _fit
@@ -765,8 +773,8 @@ func _place_phone():
 	if _text_width(tip, f.note) > tip_room:
 		tip = tip.replace(" to hide", "\nto hide")
 	var tip_height := f.note * (0.6 + 1.4 * (tip.count("\n") + 1)) if tip != "" else 0.0
-	if not up:
-		room -= tip_height  # the home-screen line stands over the buttons
+	# The home-screen line and the credit stand over the buttons, the rows above them
+	room -= tip_height + f.note * 1.5
 	var own := 10.0 * d if own_track else 0.0  # space above the paste and load rows
 	f.step = minf((room - own) / lines, 52.0 * d)
 	var col_gap := (26.0 if f.rows_width > 340.0 * d else 14.0) * d
@@ -817,6 +825,17 @@ func _place_phone():
 	_hint.visible = tip != ""
 	_hint.position = Vector2(f.x if up else f.x2, f.bar_y - tip_height)
 	_hint.size = Vector2.ZERO
+	var credit_y := f.bar_y - tip_height - f.note * 1.5
+	if up:
+		_place_credit(Vector2(size.x * 0.5, credit_y), size.x)
+	else:
+		_place_credit(Vector2(f.x2 + f.rows_width * 0.5, credit_y), f.rows_width)
+
+# Centred in a column of the given width, its top at y
+func _place_credit(centre: Vector2, width: float):
+	_credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_credit.position = Vector2(centre.x - width * 0.5, centre.y)
+	_credit.size = Vector2(width, 0.0)
 
 # The size at which a text this wide at px fits the room, never under 12 points
 func _shrink(px: int, width: float, room: float) -> int:
