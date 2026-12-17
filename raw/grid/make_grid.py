@@ -214,7 +214,7 @@ class Wall:
         black = ImageChops.offset(small.resize(self.size, Image.BICUBIC), 3 * S, 4 * S)
         return self.spray(self.white), self.spray(self.red), self.spray(black, 5, 13, 0.5)
 
-    def scrawled(self):
+    def scrawled(self, drips=((4, 20, 5), (5, 20, 5))):
         """The layers of a slogan on a sign, wet enough to run, on a black patch
         that closes the gaps: a lit letter in one reads as part of the slogan"""
         strokes = ImageChops.lighter(self.white, self.red).resize((self.size[0] // 8, self.size[1] // 8))
@@ -224,8 +224,8 @@ class Wall:
         inside = Image.new("L", self.size, 0)
         ImageDraw.Draw(inside).rectangle(scaled((20, 18), (self.size[0] / S - 24, self.size[1] / S - 24)), fill=255)
         under = ImageChops.darker(under, inside)
-        self.drips(self.white, 4, 20, 5)
-        self.drips(self.red, 5, 20, 5)
+        self.drips(self.white, *drips[0])
+        self.drips(self.red, *drips[1])
         return self.sprayed(under, 7)
 
 def piece():
@@ -276,10 +276,10 @@ def mark():
 def wake_unplug():
     """Dashed across a company's sign, 352 x 128"""
     wall = Wall(352, 128, 4)
-    f = font("SedgwickAveDisplay", 52)
-    wall.write(wall.white, "WAKE UP.", f, 24, 58, 2, off=1, thick=1.2)
-    wall.write(wall.red, "UNPLUG.", f, 24, 118, 2, off=1, thick=1.2)
-    return wall.scrawled()
+    f = font("SedgwickAveDisplay", 56)
+    wall.write(wall.white, "WAKE UP.", f, 24, 58, 2, off=1, thick=1.6)
+    wall.write(wall.red, "UNPLUG.", f, 24, 116, 2, off=1, thick=1.6)
+    return wall.scrawled(((1, 10, 4), (2, 10, 4)))
 
 def no_ai():
     """Dashed across a company's sign, 288 x 128"""
