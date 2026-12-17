@@ -34,6 +34,12 @@ https://tolvanen.dev/gaasroads/
 - The middle flame's color tells the speed: blue up to 12, white near 17, yellow
   at 21, orange at 26 and red at full speed, 30
 - Per-group gravity tuning and visual themes
+- Nebula Run's tiles are slippery ice: the ship takes 0.3 s to follow the
+  steering and drifts about 1.35 tiles after the key is let go at full speed. A
+  jump carries the sideways speed the ship really has, so a sideways jump needs
+  a short run-up; a wall stops the slide. Two pale frost lines show behind the
+  ship while it slides. Every track with the Nebula Run look slides, your own
+  from PROCEDURAL included
 - Track completion tracking
 - A finish gate at the end of every track, then a warp takeoff
 - Shader-drawn worlds: cloudy star skies, depth haze, a banded nebula ring, a
