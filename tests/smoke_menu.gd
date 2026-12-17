@@ -240,7 +240,7 @@ func _check_return_by_keys(size: Vector2i, ratio: float, finish: bool):
 	else:
 		await _press(KEY_ESCAPE)
 	await _menu_opens(ratio)
-	await _check_back_on("SOLAR BURN", ["Aphelion", "Skip Entry", "Transit"], "DARK MATTER",
+	await _check_back_on("SOLAR BURN", ["Aphelion", "Skip Entry", "Transit"], "THE GRAVEYARD",
 			"after %s at %d x %d" % ["the finish" if finish else "Escape", size.x, size.y])
 
 # A tap on a world and then on a track starts that track; the pause button leaves it
@@ -267,7 +267,7 @@ func _check_return_by_touch():
 			await process_frame
 	await _menu_opens(3.0)
 	_check(gs.touch_active, "the menu is in touch mode after the pause button")
-	await _check_back_on("THE GRID", ["Bootstrap", "Crosstalk", "Bitstream"], "NEBULA RUN", "after the pause button")
+	await _check_back_on("THE GRID", ["Bootstrap", "Crosstalk", "Bitstream"], "DARK MATTER", "after the pause button")
 	controls.scale_override = 0.0
 
 # The menu as it stands after the second of a world's levels, before any key;
