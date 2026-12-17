@@ -3,7 +3,8 @@ extends Control
 # A world's tracks are listed in play order, easiest first. A track's id names
 # its file, Levels/<prefix>_<id>.txt, and its saved record, <prefix>_<id>, so the
 # name on screen and the order can change without moving a record. An id is
-# never reused for another level.
+# never reused for another level. "quickest" is the fastest run in seconds that
+# solve_level.py --quickest found; the medal times are worked out from it.
 const GROUPS := [
 	{
 		"name": "THE GRID",
@@ -11,11 +12,11 @@ const GROUPS := [
 		"color": Color(0.25, 0.95, 1.0),
 		"prefix": "grid", "theme": 4, "kind": "tracks",
 		"tracks": [
-			{"id": "bootstrap", "name": "Bootstrap"},
-			{"id": "crosstalk", "name": "Crosstalk"},
-			{"id": "bitstream", "name": "Bitstream"},
-			{"id": "stack_overflow", "name": "Stack Overflow"},
-			{"id": "overclock", "name": "Overclock"},
+			{"id": "bootstrap", "name": "Bootstrap", "quickest": 19.62},
+			{"id": "crosstalk", "name": "Crosstalk", "quickest": 34.40},
+			{"id": "bitstream", "name": "Bitstream", "quickest": 38.49},
+			{"id": "stack_overflow", "name": "Stack Overflow", "quickest": 53.57},
+			{"id": "overclock", "name": "Overclock", "quickest": 60.42},
 		],
 	},
 	{
@@ -24,11 +25,11 @@ const GROUPS := [
 		"color": Color(0.4, 0.9, 0.6),
 		"prefix": "dark", "theme": 3, "kind": "tracks",
 		"tracks": [
-			{"id": "accretion", "name": "Accretion"},
-			{"id": "slingshot", "name": "Slingshot"},
-			{"id": "photon_ring", "name": "Photon Ring"},
-			{"id": "lagrange_point", "name": "Lagrange Point"},
-			{"id": "event_horizon", "name": "Event Horizon"},
+			{"id": "accretion", "name": "Accretion", "quickest": 18.82},
+			{"id": "slingshot", "name": "Slingshot", "quickest": 33.14},
+			{"id": "photon_ring", "name": "Photon Ring", "quickest": 35.93},
+			{"id": "lagrange_point", "name": "Lagrange Point", "quickest": 50.41},
+			{"id": "event_horizon", "name": "Event Horizon", "quickest": 73.51},
 		],
 	},
 	{
@@ -37,12 +38,12 @@ const GROUPS := [
 		"color": Color(1.0, 0.6, 0.25),
 		"prefix": "solar", "theme": 2, "kind": "tracks",
 		"tracks": [
-			{"id": "aphelion", "name": "Aphelion"},
-			{"id": "skip_entry", "name": "Skip Entry"},
-			{"id": "transit", "name": "Transit"},
-			{"id": "eclipse", "name": "Eclipse"},
-			{"id": "parallax", "name": "Parallax"},
-			{"id": "perihelion", "name": "Perihelion"},
+			{"id": "aphelion", "name": "Aphelion", "quickest": 19.35},
+			{"id": "skip_entry", "name": "Skip Entry", "quickest": 34.90},
+			{"id": "transit", "name": "Transit", "quickest": 38.89},
+			{"id": "eclipse", "name": "Eclipse", "quickest": 43.58},
+			{"id": "parallax", "name": "Parallax", "quickest": 45.99},
+			{"id": "perihelion", "name": "Perihelion", "quickest": 66.85},
 		],
 	},
 	{
@@ -51,11 +52,11 @@ const GROUPS := [
 		"color": Color(0.84, 0.47, 0.28),
 		"prefix": "wreck", "theme": 5, "kind": "tracks",
 		"tracks": [
-			{"id": "flotsam", "name": "Flotsam"},
-			{"id": "anchor_chain", "name": "Anchor Chain"},
-			{"id": "salvage", "name": "Salvage"},
-			{"id": "list_to_port", "name": "List to Port"},
-			{"id": "breakers_yard", "name": "Breaker's Yard"},
+			{"id": "flotsam", "name": "Flotsam", "quickest": 17.15},
+			{"id": "anchor_chain", "name": "Anchor Chain", "quickest": 32.69},
+			{"id": "salvage", "name": "Salvage", "quickest": 35.07},
+			{"id": "list_to_port", "name": "List to Port", "quickest": 45.90},
+			{"id": "breakers_yard", "name": "Breaker's Yard", "quickest": 63.57},
 		],
 	},
 	{
@@ -64,11 +65,11 @@ const GROUPS := [
 		"color": Color(0.7, 0.4, 0.9),
 		"prefix": "nebula", "theme": 1, "kind": "tracks",
 		"tracks": [
-			{"id": "prelude", "name": "Prelude"},
-			{"id": "refrain", "name": "Refrain"},
-			{"id": "interlude", "name": "Interlude"},
-			{"id": "syncopation", "name": "Syncopation"},
-			{"id": "cadence", "name": "Cadence"},
+			{"id": "prelude", "name": "Prelude", "quickest": 17.15},
+			{"id": "refrain", "name": "Refrain", "quickest": 33.27},
+			{"id": "interlude", "name": "Interlude", "quickest": 32.04},
+			{"id": "syncopation", "name": "Syncopation", "quickest": 49.59},
+			{"id": "cadence", "name": "Cadence", "quickest": 74.36},
 		],
 	},
 	{
@@ -77,11 +78,11 @@ const GROUPS := [
 		"color": Color(0.98, 0.6, 0.72),
 		"prefix": "bloom", "theme": 6, "kind": "tracks",
 		"tracks": [
-			{"id": "bud", "name": "Bud"},
-			{"id": "tendril", "name": "Tendril"},
-			{"id": "blossom", "name": "Blossom"},
-			{"id": "fairy_ring", "name": "Fairy Ring"},
-			{"id": "dandelion_clock", "name": "Dandelion Clock"},
+			{"id": "bud", "name": "Bud", "quickest": 18.82},
+			{"id": "tendril", "name": "Tendril", "quickest": 33.36},
+			{"id": "blossom", "name": "Blossom", "quickest": 36.08},
+			{"id": "fairy_ring", "name": "Fairy Ring", "quickest": 51.76},
+			{"id": "dandelion_clock", "name": "Dandelion Clock", "quickest": 65.30},
 		],
 	},
 	{
@@ -171,6 +172,7 @@ var _home_names: Array[MenuName] = []
 var _grow: Array[float] = []
 var _sub_labels: Array[Label] = []
 var _values: Array[Label] = []
+var _discs: Array[MedalDisc] = []  # one a row, before its time
 var _redraw: Timer
 # Touch: buttons by id (back, start, music, sound, glow), what the lists show and
 # where a finger lands. A first row of -1 follows the chosen row.
@@ -632,10 +634,11 @@ func _level_key(info: Dictionary, track: int) -> String:
 	return "%s_%s" % [info["prefix"], info["tracks"][track]["id"]]
 
 func _build_rows():
-	for l in _sub_labels + _values:
+	for l in _sub_labels + _values + _discs:
 		l.queue_free()
 	_sub_labels.clear()
 	_values.clear()
+	_discs.clear()
 	for i in _rows().size():
 		var label := _label("", Color.WHITE)
 		var value := _label("", Color.WHITE)
@@ -644,6 +647,10 @@ func _build_rows():
 		_font(value, _fit.row)
 		_sub_labels.append(label)
 		_values.append(value)
+		var disc := MedalDisc.new()
+		disc.visible = false
+		add_child(disc)
+		_discs.append(disc)
 
 # Put everything where the current fit, selection and screen say
 func _place():
@@ -769,7 +776,8 @@ func _place_phone():
 		var value := _row_value(i)
 		# Room for the mark on every row, so the size does not change with it
 		widest = maxf(widest, _text_width("> %s" % names[i], px)
-				+ (_text_width(value, px) + 8.0 * d if value != "" else 0.0))
+				+ (_text_width(value, px) + 8.0 * d if value != "" else 0.0)
+				+ (_disc_room(px) if _row_medal(i) >= 0 else 0.0))
 	px = _shrink(px, widest, col)
 	for i in names.size():
 		var line := i / f.columns
@@ -791,6 +799,7 @@ func _place_phone():
 		value.position = label.position
 		label.add_theme_color_override("font_color", color)
 		value.add_theme_color_override("font_color", Color(color, 0.8))
+		_place_disc(i, px)
 	_rows_rect = Rect2(f.x2, top, f.rows_width, f.step * lines + own)
 	var head := top - f.y_list  # the endless best over the rows
 	_backdrop.shade_rows(Rect2(f.x2, f.y_list, f.rows_width, f.step * lines + own + head), 70.0 * d, names.size() > 3)
@@ -853,6 +862,7 @@ func _place_rows(opened: bool, replaced: bool):
 		var value := _values[i]
 		label.visible = shown and i >= top and i < top + fit
 		value.visible = label.visible
+		_discs[i].visible = false
 		if not label.visible:
 			continue
 		var chosen := opened and i == _track
@@ -866,6 +876,7 @@ func _place_rows(opened: bool, replaced: bool):
 		value.position = label.position
 		label.add_theme_color_override("font_color", color)
 		value.add_theme_color_override("font_color", color)
+		_place_disc(i, f.row)
 
 	_more.visible = shown and fit < count
 	_more.text = "%d of %d  -  more below" % [current + 1, count] if top + fit < count \
@@ -970,6 +981,30 @@ func _row_value(i: int) -> String:
 	if best > 0.0:
 		return GameState.format_time(best)
 	return "done" if GameState.is_completed(key) else ""
+
+# The medal of a row's best time, -1 for none and for a row that is no level
+func _row_medal(i: int) -> int:
+	var info: Dictionary = groups[_sel]
+	if info["kind"] != "tracks":
+		return -1
+	return GameState.medal_for(GameState.get_best_time(_level_key(info, i)), info["tracks"][i]["quickest"])
+
+# The width a medal's disc and its gap take before the time
+func _disc_room(px: int) -> float:
+	return px * 1.05
+
+# Just before the row's time, which ends at the right edge of its value
+func _place_disc(i: int, px: int):
+	var medal := _row_medal(i)
+	var disc := _discs[i]
+	disc.visible = medal >= 0
+	if medal < 0:
+		return
+	var value := _values[i]
+	disc.color = GameState.MEDAL_COLORS[medal]
+	disc.size = Vector2.ONE * roundf(px * 0.6)
+	disc.position = Vector2(value.position.x + value.size.x - _text_width(value.text, px) - _disc_room(px),
+			value.position.y + (ThemeDB.fallback_font.get_height(px) - disc.size.y) * 0.5)
 
 func _key(event, keycode) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == keycode
@@ -1252,6 +1287,7 @@ func _start_game():
 	var info: Dictionary = groups[_sel]
 	# A track of the player's own has no stable identity to record against
 	GameState.record_key = "" if info["kind"] == "own" else _level_key(info, _track)
+	GameState.record_quickest = 0.0 if info["kind"] == "own" else info["tracks"][_track]["quickest"]
 	if info["kind"] == "own":
 		var params := {
 			"length": CUSTOM_OPTIONS[0][_cidx(0)],
@@ -1325,6 +1361,7 @@ func _play_text(text: String, source: int):
 		_place()
 		return
 	GameState.record_key = ""
+	GameState.record_quickest = 0.0
 	GameState.is_endless = false
 	GameState.gen_params = params.duplicate()
 	GameState.selected_group = params.get("theme", 1)

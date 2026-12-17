@@ -62,7 +62,9 @@ Each prints `... SMOKE OK` on success.
 GET READY and then flies, and the eight fighters stand at their fixed places
 or circle above the ship at their four heights, with lasers in flight.
 
-`smoke_menu.gd` opens every menu screen, launches a track, holds Settings to
+`smoke_menu.gd` checks the medal discs beside the best times (with the layout
+rules on a disc in every row), the targets under GET READY and the medal at the
+finish. It opens every menu screen, launches a track, holds Settings to
 its four rows and PROCEDURAL to your own track's ten, requires no key hint
 under the list of worlds and V and L only while PROCEDURAL is chosen, pastes and
 loads (text that is no track says so on its row, a share code and a level's rows
@@ -341,11 +343,21 @@ reports its real length (`PERF MONITOR OK`).
 The menu's list and `Levels/` hold the same levels: every listed level has its
 file, every file is listed, no two entries share a name to save under, each
 world lists as many levels as was asked for (six in Solar Burn, five in every
-other), and the worlds stand in the order asked for, The Grid first.
+other), and the worlds stand in the order asked for, The Grid first. Every level
+also has a `quickest` run no faster than full throttle, with its medal times in
+order.
 
     godot --headless --path . -s tests/test_level_catalog.gd
 
 Pass: `LEVEL CATALOG OK`, exit code 0.
+
+`tests/test_medals.gd` holds the medal times (quickest run x pace x step,
+rounded up to 0.1 s; the pace and steps are in `Scripts/game_state.gd`) and
+which best time earns which medal:
+
+    godot --headless --path . -s tests/test_medals.gd
+
+Pass: `MEDALS OK`, exit code 0.
 
 ### 4b. Wide levels — `tests/test_wide_level.gd`, `tests/test_solve_wide.py`
 
@@ -393,6 +405,7 @@ strict subset of normal, so classical-`COMPLETABLE` implies normal too.
     python solve_level.py                          # all Levels/*.txt
     python solve_level.py Levels/nebula_prelude.txt --budget 120
     python solve_level.py track.txt --theme 2 --tape tape.txt
+    python solve_level.py Levels/grid_bootstrap.txt --quickest
 
 Flags:
 
@@ -406,7 +419,22 @@ Flags:
 | `--normal` | simulate normal mode (free air steering) instead of classical |
 | `--tape F` | write the winning input tape (`W/S` + `A/D` + `J` per line) |
 | `--dump-trace F` | write the winning tape's per-entry trajectory (reference for the tape-replay harness) |
+| `--quickest` | find the fastest run instead of any run (see below); writes no tape |
 | `--way left`, `--way right` | solve only that way of a level whose road forks (default: both, one after the other) |
+
+**Quickest run**: the medal times are worked out from the `quickest` that each
+level carries in `GROUPS` (`Scripts/main_menu.gd`). `--quickest` runs the plain
+search (up to 400 s), then drops every state more than L seconds behind full
+throttle and bisects L, at most four times (45 s each, 120 s for a level of
+more than 400 rows). Lost time cannot be won back at top speed, so the limit
+never throws away a faster run. It prints the fastest run found and the
+full-throttle time, and for a forked road both ways and the faster one. A step
+that runs out of time counts as no run, so a faster run may exist; over all
+levels the search takes about two and a half hours one level at a time, and its results
+move a little with the computer's speed. `test_solve_quickest.py` holds it to a
+flat straight level and to one that forces the ship to slow down:
+
+    python tests/test_solve_quickest.py
 
 **Forked roads**: a solver that may take either way proves only the one it
 took. The level file therefore marks the tiles that belong to one way (see
@@ -722,13 +750,16 @@ not part of this repository, so after editing a level, play it.
    5a): where it can be flown straight for more than 13 s, bend the road or
    move a platform. Then run the tape replay (step 8), for a fork with one tape
    for each way (`--way left`, `--way right`).
-4. Run the catalog test (step 4a). It holds every world to its number of
+4. Run `python solve_level.py Levels/<prefix>_<id>.txt --quickest` and put the
+   time in the level's `GROUPS` entry as `"quickest"`. Do the same after any
+   change to the level or to how the ship flies: the medal times come from it.
+5. Run the catalog test (step 4a). It holds every world to its number of
    levels, so another level in a world also changes `LEVELS` in that test.
-5. Play it from the menu to the finish gate, in its own world, and see its
+6. Play it from the menu to the finish gate, in its own world, and see its
    time on its row afterwards. Play a fork once each way. The solver's
    landings come a tick or two later than the game's, so a jump that clears an
    edge by a hair in the solver can hit it in the game.
-6. Add its row to the table above, and correct the counts and row ranges here
+7. Add its row to the table above, and correct the counts and row ranges here
    and in `README.md`.
 
 To remove a level, delete its file and its entry, and point the tests that
