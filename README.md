@@ -106,9 +106,10 @@ is read on the device and never uploaded.
   turned to the left. Upright takes it back, and the save file keeps the choice.
 - On a touch screen the menu works by touch. On a phone all eight names stand in
   one list with the chosen world's rows on the right, a tap on a level starts
-  it and nothing scrolls. Held upright the title is on top, the rows stand in one
-  column and the buttons along the bottom. PROCEDURAL has a Start button. A
-  tablet keeps the menu a computer has, with Back, Music, Sound and Glow
+  it and nothing scrolls. No world description or finished count stands over
+  the rows there; PROCEDURAL still shows the endless best. Held upright the
+  title is on top, the rows stand in one column and the buttons along the
+  bottom. PROCEDURAL has a Start button. A tablet keeps the menu a computer has, with Back, Music, Sound and Glow
   buttons.
 - Where the browser can take a page full screen (Android, iPad), a full-screen
   button stands in the menu and in a level's pause panel. It locks no direction,

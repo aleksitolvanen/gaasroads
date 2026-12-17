@@ -100,7 +100,9 @@ screen must show no keyboard keys. In a square touch window, where lists still
 scroll, a
 chosen world dragged out of the list must take its description with it and
 bring it back, and a list dragged past its first row, with a later one chosen,
-must stay there. Every world's description must take
+must stay there. A phone must show no world
+description or finished count, only the endless best over PROCEDURAL. Every
+world's description must take
 one line at all these sizes, so keep a new one to a few words. A longer text,
 which the test puts in itself, must wrap when the menu opens on its world and
 when a resize leaves no room for one line. It also starts a level and leaves it

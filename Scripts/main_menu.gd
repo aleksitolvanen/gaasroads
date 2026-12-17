@@ -733,25 +733,22 @@ func _place_phone():
 		n.position = Vector2(f.x, y + f.pitch * 0.5 + n.drawn_px * 0.36)
 		_name_bands.append(Rect2(0.0, y, f.x2 - 22.0 * d, f.pitch))
 
-	# The chosen world's description heads its levels
-	_sub.visible = true
+	# A phone leaves out the world's description and finished count, which read as
+	# confusing there. The endless best stays: nothing else shows it.
+	var own_track: bool = info["kind"] == "own"
+	var best := own_track and GameState.endless_best_dist > 0.0
+	_sub.visible = best
 	_sub.modulate.a = 1.0
-	_sub.text = _group_subtitle(_sel)
-	# An upright phone's column is narrow, so a long description wraps there
-	var wraps := up and _text_width(_sub.text, f.sub) > f.rows_width
-	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
-	_font(_sub, f.sub if wraps else _shrink(f.sub, _text_width(_sub.text, f.sub), f.rows_width))
+	_sub.text = "endless best %dm" % int(GameState.endless_best_dist) if best else ""
+	_sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_font(_sub, f.sub)
 	_sub.position = Vector2(f.x2, f.y_list + 3.0 * d)
-	_sub.update_minimum_size()
-	_sub.size = Vector2(f.rows_width if wraps else 0.0, 0.0)
-	var top := f.y_list + 30.0 * d
-	if wraps:
-		top += font.get_height(f.sub)
+	_sub.size = Vector2.ZERO
+	var top := f.y_list + (30.0 * d if best else 0.0)
 	var room := f.bar_y - 8.0 * d - top
 
 	# Up to five levels make one column; more, and the settings, make two
 	var names := _rows()
-	var own_track: bool = info["kind"] == "own"
 	f.columns = 2 if names.size() > 5 and not up else 1
 	var lines := ceili(names.size() / float(f.columns))
 	var tip := "" if own_track and not up else ScreenMode.tip()  # ten rows leave no room for it
@@ -795,7 +792,7 @@ func _place_phone():
 		label.add_theme_color_override("font_color", color)
 		value.add_theme_color_override("font_color", Color(color, 0.8))
 	_rows_rect = Rect2(f.x2, top, f.rows_width, f.step * lines + own)
-	var head := top - f.y_list  # the description over the rows
+	var head := top - f.y_list  # the endless best over the rows
 	_backdrop.shade_rows(Rect2(f.x2, f.y_list, f.rows_width, f.step * lines + own + head), 70.0 * d, names.size() > 3)
 	_rule.visible = true
 	_rule.color = Color(info["color"], 0.9)
