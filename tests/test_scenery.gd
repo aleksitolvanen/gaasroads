@@ -1,8 +1,15 @@
-# Scenery of Solar Burn, Dark Matter and The Bloom. Sources: the owner's ask
-# for solar flares, "those arches coming from sun", and the one for nicer, more
-# complex Dark Matter ships and a colourful Bloom with slimmer flowers and no
-# floor, and the plans accepted for both.
+# Scenery of Nebula Run, Solar Burn, Dark Matter and The Bloom. Sources: the
+# owner's finding that Nebula Run's glow was in the middle and too bright, with
+# no telling where the light came from; the ask for solar flares, "those arches
+# coming from sun"; the one for nicer, more complex Dark Matter ships and a
+# colourful Bloom with slimmer flowers and no floor; and the plans accepted for
+# all three.
 #
+# Nebula Run
+# - On every level and in an endless run the fire ring stands 16 degrees left
+#   of the road and 600 m from the camera, at the start, late in the track and
+#   while the ship warps out at the finish.
+# - The lamp that lights the road and the sky's glow come from the ring.
 # Solar Burn
 # - On every level the sun has its arches: one node, drawn once, at the sun's
 #   centre wherever the level puts the sun, its feet on a star of the sun's
@@ -28,13 +35,14 @@
 # - A vine arch every 190 to 250 m; islands, butterflies, coloured pollen and
 #   the flower behind the finish are there; the floor, fungi and rings are
 #   not.
-# All three worlds: the scenery has no collision body.
+# All four worlds: the scenery has no collision body.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
 # Pass: "SCENERY OK", exit code 0.
 extends SceneTree
 
-# The world's prefix in Levels/
+# The worlds' prefixes in Levels/
+const NEBULA_PREFIX := "nebula_"
 const SOLAR_PREFIX := "solar_"
 # level, fleets
 const DARK_LEVELS := [["dark_accretion", 1], ["dark_photon_ring", 2], ["dark_event_horizon", 4]]
@@ -78,14 +86,18 @@ func _check(ok: bool, what: String):
 		_failed = true
 		printerr("FAIL: " + what)
 
-func _load(group: int, level: String) -> Node:
+func _load(group: int, level: String, endless := false) -> Node:
 	var gs = root.get_node("GameState")
 	gs.autopilot = false
 	gs.record_key = ""
-	gs.is_endless = false
+	gs.is_endless = endless
 	gs.selected_group = group
 	gs.selected_level = "res://Levels/%s.txt" % level
 	gs.generated_content = ""
+	if endless:
+		gs.endless_params = {"length": 300, "min_height": 1, "max_height": 5, "tunnel_weight": 15, "narrow_weight": 20,
+			"gap_weight": 12, "tunnel_lane_weight": 10, "sharpness": 0.10, "theme": group, "seed": 1234}
+		gs.generated_content = load("res://Scripts/level_generator.gd").generate(gs.endless_params)
 	_deadline = Time.get_ticks_msec() + 60000
 	change_scene_to_file("res://Scenes/Game.tscn")
 	await process_frame
@@ -122,13 +134,20 @@ func _screen_share(cam: Transform3D, fov_deg: float, centre: Vector3, width: flo
 	var right := to_cam * (centre + Vector3(width * 0.5, 0, 0))
 	return (right.x / -right.z - left.x / -left.z) / (2.0 * half_width)
 
+# The names of a world's levels
+func _levels(prefix: String) -> Array:
+	var files := Array(DirAccess.get_files_at("res://Levels")).filter(func(f: String) -> bool: return f.begins_with(prefix) and f.ends_with(".txt"))
+	_check(not files.is_empty(), "Levels/ holds no level named %s*" % prefix)
+	return files.map(func(f: String) -> String: return f.get_basename())
+
 func _run():
 	_fleet = load("res://Scripts/fx/dark_fleet.gd")
 	_garden = load("res://Scripts/fx/bloom_garden.gd")
-	var solar := Array(DirAccess.get_files_at("res://Levels")).filter(func(f: String) -> bool: return f.begins_with(SOLAR_PREFIX) and f.ends_with(".txt"))
-	_check(not solar.is_empty(), "Levels/ holds no Solar Burn level")
-	for file: String in solar:
-		await _check_solar(file.get_basename())
+	for level: String in _levels(NEBULA_PREFIX):
+		await _check_nebula(level)
+	await _check_nebula("nebula_prelude", true)
+	for level: String in _levels(SOLAR_PREFIX):
+		await _check_solar(level)
 	for spec in DARK_LEVELS:
 		await _check_dark(spec[0], spec[1])
 	for level in BLOOM_LEVELS:
@@ -139,6 +158,54 @@ func _run():
 	else:
 		print("SCENERY OK")
 		quit(0)
+
+func _check_nebula(level: String, endless := false):
+	var game: Node = await _load(1, level, endless)
+	var run := "endless Nebula Run" if endless else level
+	_check_no_bodies(game, run)
+	var rings: Array[MeshInstance3D] = []
+	for node: MeshInstance3D in game.find_children("*", "MeshInstance3D", true, false):
+		if _shader_name(node.get_active_material(0)) == "nebula_ring":
+			rings.append(node)
+	# The other directional light is the fill from behind the cockpit
+	var lamps: Array[DirectionalLight3D] = []
+	for node: DirectionalLight3D in game.find_children("*", "DirectionalLight3D", true, false):
+		if node.shadow_enabled:
+			lamps.append(node)
+	_check(rings.size() == 1 and lamps.size() == 1, "%s: %d fire rings and %d lamps, expected one of each" % [run, rings.size(), lamps.size()])
+	if rings.size() != 1 or lamps.size() != 1:
+		return
+	# A light shines along its -Z
+	var to_lamp := lamps[0].global_basis.z
+	var to_sky_glow: Vector3 = (game._env.sky.sky_material as ShaderMaterial).get_shader_parameter("glow_dir")
+	_check(rad_to_deg(to_sky_glow.angle_to(to_lamp)) <= 1.0, "%s: the sky glows %.1f degrees away from the lamp, expected the same direction" % [run, rad_to_deg(to_sky_glow.angle_to(to_lamp))])
+	var at_start := _check_ring(run + " at the start", game, rings[0], to_lamp)
+	game._ship.frozen = true
+	# An endless run's other scenery ends at about 2,600 m
+	game._ship.global_position.z = -3000.0 if endless else game._level_end_z + 20.0
+	await physics_frame
+	await physics_frame
+	var late := _check_ring(run + " late in the track", game, rings[0], to_lamp)
+	if not endless:
+		game._start_finish()
+		# The ship leaves 0.8 s into its warp; 2.2 s in it is some 60 m away
+		game._ship._warp_tween.custom_step(2.2)
+		await physics_frame
+		await physics_frame
+		_check_ring(run + " as the ship warps out", game, rings[0], to_lamp)
+	print("%s: the fire ring is %.0f m away at the start and %.0f m late in the track" % [run, at_start, late])
+
+# Holds the ring to its place as the camera sees it; returns its distance
+func _check_ring(where: String, game: Node, ring: Node3D, to_lamp: Vector3) -> float:
+	var to_ring := ring.global_position - (game._camera as Camera3D).global_position
+	var left := rad_to_deg(atan2(-to_ring.x, -to_ring.z))
+	# The ring keeps to the road's middle, so a ship at the road's side sees it
+	# up to a degree off
+	_check(absf(left - 16.0) <= 1.5, "%s: the fire ring is %.1f degrees left of straight ahead, expected 16" % [where, left])
+	_check(absf(to_ring.length() - 600.0) <= 10.0, "%s: the fire ring is %.0f m away, expected 600" % [where, to_ring.length()])
+	var apart := rad_to_deg(to_ring.angle_to(to_lamp))
+	_check(apart <= 2.0, "%s: the lamp shines from %.1f degrees beside the fire ring, expected from the ring" % [where, apart])
+	return to_ring.length()
 
 func _check_solar(level: String):
 	var game: Node = await _load(2, level)

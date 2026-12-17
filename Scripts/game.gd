@@ -61,6 +61,7 @@ var _laser_rng := RandomNumberGenerator.new()
 var _mothership_active := false
 var _fighters: Array[Node3D] = []
 var _black_hole: MeshInstance3D
+var _nebula_ring: MeshInstance3D
 var _green_laser_mat: ShaderMaterial
 var _red_laser_mat: ShaderMaterial
 var _laser_mesh: PlaneMesh
@@ -229,6 +230,9 @@ func _physics_process(_delta):
 	else:
 		# Camera stays put, looks at the ship as it flies up and away
 		_camera.look_at(ship_pos, Vector3.UP)
+
+	if _nebula_ring:
+		_place_nebula_ring()
 
 	if _bg_quad:
 		_bg_quad.global_position = Vector3(ship_pos.x, ship_pos.y - 20, ship_pos.z - 120)
@@ -482,10 +486,14 @@ func _create_space_environment():
 	sun.directional_shadow_max_distance = 60.0
 	var light_target := Vector3(5, 2, -50)
 	match GameState.selected_group:
-		1:  # Nebula - light from accretion ring at (4, 15, -350)
-			sun.basis = Basis.looking_at((light_target - Vector3(4, 15, -350)).normalized())
+		1:  # Nebula - light from the fire ring left of the road
+			sun.basis = Basis.looking_at(-LevelFx.NEBULA_RING_TOWARD)
 			sun.light_color = Color(1.0, 0.6, 0.3)
-			sun.light_energy = 1.4
+			# The glossy ice mirrors a lamp at full specular as a white stripe.
+			# The energy makes up for it: with less, a block's top stands out
+			# less from its side.
+			sun.light_energy = 1.85
+			sun.light_specular = 0.19
 		2:  # Solar - bright harsh sunlight from the star
 			sun.basis = Basis.looking_at((light_target - _star_place()).normalized())
 			sun.light_color = Color(1.0, 0.85, 0.4)
@@ -634,12 +642,12 @@ func _create_nebula_background():
 	star_instance.multimesh = multi_mesh
 	add_child(LevelFx.unlit(star_instance))
 
-	# Main accretion ring - see-through center
-	var disk_instance := MeshInstance3D.new()
-	disk_instance.mesh = LevelFx.nebula_ring_mesh()
-	disk_instance.position = Vector3(4, 15, -350)
-	disk_instance.rotation_degrees = Vector3(75, 0, 15)
-	add_child(LevelFx.unlit(disk_instance))
+	_nebula_ring = MeshInstance3D.new()
+	_nebula_ring.mesh = LevelFx.nebula_ring_mesh()
+	_nebula_ring.rotation_degrees = Vector3(55, 0, 25)
+	_nebula_ring.scale = Vector3.ONE * 1.35
+	add_child(LevelFx.unlit(_nebula_ring))
+	_place_nebula_ring()
 
 	# Rings along the track to fly through
 	var track_length := absf(_env_end_z)
@@ -751,6 +759,12 @@ func _create_nebula_background():
 		var dust := MultiMeshInstance3D.new()
 		dust.multimesh = dust_mm
 		ring_root.add_child(LevelFx.unlit(dust))
+
+# The fire ring travels along the road with the camera, so it neither comes
+# nearer nor falls behind. The camera and not the ship, which warps away from a
+# standing camera at the finish.
+func _place_nebula_ring():
+	_nebula_ring.position = Vector3(ROAD_MIDDLE_X, 2.0, _camera.global_position.z) + LevelFx.NEBULA_RING_TOWARD * LevelFx.NEBULA_RING_DISTANCE
 
 # Solar Burn's star. A wide level's road comes nearer to it, so it stands
 # further out by as much as the road grew on that side.
