@@ -647,10 +647,10 @@ edit the text files directly and never overwrite them with generator output.
 | `Levels/dark_lagrange_point.txt` | Dark Matter 4, Lagrange Point | 667 | two roads, one at each edge, and neither goes all the way: every other glide crosses over |
 | `Levels/dark_event_horizon.txt` | Dark Matter 5, Event Horizon | 975 | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
 | `Levels/grid_bootstrap.txt` | The Grid 1, Bootstrap | 262 | a lane that bends from one side to the other: stay on it, hop its holes, and try one hop across to the next lane |
-| `Levels/grid_crosstalk.txt` | The Grid 2, Crosstalk | 473 | two lanes side by side: hop across before yours ends, while the stretch they share gets shorter |
+| `Levels/grid_crosstalk.txt` | The Grid 2, Overclock | 473 | two lanes side by side: hop across before yours ends, while the stretch they share gets shorter |
 | `Levels/grid_bitstream.txt` | The Grid 3, Bitstream | 496 | lanes that end and start again on the other side: hold the turn at takeoff and time each jump |
 | `Levels/grid_stack_overflow.txt` | The Grid 4, Stack Overflow | 681 | lanes that climb as they swap sides, then one long drop back across |
-| `Levels/grid_overclock.txt` | The Grid 5, Overclock | 858 | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at, and one bend to steer along instead of a jump |
+| `Levels/grid_overclock.txt` | The Grid 5, Gaaspack | 858 | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at, and one bend to steer along instead of a jump |
 | `Levels/wreck_flotsam.txt` | The Graveyard 1, Flotsam | 225 | loose hull plates at different heights and two ribs across the deck: hop up, hop down, hop over |
 | `Levels/wreck_anchor_chain.txt` | The Graveyard 2, Anchor Chain | 457 | links that lie long and thin, then short and wide: the thin ones want aim, the wide ones timing |
 | `Levels/wreck_salvage.txt` | The Graveyard 3, Salvage | 477 | ribs to hop, plates to climb and beams that swap sides: read each one on landing and jump again before the speed goes |
@@ -698,7 +698,7 @@ A long level builds one idea over six to nine sections, has one fork whose two
 ways both lead on, and has its shortest landings, four to six rows, in its
 last section. Cadence and Breaker's Yard are carried by their jumps: an
 obstacle comes only now and then, and nothing makes the player slow down for
-long. Those two and Overclock have places to breathe, short bends without a
+long. Those two and Gaaspack have places to breathe, short bends without a
 jump between some of their sections, and Perihelion opens with one.
 
 Parallax starts as one road with two jumps. At row 104 the road splits in front
@@ -733,7 +733,7 @@ from the solver's run, not from the level; `dark_photon_ring`,
 `wreck_anchor_chain` pass with a tape found at `--k 3`, `grid_bitstream` with
 one found at `--k 5` and `dark_slingshot` with one found at `--k 12`. It has
 not been run on Refrain, Interlude or Syncopation since Nebula Run's tiles
-became slippery. When the levels were added, and again when Cadence, Overclock,
+became slippery. When the levels were added, and again when Cadence, Gaaspack,
 Breaker's Yard and Blossom were changed, each was flown to the finish in the
 real game by a
 scripted pilot that corrects speed and line toward a planned run. That pilot is

@@ -28,10 +28,10 @@ const GROUPS := [
 		"prefix": "grid", "theme": 4, "kind": "tracks",
 		"tracks": [
 			{"id": "bootstrap", "name": "Bootstrap", "quickest": 19.62, "par": 19.61},
-			{"id": "crosstalk", "name": "Crosstalk", "quickest": 34.40, "par": 38.48},
+			{"id": "crosstalk", "name": "Overclock", "quickest": 34.40, "par": 38.48},
 			{"id": "bitstream", "name": "Bitstream", "quickest": 38.49, "par": 36.64},
 			{"id": "stack_overflow", "name": "Stack Overflow", "quickest": 53.57, "par": 55.59},
-			{"id": "overclock", "name": "Overclock", "quickest": 60.42},
+			{"id": "overclock", "name": "Gaaspack", "quickest": 60.42},
 		],
 	},
 	{
