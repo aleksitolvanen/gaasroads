@@ -56,6 +56,12 @@ https://tolvanen.dev/gaasroads/
   blade cruisers and ring-shaped collectors, plated hulls, lit windows and
   burning engines; fighters trade laser fire overhead, and the road runs
   toward a black hole with a fiery disc, 900 m behind the finish
+- The Grid's road runs through a dark city of AI datacenters under a red sky:
+  halls and towers filled with server racks, stepped pyramids of the Tyrell
+  Corporation, signs of Envydia, Misanthropic and Obstacle, and the OpenYourAIs
+  poster against them. Two-legged robots carry chips, graphics cards and server
+  racks over the roofs, up the towers and through the air. Spylantir, a huge red
+  eye, looks down on it all from the left and follows the ship
 - The Bloom is a garden with no ground: slim flowers and mushrooms in sixteen
   colours rise beside the road from far below and sway, with garden islands,
   vine arches high over the road, butterflies and coloured pollen
@@ -191,6 +197,22 @@ Settings and the Sound button switch all of them. The files in `Sounds/` are gen
 `python3 raw/sounds/make_sounds.py` (needs NumPy) writes them again. Their
 loudness is in the files, so keep their `.import` settings, which are versioned
 with compression off.
+
+## The Grid's signs
+
+The companies' names, the poster and the name round the eye are parodies in plain
+lettering, with no logo. `python3 raw/grid/make_grid.py` (needs NumPy and Pillow)
+draws them and the wall of server racks into `Scripts/fx/grid_*.png`. The `.import`
+settings of the three pictures are versioned. Only the drawn letters ship, no font
+file. The fonts:
+
+| Font | Used for | Licence |
+|---|---|---|
+| Noto Sans Medium | Tyrell Corporation | SIL Open Font License 1.1 |
+| Hack Bold | Envydia | MIT, with parts under the Bitstream Vera licence |
+| DejaVu Serif Bold | Misanthropic | Bitstream Vera licence |
+| DejaVu Sans Condensed Bold | Obstacle and the poster | Bitstream Vera licence |
+| C059 Bold | Spylantir | AGPL 3 with an exception for documents that embed the font |
 
 ## Testing
 

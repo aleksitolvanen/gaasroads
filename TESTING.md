@@ -120,10 +120,10 @@ and an endless run, sets off the finish and then the crash effects, and fails
 if anything on screen uses a material the GET READY warmup did not draw, or
 did not draw within an omni light's reach although one of the level's omni
 lights can reach it. The warmup of Solar Burn must have drawn the shader of the
-sun's arches, Dark Matter's those of its ships and black hole, The Bloom's
-those of its plants and butterflies. A headless run compiles no shaders, so it
-proves the list, not the compile: a new effect material also needs one look at a
-real browser run with an empty cache.
+sun's arches, Dark Matter's those of its ships and black hole, The Grid's those
+of its city and eye, The Bloom's those of its plants and butterflies. A headless
+run compiles no shaders, so it proves the list, not the compile: a new effect
+material also needs one look at a real browser run with an empty cache.
 
 `smoke_effects.gd` checks where the finish gate stands (4 m past the last
 row, centred on that row's tiles, on its top, no collision body, none in
@@ -176,9 +176,9 @@ Pass: `TILE MATERIALS OK`, exit code 0. A headless run draws nothing, so after
 changing a tile shader look at its world in a window, and check that a block's
 edges still stand out against its side and the sky.
 
-### 3-2. Scenery of Nebula Run, Solar Burn, Dark Matter and The Bloom — `tests/test_scenery.gd`
+### 3-2. Scenery of Nebula Run, Solar Burn, Dark Matter, The Grid and The Bloom — `tests/test_scenery.gd`
 
-Loads every level of the four worlds. In Nebula Run, also in an endless run: the
+Loads every level of the five worlds. In Nebula Run, also in an endless run: the
 fire ring 16 degrees left of the road and 600 m from the camera at the start,
 late in the track and while the ship warps out at the finish; the lamp shining
 from the ring and the sky glowing toward it, all three from
@@ -190,16 +190,25 @@ each one dreadnought, four cruisers and two collectors, 74 to 96 m from the
 road's middle and 2 to 20 m above the road; no ship within 15 m of the road's
 edge at any point of its drift; the black hole 900 m behind the finish, its
 shadow 10 to 15 % of a 16:9 screen's width at the start and 21 to 36 % at the
-finish. In The Bloom: a flower or mushroom about every 10 m on both sides, of
-eight kinds, in sixteen strong colours and the dandelion clock's white; no
-part of a plant within 6 m of the road's side, its sway in the wind included;
-vine arches 190 to 250 m apart that cross the road 25 m or more above the
-tallest tile; every stem reaching 62 m below the road, where the shader has
-thinned it to nothing; islands, butterflies, coloured pollen and one flower
-behind the finish; and no other mesh, so no floor. Bud's garden is also pinned
-to its sums as they were before any garden grew between paths: a change made
-for a wide level must not move a ten-column level's plants. In all four worlds
-only the track and the ship may be collision bodies.
+finish. In The Grid, also in an endless run: the eye 9.5 degrees left, 8 degrees
+up and 900 m from the camera at the start, late in the track and while the ship
+warps out, with the sky glowing round it; three or more Tyrell pyramids, right
+and left in turn; signs of all three companies and the OpenYourAIs poster, none
+hidden by another or by a tower from 200 m on and none within 150 m before a
+pyramid; robots with chips, graphics cards and server racks, the flying ones 5 m
+or more apart, through no sign, and on the left below the camera; nothing over
+the road lower than 24 m; every roof that a falling ship can reach below the 10
+m under the road where it crashes; and nothing but the pyramids taller than 26 m
+on the left, where the eye stands. In The Bloom: a flower or mushroom about
+every 10 m on both sides, of eight kinds, in sixteen strong colours and the
+dandelion clock's white; no part of a plant within 6 m of the road's side, its
+sway in the wind included; vine arches 190 to 250 m apart that cross the road 25
+m or more above the tallest tile; every stem reaching 62 m below the road, where
+the shader has thinned it to nothing; islands, butterflies, coloured pollen and
+one flower behind the finish; and no other mesh, so no floor. Bud's garden is
+also pinned to its sums as they were before any garden grew between paths: a
+change made for a wide level must not move a ten-column level's plants. In all
+five worlds only the track and the ship may be collision bodies.
 
 Blossom is wider than ten columns, and there the garden grows between the paths,
 the jumps and both ways of the fork included. The test works the paths out from
@@ -215,15 +224,19 @@ moving a platform of Blossom, correct the test's `BLOSSOM_JUMPS`.
     godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
 
 Pass: `SCENERY OK`, exit code 0. Headless Godot keeps no instance transforms,
-so the test reads where the plants stand from `BloomGarden.layout()` and
-holds the scene's MultiMeshes to it by kind and count. It draws nothing:
+so the test reads where the plants stand from `BloomGarden.layout()` and where
+The Grid's pyramids, signs and robots stand from `GridCity.layout()`, and
+holds the scene's MultiMeshes to them by kind and count. It draws nothing:
 after changing a scenery mesh or one of `nebula_ring`, `sun_flares`, `hull`,
-`black_hole`, `flora` and `flutter.gdshader`, look at the world in a window,
-with glow on and off. After moving Nebula Run's ring or changing its lamp, look
-also on an upright phone, where the ring just fits at the left edge, and check
-that a raised block's top still stands out from its side: the lamp lights the
-tops. The arches' shader moves and places them: the tallest stays under 30 m,
-14 m on the road's side, and none comes within 35 m of the road.
+`black_hole`, `flora`, `flutter` and The Grid's `grid_*.gdshader`, look at the
+world in a window, with glow on and off. On The Grid look also on an upright
+phone: the eye's name must be readable there and under a computer's window frame,
+and the road ahead must not turn white. After moving Nebula Run's ring or
+changing its lamp, look also on an upright phone, where the ring just fits at
+the left edge, and check that a raised block's top still stands out from its
+side: the lamp lights the tops. The arches' shader moves and places them: the
+tallest stays under 30 m, 14 m on the road's side, and none comes within 35 m of
+the road.
 
 ### 3a. Lighter web page — `tests/test_web_page.gd`, `tests/test_publish_web.py`
 

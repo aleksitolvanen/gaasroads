@@ -284,7 +284,7 @@ func head_extent(stalk_pattern: float) -> Vector3:
 			high = maxf(high, _p[i].y)
 	return Vector3(reach, low, high)
 
-func commit(material: Material) -> ArrayMesh:
+func commit(material: Material, mesh := ArrayMesh.new()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _p
@@ -293,7 +293,6 @@ func commit(material: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = _uv
 	arrays[Mesh.ARRAY_TEX_UV2] = _uv2
 	arrays[Mesh.ARRAY_INDEX] = _i
-	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, material)
+	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return mesh

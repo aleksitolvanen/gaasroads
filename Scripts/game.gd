@@ -62,6 +62,7 @@ var _mothership_active := false
 var _fighters: Array[Node3D] = []
 var _black_hole: MeshInstance3D
 var _nebula_ring: MeshInstance3D
+var _grid_eye: MeshInstance3D
 var _green_laser_mat: ShaderMaterial
 var _red_laser_mat: ShaderMaterial
 var _laser_mesh: PlaneMesh
@@ -239,6 +240,8 @@ func _physics_process(_delta):
 
 	if _nebula_ring:
 		_place_nebula_ring()
+	if _grid_eye:
+		GridCity.place_eye(_grid_eye, _camera.global_position.z, ship_pos.x)
 
 	if _bg_quad:
 		_bg_quad.global_position = Vector3(ship_pos.x, ship_pos.y - 20, ship_pos.z - 120)
@@ -537,10 +540,13 @@ func _create_space_environment():
 			sun.basis = Basis.looking_at((light_target - Vector3(30, 18, -350)).normalized())
 			sun.light_color = Color(0.4, 0.8, 0.5)
 			sun.light_energy = 1.0
-		4:  # The Grid - cold datalight from the portal side
+		4:  # The Grid - cold datalight from ahead, up and to the left
 			sun.basis = Basis.looking_at((light_target - Vector3(-40, 55, -240)).normalized())
 			sun.light_color = Color(0.6, 0.9, 1.0)
-			sun.light_energy = 1.4
+			sun.light_energy = 1.0
+			# The lamp hangs ahead, so the polished tiles mirror it straight at
+			# the camera: at full specular the road ahead is a white blaze
+			sun.light_specular = 0.02
 		5:  # The Graveyard - pale dead-star light low on the horizon
 			sun.basis = Basis.looking_at((light_target - Vector3(120, 30, -500)).normalized())
 			sun.light_color = Color(0.85, 0.78, 0.68)
@@ -1868,166 +1874,19 @@ func _create_merged_tile(tiles_wide: int, tiles_deep: int, height: float, materi
 # ---------------- The Grid (theme 4) ----------------
 
 func _create_grid_background():
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 0xDA7A
 	var z_min := minf(-400.0, _env_end_z - 100.0)
-	var z_span := absf(z_min)
-
-	# Wireframe floor plane far below
+	# Wireframe floor plane far below, with the city on its streets
 	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(1400.0, z_span + 600.0)
+	floor_mesh.size = Vector2(1400.0, absf(z_min) + 600.0)
 	floor_mesh.material = LevelFx.grid_floor_material()
 	var floor_inst := MeshInstance3D.new()
 	floor_inst.mesh = floor_mesh
-	floor_inst.transform = _at(Vector3(9.0, -25.0, z_min * 0.5))
+	floor_inst.transform = _at(Vector3(ROAD_MIDDLE_X, GridCity.GROUND, z_min * 0.5))
 	add_child(LevelFx.unlit(floor_inst))
-
-	# Server monoliths with neon corner strips (one baked mesh, 2 surfaces)
-	var body_mat := StandardMaterial3D.new()
-	body_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	body_mat.albedo_color = Color(0.025, 0.04, 0.07)
-	var strip_mat := StandardMaterial3D.new()
-	strip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	strip_mat.albedo_color = Color(0.25, 0.95, 1.0)
-	strip_mat.emission_enabled = true
-	strip_mat.emission = Color(0.2, 0.9, 1.0)
-	strip_mat.emission_energy_multiplier = 2.0
-	var unit_box := BoxMesh.new()
-	var body_parts: Array = []
-	var strip_parts: Array = []
-	for i in 16:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var tx := 9.0 + side * rng.randf_range(45.0, 150.0)
-		var tz := rng.randf_range(z_min - 120.0, -50.0)
-		var th := rng.randf_range(30.0, 95.0)
-		var tw := rng.randf_range(6.0, 16.0)
-		var pos := Vector3(tx, -25.0 + th * 0.5, tz)
-		var rot := Basis(Vector3.UP, rng.randf_range(-0.35, 0.35))
-		body_parts.append([unit_box, Transform3D(rot * Basis.from_scale(Vector3(tw, th, tw)), pos)])
-		var c := tw * 0.5
-		strip_parts.append([unit_box, Transform3D(rot * Basis.from_scale(Vector3(0.5, th * 0.98, 0.5)), pos + rot * Vector3(c, 0.0, c))])
-		strip_parts.append([unit_box, Transform3D(rot * Basis.from_scale(Vector3(0.5, th * 0.98, 0.5)), pos + rot * Vector3(-c, 0.0, -c))])
-		strip_parts.append([unit_box, Transform3D(rot * Basis.from_scale(Vector3(tw * 0.7, 0.5, tw * 0.7)), pos + Vector3(0.0, th * 0.5 + 0.3, 0.0))])
-	var towers := MeshInstance3D.new()
-	towers.mesh = _bake_mesh([[body_mat, body_parts], [strip_mat, strip_parts]])
-	add_child(towers)
-
-	# Portal gate ring at the far end (one baked mesh, 2 surfaces)
-	var ring_cyan := StandardMaterial3D.new()
-	ring_cyan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_cyan.albedo_color = Color(0.3, 0.95, 1.0)
-	ring_cyan.emission_enabled = true
-	ring_cyan.emission = Color(0.25, 0.9, 1.0)
-	ring_cyan.emission_energy_multiplier = 3.0
-	var ring_mag := StandardMaterial3D.new()
-	ring_mag.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mag.albedo_color = Color(1.0, 0.35, 0.9)
-	ring_mag.emission_enabled = true
-	ring_mag.emission = Color(1.0, 0.3, 0.85)
-	ring_mag.emission_energy_multiplier = 3.0
-	var torus_a := TorusMesh.new()
-	torus_a.inner_radius = 34.0
-	torus_a.outer_radius = 38.0
-	var torus_b := TorusMesh.new()
-	torus_b.inner_radius = 26.0
-	torus_b.outer_radius = 28.5
-	var portal := MeshInstance3D.new()
-	portal.mesh = _bake_mesh([[ring_cyan, [[torus_a, Transform3D()]]], [ring_mag, [[torus_b, Transform3D()]]]])
-	portal.transform = _at(Vector3(9.0, 24.0, z_min - 200.0), Vector3(90.0, 0.0, 0.0))
-	add_child(portal)
-	var portal_light := OmniLight3D.new()
-	portal_light.light_color = Color(0.4, 0.85, 1.0)
-	portal_light.light_energy = 1.8
-	portal_light.omni_range = 200.0
-	portal_light.shadow_enabled = false
-	portal_light.transform = _at(Vector3(9.0, 20.0, z_min - 160.0))
-	add_child(portal_light)
-	var pulse := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	pulse.tween_property(portal, "scale", Vector3.ONE * 1.06, 3.5)
-	pulse.tween_property(portal, "scale", Vector3.ONE, 3.5)
-
-	# Drifting data packets (one MultiMesh)
-	var packet_mesh := BoxMesh.new()
-	packet_mesh.size = Vector3(0.7, 0.7, 0.7)
-	var packet_mat := StandardMaterial3D.new()
-	packet_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	packet_mat.vertex_color_use_as_albedo = true
-	packet_mesh.material = packet_mat
-	var packet_mm := MultiMesh.new()
-	packet_mm.transform_format = MultiMesh.TRANSFORM_3D
-	packet_mm.use_colors = true
-	packet_mm.mesh = packet_mesh
-	packet_mm.instance_count = 160
-	for i in 160:
-		var px: float
-		var py: float
-		if rng.randf() < 0.22:
-			px = rng.randf_range(-25.0, 45.0)
-			py = rng.randf_range(32.0, 85.0)
-		else:
-			px = 9.0 + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(32.0, 140.0)
-			py = rng.randf_range(-18.0, 70.0)
-		var pz := rng.randf_range(z_min - 120.0, 5.0)
-		var s := rng.randf_range(0.5, 1.8)
-		var pb := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * s)
-		packet_mm.set_instance_transform(i, Transform3D(pb, Vector3(px, py, pz)))
-		var roll := rng.randf()
-		var col := Color(0.35, 0.95, 1.0)
-		if roll < 0.2:
-			col = Color(1.0, 0.35, 0.9)
-		elif roll < 0.32:
-			col = Color(0.95, 0.98, 1.0)
-		packet_mm.set_instance_color(i, col)
-	var packets := MultiMeshInstance3D.new()
-	packets.multimesh = packet_mm
-	add_child(packets)
-	var drift := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	drift.tween_property(packets, "position:y", 3.0, 6.0)
-	drift.tween_property(packets, "position:y", 0.0, 6.0)
-
-	# Vertical light pillars rising from the floor grid (one MultiMesh)
-	var pillar_mesh := CylinderMesh.new()
-	pillar_mesh.top_radius = 0.5
-	pillar_mesh.bottom_radius = 0.5
-	pillar_mesh.height = 1.0
-	pillar_mesh.radial_segments = 6
-	pillar_mesh.rings = 1
-	pillar_mesh.cap_top = false
-	pillar_mesh.cap_bottom = false
-	var pillar_mat := StandardMaterial3D.new()
-	pillar_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pillar_mat.albedo_color = Color(0.5, 0.9, 1.0)
-	pillar_mat.emission_enabled = true
-	pillar_mat.emission = Color(0.4, 0.85, 1.0)
-	pillar_mat.emission_energy_multiplier = 1.6
-	pillar_mesh.material = pillar_mat
-	var pillar_mm := MultiMesh.new()
-	pillar_mm.transform_format = MultiMesh.TRANSFORM_3D
-	pillar_mm.mesh = pillar_mesh
-	pillar_mm.instance_count = 22
-	for i in 22:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var lx := 9.0 + side * rng.randf_range(32.0, 130.0)
-		var lz := rng.randf_range(z_min - 80.0, -30.0)
-		var lh := rng.randf_range(18.0, 55.0)
-		pillar_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.0, lh, 1.0)), Vector3(lx, -25.0 + lh * 0.5, lz)))
-	var pillars := MultiMeshInstance3D.new()
-	pillars.multimesh = pillar_mm
-	add_child(pillars)
-
-	# Light-cycle trail beams along the floor (one baked surface)
-	var beam_mat := StandardMaterial3D.new()
-	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam_mat.albedo_color = Color(1.0, 0.3, 0.85)
-	beam_mat.emission_enabled = true
-	beam_mat.emission = Color(1.0, 0.25, 0.8)
-	beam_mat.emission_energy_multiplier = 2.2
-	var beam_parts: Array = []
-	for off in [-112.0, -58.0, 62.0, 118.0]:
-		beam_parts.append([unit_box, Transform3D(Basis.from_scale(Vector3(1.4, 0.3, z_span + 500.0)), Vector3(9.0 + off, -24.5, z_min * 0.5))])
-	var beams := MeshInstance3D.new()
-	beams.mesh = _bake_mesh([[beam_mat, beam_parts]])
-	add_child(beams)
+	add_child(GridCity.build(z_min))
+	_grid_eye = GridCity.eye()
+	add_child(_grid_eye)
+	GridCity.place_eye(_grid_eye, _camera.global_position.z, _ship.global_position.x)
 
 # ---------------- The Graveyard (theme 5) ----------------
 

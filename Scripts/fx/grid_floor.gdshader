@@ -4,10 +4,10 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 
 uniform vec3 line_col : source_color = vec3(0.1, 0.8, 1.0);
-uniform vec3 pulse_col : source_color = vec3(1.0, 0.3, 0.9);
+uniform vec3 pulse_col : source_color = vec3(1.0, 0.1, 0.05);
 uniform vec3 base_col : source_color = vec3(0.005, 0.01, 0.025);
 uniform float cell = 22.0;
-uniform float energy = 1.35;
+uniform float energy = 0.5;
 varying vec3 v_world;
 
 void vertex() {
