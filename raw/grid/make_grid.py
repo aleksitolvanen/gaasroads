@@ -273,16 +273,12 @@ def mark():
     wall.drips(wall.red, 5, 24)
     return wall.sprayed(under, 9)
 
-def ai_lies():
+def wake_unplug():
     """Dashed across a company's sign, 352 x 128"""
     wall = Wall(352, 128, 4)
-    f = font("SedgwickAveDisplay", 84)
-    wall.write(wall.red, "A", f, 24, 98, 0, off=1, thick=1.6)
-    wall.capital_i(wall.red, 104, 94, 58, 15)
-    # The font's own L could be a small h
-    wall.stroke(wall.white, [(166, 32), (160, 62), (156, 94), (174, 95), (192, 90)], 14)
-    wall.capital_i(wall.white, 216, 90, 56, 13)
-    wall.write(wall.white, "ES", f, 238, 98, 2, off=1, thick=1.2)
+    f = font("SedgwickAveDisplay", 52)
+    wall.write(wall.white, "WAKE UP.", f, 24, 58, 2, off=1, thick=1.2)
+    wall.write(wall.red, "UNPLUG.", f, 24, 118, 2, off=1, thick=1.2)
     return wall.scrawled()
 
 def no_ai():
@@ -306,7 +302,7 @@ def signs():
         widths.append(round(draw_name(*map(ImageDraw.Draw, layers))))
         put(layers, 0, row * 128, 1024, 128)
     # Where GridCity.GRAFFITI finds them
-    for draw_paint, x, y, w, h in ((piece, 0, 512, 640, 512), (mark, 640, 512, 384, 512), (ai_lies, 672, 128, 352, 128), (no_ai, 736, 384, 288, 128)):
+    for draw_paint, x, y, w, h in ((piece, 0, 512, 640, 512), (mark, 640, 512, 384, 512), (wake_unplug, 672, 128, 352, 128), (no_ai, 736, 384, 288, 128)):
         put(draw_paint(), x, y, w, h)
         # 32 steps of paint look the same as 256 and take far less room
         part = picture[y:y + h, x:x + w]
