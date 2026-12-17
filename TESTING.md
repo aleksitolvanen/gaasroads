@@ -172,9 +172,13 @@ Pass: `TILE MATERIALS OK`, exit code 0. A headless run draws nothing, so after
 changing a tile shader look at its world in a window, and check that a block's
 edges still stand out against its side and the sky.
 
-### 3-2. Scenery of Solar Burn, Dark Matter and The Bloom — `tests/test_scenery.gd`
+### 3-2. Scenery of Nebula Run, Solar Burn, Dark Matter and The Bloom — `tests/test_scenery.gd`
 
-Loads every level of the three worlds. In Solar Burn: one node of arches on the
+Loads every level of the four worlds. In Nebula Run, also in an endless run: the
+fire ring 16 degrees left of the road and 600 m from the camera at the start,
+late in the track and while the ship warps out at the finish; the lamp shining
+from the ring and the sky glowing toward it, all three from
+`LevelFx.NEBULA_RING_TOWARD`. In Solar Burn: one node of arches on the
 sun, drawn once, at the sun's own centre and sized to its radius, so a level
 that moves the sun keeps them on it. In Dark Matter: a fleet every 400 m
 from 200 m in, on alternate sides, the first on the right (1, 2 and 4 fleets);
@@ -188,7 +192,7 @@ part of a plant within 6 m of the road's side, its sway in the wind included;
 vine arches 190 to 250 m apart that cross the road 25 m or more above the
 tallest tile; every stem reaching 62 m below the road, where the shader has
 thinned it to nothing; islands, butterflies, coloured pollen and one flower
-behind the finish; and no other mesh, so no floor. In all three worlds only the
+behind the finish; and no other mesh, so no floor. In all four worlds only the
 track and the ship may be collision bodies.
 
     godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
@@ -196,9 +200,12 @@ track and the ship may be collision bodies.
 Pass: `SCENERY OK`, exit code 0. Headless Godot keeps no instance transforms,
 so the test reads where the plants stand from `BloomGarden.layout()` and
 holds the scene's MultiMeshes to it by kind and count. It draws nothing:
-after changing a scenery mesh or one of `sun_flares`, `hull`, `black_hole`,
-`flora` and `flutter.gdshader`, look at the world in a window, with glow on and
-off. The arches' shader moves and places them: the tallest stays under 30 m,
+after changing a scenery mesh or one of `nebula_ring`, `sun_flares`, `hull`,
+`black_hole`, `flora` and `flutter.gdshader`, look at the world in a window,
+with glow on and off. After moving Nebula Run's ring or changing its lamp, look
+also on an upright phone, where the ring just fits at the left edge, and check
+that a raised block's top still stands out from its side: the lamp lights the
+tops. The arches' shader moves and places them: the tallest stays under 30 m,
 14 m on the road's side, and none comes within 35 m of the road.
 
 ### 3a. Lighter web page — `tests/test_web_page.gd`, `tests/test_publish_web.py`

@@ -21,11 +21,19 @@ const GATE_CENTRE_HEIGHT := 4.0
 const CRASH_SHAKE_SEC := 0.35
 const CRASH_SHAKE_M := 0.2
 
+# Toward Nebula Run's fire ring: 16 degrees left of the road and 3 degrees up.
+# The ring, the lamp and the sky's glow lobe all take their direction from
+# here, so the shine on the ice always has its source in view. Farther left, an
+# upright phone would cut the ring off.
+const NEBULA_RING_TOWARD := Vector3(-0.27526, 0.05234, -0.95994)
+const NEBULA_RING_DISTANCE := 600.0
+
 # theme -> sky colours, the direction of its glow lobe (toward the world's
-# light, as seen from the start of the track) and the haze colour
+# light, as seen from the start of the track), the lobe's glow_power where the
+# sky shader's own spreads it too wide, and the haze colour
 const WORLDS := {
 	1: {"deep": Color(0.01, 0.0, 0.03), "cloud_a": Color(0.2, 0.06, 0.3), "cloud_b": Color(0.55, 0.18, 0.45),
-		"glow": Color(0.55, 0.22, 0.05), "toward": Vector3(-5, 12, -350), "haze": Color(0.1, 0.04, 0.16), "offset": Vector2(0.1, 0.0)},
+		"glow": Color(0.275, 0.11, 0.025), "glow_power": 10.0, "toward": NEBULA_RING_TOWARD, "haze": Color(0.1, 0.04, 0.16), "offset": Vector2(0.1, 0.0)},
 	2: {"deep": Color(0.02, 0.005, 0.0), "cloud_a": Color(0.3, 0.09, 0.02), "cloud_b": Color(0.55, 0.25, 0.05),
 		"glow": Color(0.9, 0.4, 0.08), "toward": Vector3(-129, 77, -600), "haze": Color(0.22, 0.08, 0.02), "offset": Vector2(0.4, 0.05)},
 	3: {"deep": Color(0.0, 0.008, 0.008), "cloud_a": Color(0.02, 0.1, 0.06), "cloud_b": Color(0.12, 0.04, 0.18),
@@ -114,6 +122,8 @@ static func dress_environment(env: Environment, theme: int):
 	sky.sky_material = _material("space_sky", {
 		"noise_tex": noise(), "col_deep": w.deep, "col_a": w.cloud_a, "col_b": w.cloud_b,
 		"glow_col": w.glow, "glow_dir": (w.toward as Vector3).normalized(), "offset": w.offset})
+	if w.has("glow_power"):
+		sky.sky_material.set_shader_parameter("glow_power", w.glow_power)
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.sky = sky
@@ -149,8 +159,6 @@ static func star_mesh(quad_size: float, tint := Color.WHITE) -> QuadMesh:
 	quad.material.render_priority = -30
 	return quad
 
-# Nebula Run's great ring, lying flat like the torus it replaces. Its centre
-# stays see-through: every Nebula Run track passes through it about 150 rows in.
 static func nebula_ring_mesh() -> PlaneMesh:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(118, 118)
