@@ -1,10 +1,10 @@
-# Scenery of Nebula Run, Solar Burn, Dark Matter and The Bloom. Sources: the
-# owner's finding that Nebula Run's glow was in the middle and too bright, with
-# no telling where the light came from; the ask for solar flares, "those arches
-# coming from sun"; the one for nicer, more complex Dark Matter ships and a
-# colourful Bloom with slimmer flowers and no floor; the one for a wide Bloom
-# level "where the ship sort of goes between the flowers"; and the plans accepted
-# for them.
+# Scenery of Nebula Run, Solar Burn, Dark Matter, The Grid and The Bloom.
+# Sources: the owner's finding that Nebula Run's glow was in the middle and too
+# bright, with no telling where the light came from; the ask for solar flares,
+# "those arches coming from sun"; the one for nicer, more complex Dark Matter
+# ships and a colourful Bloom with slimmer flowers and no floor; the one for a wide Bloom
+# level "where the ship sort of goes between the flowers"; the one for a more
+# interesting "city" and background in The Grid; and the plans accepted for them.
 #
 # Nebula Run
 # - On every level and in an endless run the fire ring stands 16 degrees left
@@ -26,6 +26,22 @@
 # - The black hole stands 900 m behind the finish. Its shadow covers a tenth
 #   to a seventh of the screen's width at the start and a fifth to a good
 #   third at the finish: 10 to 15 % and 21 to 36 %.
+# The Grid, on every level and in an endless run
+# - The eye stands 9.5 degrees left of the road, 8 degrees up and 900 m from the
+#   camera, at the start, late in the track and while the ship warps out, and
+#   the sky glows round it.
+# - Three or more Tyrell pyramids stand beside the road, right and left in turn.
+# - Envydia, Misanthropic and Obstacle each have signs, each pyramid bears
+#   Tyrell's name, and the OpenYourAIs poster hangs among them. From 200 m
+#   on, where a sign can be read, no other hides it, and none stands within
+#   150 m before a pyramid on its side.
+# - Robots carry chips, graphics cards and server racks. Two that fly past each
+#   other are 5 m or more apart, and those on the left stay below the camera, so
+#   none crosses the eye's name.
+# - Nothing hangs over the road lower than 24 m. Where a ship that falls off the
+#   road can come, every roof is lower than the 10 m below the road where it
+#   crashes. On the left only the pyramids are taller than 26 m, so the eye
+#   stands clear.
 # The Bloom, on ten columns
 # - Both sides of the road carry a flower or mushroom about every 10 m, of
 #   eight kinds, in sixteen strong colours.
@@ -48,7 +64,7 @@
 #   336, its heart 15 m up.
 # - Vine arches cross 5 m or more above the paths; butterflies, wandering 2.6 m,
 #   and drifting lights keep clear of them.
-# All four worlds: the scenery has no collision body.
+# All five worlds: the scenery has no collision body.
 #
 # Run:  godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
 # Pass: "SCENERY OK", exit code 0.
@@ -60,6 +76,7 @@ const SOLAR_PREFIX := "solar_"
 # level, fleets
 const DARK_LEVELS := [["dark_accretion", 1], ["dark_slingshot", 2], ["dark_photon_ring", 2], ["dark_lagrange_point", 3],
 		["dark_event_horizon", 4]]
+const GRID_PREFIX := "grid_"
 const BLOOM_LEVELS := ["bloom_bud", "bloom_tendril", "bloom_fairy_ring", "bloom_dandelion_clock"]
 const WIDE_BLOOM_LEVEL := "bloom_blossom"
 # Bud's garden as it was before any garden grew between paths: its plants and
@@ -75,6 +92,16 @@ const ROAD_LEFT := -1.0
 const ROAD_RIGHT := 19.0
 const ROAD_MIDDLE := 9.0
 const TALLEST_TILE := 4.5
+# A ship that leaves the road's side at full speed drifts up to 9 m/s sideways
+# for the two seconds until it is 10 m below the road
+const FALL_REACH := 18.0
+const CRASH_DEPTH := -10.0
+# The Grid's ground, 25 m below the road's foot
+const GRID_GROUND := -25.0
+# The rows of grid_signs.png, and the kinds of load and of robot, by number
+const GRID_NAMES := ["Tyrell Corporation", "Envydia", "Misanthropic", "Obstacle", "OpenYourAIs"]
+const LOADS := ["a chip", "a graphics card", "a server rack"]
+const FLIES := 2
 # flora.gdshader's wind moves a vertex of sway weight w on a plant of scale s
 # up to 1.4 * w * w * s metres to one side
 const WIND := 1.4
@@ -106,6 +133,7 @@ var _deadline := 0
 # this script is compiled
 var _fleet: GDScript
 var _garden: GDScript
+var _city: GDScript
 
 func _initialize():
 	_run()
@@ -179,6 +207,7 @@ func _levels(prefix: String) -> Array:
 func _run():
 	_fleet = load("res://Scripts/fx/dark_fleet.gd")
 	_garden = load("res://Scripts/fx/bloom_garden.gd")
+	_city = load("res://Scripts/fx/grid_city.gd")
 	for level: String in _levels(NEBULA_PREFIX):
 		await _check_nebula(level)
 	await _check_nebula("nebula_prelude", true)
@@ -186,6 +215,9 @@ func _run():
 		await _check_solar(level)
 	for spec in DARK_LEVELS:
 		await _check_dark(spec[0], spec[1])
+	for level: String in _levels(GRID_PREFIX):
+		await _check_grid(level)
+	await _check_grid("grid_bootstrap", true)
 	for level in BLOOM_LEVELS:
 		await _check_bloom(level)
 	await _check_wide_bloom(WIDE_BLOOM_LEVEL)
@@ -323,6 +355,138 @@ func _check_dark(level: String, expected_fleets: int):
 	_check(at_start >= 0.10 and at_start <= 0.15, "%s: the shadow covers %.1f %% of the screen's width at the start, expected 10 to 15" % [level, at_start * 100.0])
 	_check(at_finish >= 0.21 and at_finish <= 0.36, "%s: the shadow covers %.1f %% of the screen's width at the finish, expected 21 to 36" % [level, at_finish * 100.0])
 	print("%s: %d fleets, nearest ship %.1f m from the road's edge, shadow %.0f m across, %.1f %% of the width at the start and %.1f %% at the finish" % [level, fleets.size(), nearest, shadow, at_start * 100.0, at_finish * 100.0])
+
+func _check_grid(level: String, endless := false):
+	var game: Node = await _load(4, level, endless)
+	var run := "endless Grid" if endless else level
+	_check_no_bodies(game, run)
+	var city: Node = game.get_node("City")
+	# Where everything stands, [transform, data] each
+	var plan: Dictionary = _city.layout(minf(-400.0, game._env_end_z - 100.0))
+
+	# What the level draws is what the layout says
+	var drawn := {}
+	for node: MultiMeshInstance3D in city.find_children("*", "MultiMeshInstance3D", true, false):
+		var shader := _shader_name(node.multimesh.mesh.surface_get_material(0))
+		drawn[shader] = drawn.get(shader, 0) + node.multimesh.instance_count
+	var placed := {"grid_pyramid": plan.pyramids.size(), "grid_sign": plan.signs.size(), "grid_robot": plan.robots.size()}
+	_check(drawn == placed, "%s: the level draws %s, the layout places %s" % [run, drawn, placed])
+
+	var sides: Array = plan.pyramids.map(func(p: Array) -> float: return signf(p[0].origin.x - ROAD_MIDDLE))
+	_check(sides.size() >= 3, "%s: %d pyramids, expected 3 or more" % [run, sides.size()])
+	for i in range(1, sides.size()):
+		_check(sides[i] != sides[i - 1], "%s: pyramids %d and %d stand on the same side" % [run, i - 1, i])
+
+	# Corners of every block drawn, and of the rest where the layout puts it
+	var nearest_roof := -INF
+	var left_roof := -INF
+	for node: MeshInstance3D in city.get_node("Blocks").get_children():
+		for at: Vector3 in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			_check_clear(run, "a block", at)
+			if _outside(at.x) <= FALL_REACH:
+				nearest_roof = maxf(nearest_roof, at.y)
+			if at.x < ROAD_MIDDLE:
+				left_roof = maxf(left_roof, at.y)
+	_check(nearest_roof < CRASH_DEPTH, "%s: a roof beside the road stands at %.1f m, expected under %.0f" % [run, nearest_roof, CRASH_DEPTH])
+	_check(left_roof - GRID_GROUND <= 26.0, "%s: a block on the left is %.1f m tall, expected 26 at most" % [run, left_roof - GRID_GROUND])
+	for node: MeshInstance3D in city.get_node("Cables").get_children():
+		for at: Vector3 in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			_check_clear(run, "a cable", at)
+	var pyramid: AABB = _multi(city, "grid_pyramid").mesh.get_aabb()
+	for p: Array in plan.pyramids:
+		for i in 8:
+			_check_clear(run, "a pyramid", p[0] * pyramid.get_endpoint(i))
+
+	_check_grid_signs(run, plan)
+	_check_grid_robots(run, plan, _multi(city, "grid_robot").mesh.get_aabb(), game._camera.global_position.y)
+
+	var to_halo: Vector3 = (game._env.sky.sky_material as ShaderMaterial).get_shader_parameter("glow_dir")
+	_check_eye(run + " at the start", game, to_halo)
+	game._ship.frozen = true
+	game._ship.global_position.z = -3000.0 if endless else game._level_end_z + 20.0
+	await physics_frame
+	await physics_frame
+	_check_eye(run + " late in the track", game, to_halo)
+	if not endless:
+		game._start_finish()
+		game._ship._warp_tween.custom_step(2.2)
+		await physics_frame
+		await physics_frame
+		_check_eye(run + " as the ship warps out", game, to_halo)
+	print("%s: %d pyramids, %d signs, %d robots; roofs beside the road up to %.1f m, on the left %.1f m tall" % [run, plan.pyramids.size(), plan.signs.size(), plan.robots.size(), nearest_roof, left_roof - GRID_GROUND])
+
+func _multi(city: Node, shader: String) -> MultiMesh:
+	for node: MultiMeshInstance3D in city.find_children("*", "MultiMeshInstance3D", true, false):
+		if _shader_name(node.multimesh.mesh.surface_get_material(0)) == shader:
+			return node.multimesh
+	return null
+
+func _check_clear(run: String, what: String, at: Vector3):
+	_check(_outside(at.x) > 0.0 or at.y >= 24.0, "%s: %s reaches over the road at %s, expected 24 m up or more" % [run, what, at])
+
+func _check_grid_signs(run: String, plan: Dictionary):
+	var names: Array = plan.signs.map(func(s: Array) -> int: return int(s[1].r))
+	for row in GRID_NAMES.size():
+		_check(names.has(row), "%s: %s is on no sign" % [run, GRID_NAMES[row]])
+	_check(names.count(0) == plan.pyramids.size(), "%s: %d Tyrell signs for %d pyramids" % [run, names.count(0), plan.pyramids.size()])
+	for sign_at: Array in plan.signs:
+		var a: Transform3D = sign_at[0]
+		for corner: Vector3 in [Vector3(-0.5, -0.5, 0), Vector3(0.5, -0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(0.5, 0.5, 0)]:
+			_check_clear(run, "a sign", a * corner)
+		for away: float in [200.0, 160.0, 120.0, 80.0]:
+			var eye := Vector3(ROAD_MIDDLE, 4.0, a.origin.z + away)
+			for other: Array in plan.signs:
+				if other[0].origin.z > a.origin.z and eye.z - other[0].origin.z > 20.0:
+					_check(not _seen(a, eye).intersects(_seen(other[0], eye)), "%s: %s at z = %.0f hides %s at z = %.0f from %.0f m" % [
+						run, GRID_NAMES[int(other[1].r)], other[0].origin.z, GRID_NAMES[int(sign_at[1].r)], a.origin.z, away])
+		if int(sign_at[1].r) != 0:
+			for p: Array in plan.pyramids:
+				var before: float = a.origin.z - p[0].origin.z
+				_check(signf(a.origin.x - ROAD_MIDDLE) != signf(p[0].origin.x - ROAD_MIDDLE) or before < 46.0 or before > 150.0,
+					"%s: %s stands %.0f m before a pyramid" % [run, GRID_NAMES[int(sign_at[1].r)], before])
+
+# The part of the view a sign covers from eye, as tangents
+func _seen(sign_at: Transform3D, eye: Vector3) -> Rect2:
+	var corners: Array = [Vector3(-0.5, -0.5, 0), Vector3(0.5, 0.5, 0)].map(func(c: Vector3) -> Vector2:
+		var to := sign_at * c - eye
+		return Vector2(to.x, to.y) / -to.z)
+	return Rect2(corners[0], corners[1] - corners[0]).abs()
+
+func _check_grid_robots(run: String, plan: Dictionary, body: AABB, camera_y: float):
+	var loads := {}
+	var flyers: Array = []
+	for robot: Array in plan.robots:
+		var at: Transform3D = robot[0]
+		loads[int(robot[1].a) / 4] = true
+		# Its length and width come to the same in every way it turns
+		var half := maxf(body.end.x, maxf(body.end.z, -body.position.z)) * at.basis.get_scale().x
+		_check_clear(run, "a robot", at.origin + Vector3(half if at.origin.x < ROAD_MIDDLE else -half, 0, 0))
+		if int(robot[1].a) % 4 == FLIES:
+			if at.origin.x < ROAD_MIDDLE:
+				var top := at.origin.y + body.end.y * at.basis.get_scale().y
+				_check(top < camera_y, "%s: a robot on the left flies %.1f m up, above the camera at %.1f" % [run, top, camera_y])
+			for other: Array in flyers:
+				# Each flies from its place to as far ahead as its beat
+				var apart: Vector3 = at.origin - other[0].origin
+				if -apart.z < other[1].g and apart.z < robot[1].g:
+					_check(Vector2(apart.x, apart.y).length() >= 5.0, "%s: robots flying from z = %.0f and %.0f pass %.1f m apart" % [run, at.origin.z, other[0].origin.z, Vector2(apart.x, apart.y).length()])
+			flyers.append(robot)
+	for load_kind in LOADS.size():
+		_check(loads.has(load_kind), "%s: no robot carries %s" % [run, LOADS[load_kind]])
+	_check(not flyers.is_empty(), "%s: no robot flies" % run)
+
+func _check_eye(where: String, game: Node, to_halo: Vector3):
+	var eyes := game.find_children("*", "MeshInstance3D", true, false).filter(func(node: MeshInstance3D) -> bool: return _shader_name(node.get_active_material(0)) == "grid_eye")
+	_check(eyes.size() == 1, "%s: %d eyes, expected one" % [where, eyes.size()])
+	if eyes.size() != 1:
+		return
+	var to_eye: Vector3 = eyes[0].global_position - (game._camera as Camera3D).global_position
+	var left := rad_to_deg(atan2(-to_eye.x, -to_eye.z))
+	var up := rad_to_deg(asin(to_eye.normalized().y))
+	_check(absf(left - 9.5) <= 1.5 and absf(up - 8.0) <= 1.0, "%s: the eye is %.1f degrees left and %.1f up, expected 9.5 and 8" % [where, left, up])
+	_check(absf(to_eye.length() - 900.0) <= 10.0, "%s: the eye is %.0f m away, expected 900" % [where, to_eye.length()])
+	var apart := rad_to_deg(to_eye.angle_to(to_halo))
+	_check(apart <= 2.0, "%s: the sky glows %.1f degrees beside the eye, expected round it" % [where, apart])
 
 # The plants of a loaded Bloom level, kind -> [[transform, colour], ...], after
 # holding the scene to the garden's layout

@@ -5,6 +5,7 @@
 # Versioned so every machine packs the same pictures into the web build
 !/cockpit.png.import
 !/Backdrop/*.import
+!/Scripts/fx/*.import
 !/Sounds/*.import
 
 # Builds

@@ -28,9 +28,16 @@ const CRASH_SHAKE_M := 0.2
 const NEBULA_RING_TOWARD := Vector3(-0.27526, 0.05234, -0.95994)
 const NEBULA_RING_DISTANCE := 600.0
 
+# Toward The Grid's eye: 9.5 degrees left of the road and 8 degrees up, where
+# the cockpit's window frame leaves its name free and an upright phone shows
+# the whole ball. Its halo in the sky takes its place from here too.
+const GRID_EYE_TOWARD := Vector3(-0.16344, 0.13917, -0.97669)
+
 # theme -> sky colours, the direction of its glow lobe (toward the world's
 # light, as seen from the start of the track), the lobe's glow_power where the
-# sky shader's own spreads it too wide, and the haze colour
+# sky shader's own spreads it too wide, the haze colour, and how strongly
+# bright things bloom where that is not 0.8. The Grid has a sky shader of its
+# own, so no sky colours.
 const WORLDS := {
 	1: {"deep": Color(0.01, 0.0, 0.03), "cloud_a": Color(0.2, 0.06, 0.3), "cloud_b": Color(0.55, 0.18, 0.45),
 		"glow": Color(0.275, 0.11, 0.025), "glow_power": 10.0, "toward": NEBULA_RING_TOWARD, "haze": Color(0.1, 0.04, 0.16), "offset": Vector2(0.1, 0.0)},
@@ -38,8 +45,7 @@ const WORLDS := {
 		"glow": Color(0.9, 0.4, 0.08), "toward": Vector3(-129, 77, -600), "haze": Color(0.22, 0.08, 0.02), "offset": Vector2(0.4, 0.05)},
 	3: {"deep": Color(0.0, 0.008, 0.008), "cloud_a": Color(0.02, 0.1, 0.06), "cloud_b": Color(0.12, 0.04, 0.18),
 		"glow": Color(0.04, 0.16, 0.08), "toward": Vector3(21, 15, -350), "haze": Color(0.015, 0.05, 0.035), "offset": Vector2(0.7, 0.1)},
-	4: {"deep": Color(0.0, 0.004, 0.018), "cloud_a": Color(0.0, 0.06, 0.12), "cloud_b": Color(0.25, 0.03, 0.3),
-		"glow": Color(0.02, 0.13, 0.2), "toward": Vector3(-49, 52, -240), "haze": Color(0.0, 0.05, 0.09), "offset": Vector2(0.25, 0.15)},
+	4: {"haze": Color(0.06, 0.05, 0.085), "bloom": 0.5},
 	5: {"deep": Color(0.01, 0.008, 0.006), "cloud_a": Color(0.1, 0.07, 0.05), "cloud_b": Color(0.26, 0.12, 0.06),
 		"glow": Color(0.3, 0.2, 0.12), "toward": Vector3(131, 22, -900), "haze": Color(0.06, 0.045, 0.035), "offset": Vector2(0.55, 0.0)},
 	6: {"deep": Color(0.0, 0.02, 0.05), "cloud_a": Color(0.04, 0.24, 0.3), "cloud_b": Color(0.62, 0.18, 0.46),
@@ -119,9 +125,13 @@ static func dress_environment(env: Environment, theme: int):
 		return
 	var w: Dictionary = WORLDS[theme]
 	var sky := Sky.new()
-	sky.sky_material = _material("space_sky", {
-		"noise_tex": noise(), "col_deep": w.deep, "col_a": w.cloud_a, "col_b": w.cloud_b,
-		"glow_col": w.glow, "glow_dir": (w.toward as Vector3).normalized(), "offset": w.offset})
+	if theme == 4:
+		sky.sky_material = _material("grid_sky", {"noise_tex": noise(), "glow_dir": GRID_EYE_TOWARD,
+			"ball": asin(GridCity.EYE_RADIUS / GridCity.EYE_DISTANCE)})
+	else:
+		sky.sky_material = _material("space_sky", {
+			"noise_tex": noise(), "col_deep": w.deep, "col_a": w.cloud_a, "col_b": w.cloud_b,
+			"glow_col": w.glow, "glow_dir": (w.toward as Vector3).normalized(), "offset": w.offset})
 	if w.has("glow_power"):
 		sky.sky_material.set_shader_parameter("glow_power", w.glow_power)
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -143,7 +153,7 @@ static func dress_environment(env: Environment, theme: int):
 	env.fog_sky_affect = 0.0
 
 	# Only what is brighter than white spills light. Tonemapping stays linear.
-	env.glow_intensity = 0.8
+	env.glow_intensity = w.get("bloom", 0.8)
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 0.9
 	env.glow_hdr_scale = 2.0
@@ -217,7 +227,10 @@ static func bolt_material(col: Color, energy: float, width: float) -> ShaderMate
 	return _material("bolt", {"col": col, "energy": energy, "width": width})
 
 static func grid_floor_material() -> ShaderMaterial:
-	return _material("grid_floor")
+	var m := _material("grid_floor")
+	# After the road and the city, which hide most of it
+	m.render_priority = 2
+	return m
 
 # Sprite mesh for a MultiMesh of drifting lights; params are
 # drift_sprite.gdshader's uniforms
@@ -269,7 +282,7 @@ static func tile_material(theme: int, h: int, glow: float) -> ShaderMaterial:
 			params["detail_tex"] = _detail(4)
 			params["base_col"] = Color(0.05, 0.09, 0.13).lerp(Color(0.09, 0.06, 0.14), t)
 			params["trace_col"] = Color(0.12, 0.85, 1.0).lerp(Color(0.75, 0.3, 1.0), t * 0.5)
-			params["energy"] = glow * (0.85 + 0.55 * t)
+			params["energy"] = glow * (0.68 + 0.44 * t)
 		5:
 			params["detail_tex"] = _detail(5)
 			params["plate_col"] = Color(0.4, 0.31, 0.25).lerp(Color(0.55, 0.51, 0.46), t)
