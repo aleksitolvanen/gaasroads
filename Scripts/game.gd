@@ -80,6 +80,9 @@ var _cols := 10
 # Columns left of the standard ten. A wider level grows to both sides, so its
 # middle stays where theirs is, at x = 9.
 var _col0 := 0
+# Where a ship flies on The Bloom's wide levels, for the garden to grow
+# around; null on ten columns
+var _paths: LevelPaths
 # The blocks of a wide level's road waiting to be drawn as shared meshes
 var _road_parts := {}
 var _build_queue: Array = []
@@ -2203,11 +2206,13 @@ func _create_bloom_background():
 	var garden := Node3D.new()
 	garden.name = "Garden"
 	add_child(garden)
-	var mother := BloomGarden.build(garden, z_min, bloom_pos)
+	if _col0 > 0:
+		_paths = LevelPaths.new(_grid, _col0, TILE_SIZE, TILE_HEIGHT)
+	var mother := BloomGarden.build(garden, z_min, bloom_pos, _paths)
 	var halo := LevelFx.corona(330.0, {"col": Color(1.0, 0.5, 0.42), "inner": 0.08, "energy": 0.5, "rays": 0.7})
 	halo.position = bloom_pos + Vector3(0, 0, -30.0)
 	garden.add_child(halo)
-	garden.add_child(BloomGarden.butterflies(z_min))
+	garden.add_child(BloomGarden.butterflies(z_min, _paths))
 
 	# Drifting pollen in meadow colours: one MultiMesh, swayed by its shader
 	var motes := MultiMesh.new()
@@ -2220,9 +2225,9 @@ func _create_bloom_background():
 		var mx := rng.randf_range(-70.0, 90.0)
 		var my := rng.randf_range(-15.0, 45.0)
 		var mz := rng.randf_range(z_min - 60.0, 20.0)
-		if mx > -8.0 and mx < 28.0 and my < 10.0:
-			my += 24.0
-		motes.set_instance_transform(i, Transform3D(Basis(), Vector3(mx, my, mz)))
+		var mote := Vector3(mx, my, mz)
+		mote.y = BloomGarden.drift_height(mote, _paths)
+		motes.set_instance_transform(i, Transform3D(Basis(), mote))
 		motes.set_instance_color(i, pollen[i % pollen.size()])
 	var motes_mi := MultiMeshInstance3D.new()
 	motes_mi.multimesh = motes
@@ -2236,6 +2241,7 @@ func _create_bloom_background():
 	for i in 70:
 		var fside := -1.0 if rng.randf() < 0.5 else 1.0
 		var pos := Vector3(9.0 + fside * rng.randf_range(30.0, 70.0), rng.randf_range(-8.0, 24.0), rng.randf_range(z_min, -20.0))
+		pos.y = BloomGarden.drift_height(pos, _paths)
 		flies.set_instance_transform(i, Transform3D(Basis(), pos))
 	var flies_mi := MultiMeshInstance3D.new()
 	flies_mi.multimesh = flies

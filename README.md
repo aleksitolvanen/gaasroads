@@ -21,6 +21,8 @@ https://tolvanen.dev/gaasroads/
 - Parallax, one more track in Solar Burn: 652 rows whose road splits in a wide
   Y, up to 92 m from edge to edge, with a fast, hard way on the left and an
   easier one on the right, and becomes one road again before the finish
+- Blossom, the medium track of The Bloom, is 62 m wide: the ship flies in between
+  the big flowers, and the road splits around a giant daisy
 - PROCEDURAL, your own track: length up to 1000 rows or Endless, height,
   tunnels, narrow parts, theme, gaps, lane tunnels and sharpness. An endless
   run gets harder as it goes and keeps one best distance; its scenery ends at

@@ -26,6 +26,7 @@ var _c := PackedColorArray()
 var _uv := PackedVector2Array()
 var _uv2 := PackedVector2Array()
 var _i := PackedInt32Array()
+var _head_from := 0
 
 func _add(p: Vector3, n: Vector3, col: Color, uv: Vector2, w: float):
 	_p.append(xf * p)
@@ -264,6 +265,24 @@ func outline() -> PackedVector2Array:
 	for i in _p.size():
 		flat[i] = Vector2(_p[i].x, _p[i].z)
 	return Geometry2D.convex_hull(flat)
+
+# What is added from here on is the plant's head
+func start_head():
+	_head_from = _p.size()
+
+# How far the head and the leaves reach from the plant's axis, which is every
+# part but the stalk, and the lowest and highest point of the head
+func head_extent(stalk_pattern: float) -> Vector3:
+	var reach := 0.0
+	var low := INF
+	var high := -INF
+	for i in _p.size():
+		if _uv2[i].y != stalk_pattern:
+			reach = maxf(reach, Vector2(_p[i].x, _p[i].z).length())
+		if i >= _head_from:
+			low = minf(low, _p[i].y)
+			high = maxf(high, _p[i].y)
+	return Vector3(reach, low, high)
 
 func commit(material: Material) -> ArrayMesh:
 	var arrays := []

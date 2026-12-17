@@ -192,8 +192,21 @@ part of a plant within 6 m of the road's side, its sway in the wind included;
 vine arches 190 to 250 m apart that cross the road 25 m or more above the
 tallest tile; every stem reaching 62 m below the road, where the shader has
 thinned it to nothing; islands, butterflies, coloured pollen and one flower
-behind the finish; and no other mesh, so no floor. In all four worlds only the
-track and the ship may be collision bodies.
+behind the finish; and no other mesh, so no floor. Bud's garden is also pinned
+to its sums as they were before any garden grew between paths: a change made
+for a wide level must not move a ten-column level's plants. In all four worlds
+only the track and the ship may be collision bodies.
+
+Blossom is wider than ten columns, and there the garden grows between the paths,
+the jumps and both ways of the fork included. The test works the paths out from
+the level file and its own list of jumps, and checks that no part of a plant,
+its sway included, comes within 3 m of a path anywhere from the path's height to
+5 m above it; that every head less than 6 m from a path stays 3 m clear of it
+and hangs 5 m or more above it or stands wholly below it; that a ship at full
+speed never flies more than two seconds without such a flower beside it; that
+one daisy of about 33 m stands in the middle of the fork, its heart 15 m up; and
+that vine arches, butterflies and drifting lights keep clear of the paths. After
+moving a platform of Blossom, correct the test's `BLOSSOM_JUMPS`.
 
     godot --headless --audio-driver Dummy --path . -s tests/test_scenery.gd
 
@@ -324,13 +337,14 @@ Pass: `LEVEL CATALOG OK`, exit code 0.
 ### 4b. Wide levels — `tests/test_wide_level.gd`, `tests/test_solve_wide.py`
 
 A level whose road forks is wider than ten columns. `test_wide_level.gd` loads
-Parallax and Transit in the game and compares both with their files, tile for
-tile: where the ship can land, and what is drawn. Parallax's road must take at
-most 40 meshes; Transit keeps one for each block. It also checks that the
-finish gate stands on the last row, that Solar Burn's star and its light stand
-38 m further out over Parallax and where they always were over Transit, and
-that a ten-column track with blank columns on both sides has the same road and
-bores and the same Wormhole teleport as without them.
+Parallax, Blossom and Transit in the game and compares them with their files,
+tile for tile: where the ship can land, and what is drawn. The roads of Parallax
+and Blossom must take at most 40 meshes each; Transit, ten columns wide, keeps
+one for each block. It also checks that the finish gate stands on the last row,
+that Solar Burn's star and its light stand 38 m further out over Parallax and
+where they always were over Transit, and that a ten-column track with blank
+columns on both sides has the same road and bores and the same Wormhole teleport
+as without them.
 
     godot --headless --path . -s tests/test_wide_level.gd
 
@@ -387,26 +401,26 @@ tiles left out. Each run prints its own line and both must say `COMPLETABLE`.
 `--tape` and `--dump-trace` write one file, so on such a level they need
 `--way`.
 
-Expected: all 31 authored levels report `COMPLETABLE`, Parallax once for each
-way, and the whole run takes about ten minutes. The six short levels, of up to
-262 rows, take about three seconds or less each, but `bloom_bud` about 6 s and
-`dark_accretion` about 30 s.
+Expected: all 31 authored levels report `COMPLETABLE`, Parallax and Blossom once
+for each way, and the whole run takes about eleven minutes. The six short
+levels, of up to 262 rows, take about three seconds or less each, but
+`bloom_bud` about 6 s and `dark_accretion` about 30 s.
 
 **Medium and long levels**: in every group the second track is 445 to 491 rows
 long, the third 435 to 500, the fourth 611 to 689 and the last 858 to 975. A
 level of more than 400 rows is searched with a decision every 250 ms and a 300
 s budget, the same as `--k 15 --budget 300`; either flag still sets its own
 half. At 50 ms decisions and 60 s the search runs out of its limits before the
-goal on `grid_bitstream` and `bloom_blossom` of the medium levels and on
-`solar_perihelion`, `dark_event_horizon` and `bloom_dandelion_clock` of the
-long ones. A tape found at 15 ticks per input is also a run at 3 ticks, since
-each of its inputs is five 3-tick inputs in a row. Search times of the second
-levels: `nebula_refrain`, `solar_skip_entry`, `grid_crosstalk` and
-`wreck_anchor_chain` up to 4 s, `dark_slingshot` 20 to 25 s and `bloom_tendril`
-25 to 35 s. Of the medium levels: `nebula_interlude`, `grid_bitstream` and
-`wreck_salvage` 1 to 5 s, `bloom_blossom` about 25 s, `dark_photon_ring` 50 s
-and `solar_transit` 65 s. Of the long ones: `nebula_cadence` about 5 s,
-`solar_perihelion` 13 s, `dark_event_horizon` 90 s, `grid_overclock` 7 s,
+goal on `grid_bitstream` of the medium levels and on `solar_perihelion`,
+`dark_event_horizon` and `bloom_dandelion_clock` of the long ones. A tape found
+at 15 ticks per input is also a run at 3 ticks, since each of its inputs is
+five 3-tick inputs in a row. Search times of the second levels:
+`nebula_refrain`, `solar_skip_entry`, `grid_crosstalk` and `wreck_anchor_chain`
+up to 4 s, `dark_slingshot` 20 to 25 s and `bloom_tendril` 25 to 35 s. Of the
+medium levels: `nebula_interlude`, `grid_bitstream` and `wreck_salvage` 1 to 5
+s, `dark_photon_ring` 50 s, `solar_transit` 65 s, and `bloom_blossom` 40 s for
+its left way and 25 s for its right. Of the long ones: `nebula_cadence` about 5
+s, `solar_perihelion` 13 s, `dark_event_horizon` 90 s, `grid_overclock` 7 s,
 `wreck_breakers_yard` 2 s and `bloom_dandelion_clock` 45 s. Of the fourth
 levels: `wreck_list_to_port` 1 s, `nebula_syncopation` 4 s, `solar_eclipse` 3
 to 7 s, `grid_stack_overflow` 9 to 13 s, `bloom_fairy_ring` 37 to 46 s and
@@ -453,7 +467,7 @@ against the extracted SkyRoads roads (`tests/skyroads/`, local only). The
 headline metric is the *dull run*: consecutive wide, flat, unfragmented,
 unchanged rows — long dull runs are the boring stretches.
 It reads ten columns, so its numbers say nothing about a wider level such as
-Parallax.
+Parallax or Blossom.
 
     godot --headless --path . -s tests/dump_tracks.gd
     python analyze_levels.py "tests/samples/*.txt" --summary
@@ -544,9 +558,9 @@ Pass: `PACK OK`, exit code 0.
 
 Thirty-one levels, listed in the menu easiest first. Each world has a short
 one, an easy to medium one, a medium one, a medium to hard one and a long one,
-and Solar Burn also has Parallax, the only one whose road forks in a wide Y.
-All are drawn by hand and none has a seed, so nothing regenerates them — edit
-the text files directly and never overwrite them with generator output.
+and Solar Burn also has Parallax. The roads of Parallax and Blossom fork in a
+wide Y. All are drawn by hand and none has a seed, so nothing regenerates them —
+edit the text files directly and never overwrite them with generator output.
 
 | File | Track | Rows | What it asks of the player |
 |---|---|---|---|
@@ -578,7 +592,7 @@ the text files directly and never overwrite them with generator output.
 | `Levels/wreck_breakers_yard.txt` | The Graveyard 5, Breaker's Yard | 858 | short, sharp hops under heavy gravity that keep the speed up: over ribs across the deck and holes in it, up onto hull plates and off them, from beam to beam and across plates at three heights; every section but the last can be flown at full throttle |
 | `Levels/bloom_bud.txt` | The Bloom 1, Bud | 250 | a jump that floats for two seconds: jump early, watch the shadow, and land on a long meadow |
 | `Levels/bloom_tendril.txt` | The Bloom 2, Tendril | 445 | vines that curl toward the next leaf: stay in the turn at takeoff and the glide carries on the same way |
-| `Levels/bloom_blossom.txt` | The Bloom 3, Blossom | 500 | pods at different heights and sides: a pod above comes sooner, a pod below later, and the throttle in the air trims the glide |
+| `Levels/bloom_blossom.txt` | The Bloom 3, Blossom | 500 | a way between the big flowers, 62 m from edge to edge: aim each jump far to one side, onto a pod above that comes sooner or one below that comes later, and choose a way around a giant daisy |
 | `Levels/bloom_fairy_ring.txt` | The Bloom 4, Fairy Ring | 682 | two ways on from every high cap: roll off and drop to the cap below, or leap over it to the next |
 | `Levels/bloom_dandelion_clock.txt` | The Bloom 5, Dandelion Clock | 899 | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
 
@@ -600,8 +614,8 @@ three rows cut from both ends of each platform.
 
 A medium level has five to seven sections. One of them has no jumps, a place
 to breathe, and one is a fork whose two ways both lead on. Its shortest
-landings are 6 to 8 rows, and every section still has a run with two or three
-rows cut from both ends of each platform.
+landings are 6 to 8 rows, 12 in Blossom, and every section still has a run with
+two or three rows cut from both ends of each platform.
 
 A medium to hard level, the fourth in its world, has seven to nine sections.
 It starts about as hard as the third level and goes toward the last. One
@@ -626,17 +640,23 @@ of a tower nine tiles tall, and the two ways part in long bends without a jump.
 They meet again at row 446, and one road with six jumps leads to the gate. The
 left way has ten jumps of its own and the right way seven.
 
+Blossom opens with a calm bend and five jumps that swing out to the left, climb
+and come back. A slalom of 93 rows without a jump follows, and at the jump from row 293
+the road splits around the giant daisy. Both ways have three jumps and are
+equally long. They meet at row 367, and one road with another calm bend and
+three jumps leads to the gate.
+
 After editing one, rerun the solver on it, the straight-part check (step 5a)
 and the tape replay (step 8).
 
 For a level of more than 400 rows the tape replay says less. At 15 ticks per
 input its 50 compared entries span 12.5 s instead of 2.5 s, far enough for the
 open-loop drift step 8 describes. It passes on all six short levels, on
-`nebula_interlude`, `solar_transit`, `bloom_blossom`, `nebula_cadence`,
-`grid_overclock`, `wreck_breakers_yard`, `bloom_dandelion_clock`,
-`grid_crosstalk`, `grid_stack_overflow`, `nebula_refrain`, `solar_skip_entry`,
-`solar_eclipse`, `wreck_list_to_port`, `bloom_tendril`, `bloom_fairy_ring` and
-both ways of `solar_parallax`, and fails on `dark_photon_ring`,
+`nebula_interlude`, `solar_transit`, `nebula_cadence`, `grid_overclock`,
+`wreck_breakers_yard`, `bloom_dandelion_clock`, `grid_crosstalk`,
+`grid_stack_overflow`, `nebula_refrain`, `solar_skip_entry`, `solar_eclipse`,
+`wreck_list_to_port`, `bloom_tendril`, `bloom_fairy_ring` and both ways of
+`solar_parallax` and `bloom_blossom`, and fails on `dark_photon_ring`,
 `grid_bitstream`, `wreck_salvage`, `dark_event_horizon`, `solar_perihelion`,
 `nebula_syncopation`, `dark_slingshot`, `dark_lagrange_point` and
 `wreck_anchor_chain`, where the solver's run leans on moves the game does not
@@ -646,8 +666,8 @@ from the solver's run, not from the level; `dark_photon_ring`,
 `wreck_salvage`, `nebula_syncopation`, `dark_lagrange_point` and
 `wreck_anchor_chain` pass with a tape found at `--k 3`, `grid_bitstream` with
 one found at `--k 5` and `dark_slingshot` with one found at `--k 12`. When
-the levels were added, and again when Cadence, Overclock and Breaker's Yard
-were changed, each was flown from the menu to the finish in the real game by a
+the levels were added, and again when Cadence, Overclock, Breaker's Yard and
+Blossom were changed, each was flown to the finish in the real game by a
 scripted pilot that corrects speed and line toward a planned run. That pilot is
 not part of this repository, so after editing a level, play it.
 
@@ -668,6 +688,10 @@ not part of this repository, so after editing a level, play it.
    the marks and the solver needs them. A marked tile cannot have a tunnel. A
    level has at most one fork of this kind, and its road must be one again
    before the last row, where the finish gate stands.
+
+   Scenery beside a wider level: The Bloom's garden grows around its paths by
+   itself (`Scripts/level_paths.gd`), and Solar Burn's star moves out. The other
+   worlds still place theirs for ten columns.
 2. Add `{"id": "<id>", "name": "<name on screen>"}` to the world's `tracks` in
    `GROUPS` (`Scripts/main_menu.gd`), at its place in play order, easiest
    first. The file and the saved record are both named `<prefix>_<id>`. Pick
