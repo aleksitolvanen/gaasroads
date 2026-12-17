@@ -12,7 +12,9 @@ const GROUPS := [
 		"prefix": "grid", "theme": 4, "kind": "tracks",
 		"tracks": [
 			{"id": "bootstrap", "name": "Bootstrap"},
+			{"id": "crosstalk", "name": "Crosstalk"},
 			{"id": "bitstream", "name": "Bitstream"},
+			{"id": "stack_overflow", "name": "Stack Overflow"},
 			{"id": "overclock", "name": "Overclock"},
 		],
 	},
@@ -23,7 +25,9 @@ const GROUPS := [
 		"prefix": "nebula", "theme": 1, "kind": "tracks",
 		"tracks": [
 			{"id": "prelude", "name": "Prelude"},
+			{"id": "refrain", "name": "Refrain"},
 			{"id": "interlude", "name": "Interlude"},
+			{"id": "syncopation", "name": "Syncopation"},
 			{"id": "cadence", "name": "Cadence"},
 		],
 	},
@@ -34,7 +38,9 @@ const GROUPS := [
 		"prefix": "solar", "theme": 2, "kind": "tracks",
 		"tracks": [
 			{"id": "aphelion", "name": "Aphelion"},
+			{"id": "skip_entry", "name": "Skip Entry"},
 			{"id": "transit", "name": "Transit"},
+			{"id": "eclipse", "name": "Eclipse"},
 			{"id": "parallax", "name": "Parallax"},
 			{"id": "perihelion", "name": "Perihelion"},
 		],
@@ -46,7 +52,9 @@ const GROUPS := [
 		"prefix": "dark", "theme": 3, "kind": "tracks",
 		"tracks": [
 			{"id": "accretion", "name": "Accretion"},
+			{"id": "slingshot", "name": "Slingshot"},
 			{"id": "photon_ring", "name": "Photon Ring"},
+			{"id": "lagrange_point", "name": "Lagrange Point"},
 			{"id": "event_horizon", "name": "Event Horizon"},
 		],
 	},
@@ -57,7 +65,9 @@ const GROUPS := [
 		"prefix": "wreck", "theme": 5, "kind": "tracks",
 		"tracks": [
 			{"id": "flotsam", "name": "Flotsam"},
+			{"id": "anchor_chain", "name": "Anchor Chain"},
 			{"id": "salvage", "name": "Salvage"},
+			{"id": "list_to_port", "name": "List to Port"},
 			{"id": "breakers_yard", "name": "Breaker's Yard"},
 		],
 	},
@@ -68,7 +78,9 @@ const GROUPS := [
 		"prefix": "bloom", "theme": 6, "kind": "tracks",
 		"tracks": [
 			{"id": "bud", "name": "Bud"},
+			{"id": "tendril", "name": "Tendril"},
 			{"id": "blossom", "name": "Blossom"},
+			{"id": "fairy_ring", "name": "Fairy Ring"},
 			{"id": "dandelion_clock", "name": "Dandelion Clock"},
 		],
 	},

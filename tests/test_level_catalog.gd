@@ -8,10 +8,10 @@
 # Pass: "LEVEL CATALOG OK", exit code 0.
 extends SceneTree
 
-# The owner asked for three levels in every world, easiest first, and later for
-# one more in Solar Burn, whose road forks. Another level in a world is a new
-# decision, and that world's number changes with it.
-const LEVELS := {"THE GRID": 3, "NEBULA RUN": 3, "SOLAR BURN": 4, "DARK MATTER": 3, "THE GRAVEYARD": 3, "THE BLOOM": 3}
+# The owner asked for three levels in every world, easiest first, then for one more
+# in Solar Burn, whose road forks, and for a second and a fourth in every world.
+# Another level in a world is a new decision, and that world's number changes with it.
+const LEVELS := {"THE GRID": 5, "NEBULA RUN": 5, "SOLAR BURN": 6, "DARK MATTER": 5, "THE GRAVEYARD": 5, "THE BLOOM": 5}
 
 func _initialize():
 	var fails := 0

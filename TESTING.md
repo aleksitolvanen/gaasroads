@@ -87,7 +87,7 @@ covers the window unsquashed at every size and holds still with reduced motion
 (it moves otherwise), that it is the blue black hole, and that the controls
 screen draws one copy of it. With
 `GameState.touch_active` it lays the phone menu out at 18 phone page sizes,
-with five levels a world, once with the full-screen button and once with the
+with the game's own levels, once with the full-screen button and once with the
 home-screen line: all names share the height, the levels stand on the right in
 one column (two for more than five rows), nothing needs scrolling, there is no
 Back button and no text is under 12 points. It does the same at seven upright
@@ -180,8 +180,8 @@ late in the track and while the ship warps out at the finish; the lamp shining
 from the ring and the sky glowing toward it, all three from
 `LevelFx.NEBULA_RING_TOWARD`. In Solar Burn: one node of arches on the
 sun, drawn once, at the sun's own centre and sized to its radius, so a level
-that moves the sun keeps them on it. In Dark Matter: a fleet every 400 m
-from 200 m in, on alternate sides, the first on the right (1, 2 and 4 fleets);
+that moves the sun keeps them on it. In Dark Matter: a fleet every 400 m from
+200 m in, on alternate sides, the first on the right (1, 2, 2, 3 and 4 fleets);
 each one dreadnought, four cruisers and two collectors, 74 to 96 m from the
 road's middle and 2 to 20 m above the road; no ship within 15 m of the road's
 edge at any point of its drift; the black hole 900 m behind the finish, its
@@ -314,7 +314,7 @@ reports its real length (`PERF MONITOR OK`).
 
 The menu's list and `Levels/` hold the same levels: every listed level has its
 file, every file is listed, no two entries share a name to save under, each
-world lists as many levels as was asked for (four in Solar Burn, three in every
+world lists as many levels as was asked for (six in Solar Burn, five in every
 other), and the worlds stand in the order asked for, The Grid first.
 
     godot --headless --path . -s tests/test_level_catalog.gd
@@ -387,25 +387,30 @@ tiles left out. Each run prints its own line and both must say `COMPLETABLE`.
 `--tape` and `--dump-trace` write one file, so on such a level they need
 `--way`.
 
-Expected: all 19 authored levels report `COMPLETABLE`, Parallax once for each
-way, and the whole run takes about six and a half minutes. The six short
-levels, of up to 262 rows, take about three seconds or less each, but `bloom_bud` about
-6 s and `dark_accretion` about 30 s.
+Expected: all 31 authored levels report `COMPLETABLE`, Parallax once for each
+way, and the whole run takes about ten minutes. The six short levels, of up to
+262 rows, take about three seconds or less each, but `bloom_bud` about 6 s and
+`dark_accretion` about 30 s.
 
-**Medium and long levels**: the second track of each group is 435 to 500 rows
-long and the third 858 to 975. A level of more than 400 rows is searched with
-a decision every 250 ms and a 300 s budget, the same as `--k 15 --budget 300`;
-either flag still sets its own half. At 50 ms decisions and 60 s the search
-runs out of its limits before the goal on `grid_bitstream` and
-`bloom_blossom` of the medium levels and on `solar_perihelion`,
-`dark_event_horizon` and `bloom_dandelion_clock` of the long ones. A tape
-found at 15 ticks per input is also a run at 3 ticks, since each of its inputs
-is five 3-tick inputs in a row. Search times of the medium levels:
-`nebula_interlude`, `grid_bitstream` and `wreck_salvage` 1 to 5 s,
-`bloom_blossom` about 25 s, `dark_photon_ring` 50 s and `solar_transit` 65 s.
-Of the long ones: `nebula_cadence` about 5 s, `solar_perihelion` 13 s,
-`dark_event_horizon` 90 s, `grid_overclock` 7 s, `wreck_breakers_yard` 2 s and
-`bloom_dandelion_clock` 45 s. `solar_parallax`, between the two in length,
+**Medium and long levels**: in every group the second track is 445 to 491 rows
+long, the third 435 to 500, the fourth 611 to 689 and the last 858 to 975. A
+level of more than 400 rows is searched with a decision every 250 ms and a 300
+s budget, the same as `--k 15 --budget 300`; either flag still sets its own
+half. At 50 ms decisions and 60 s the search runs out of its limits before the
+goal on `grid_bitstream` and `bloom_blossom` of the medium levels and on
+`solar_perihelion`, `dark_event_horizon` and `bloom_dandelion_clock` of the
+long ones. A tape found at 15 ticks per input is also a run at 3 ticks, since
+each of its inputs is five 3-tick inputs in a row. Search times of the second
+levels: `nebula_refrain`, `solar_skip_entry`, `grid_crosstalk` and
+`wreck_anchor_chain` up to 4 s, `dark_slingshot` 20 to 25 s and `bloom_tendril`
+25 to 35 s. Of the medium levels: `nebula_interlude`, `grid_bitstream` and
+`wreck_salvage` 1 to 5 s, `bloom_blossom` about 25 s, `dark_photon_ring` 50 s
+and `solar_transit` 65 s. Of the long ones: `nebula_cadence` about 5 s,
+`solar_perihelion` 13 s, `dark_event_horizon` 90 s, `grid_overclock` 7 s,
+`wreck_breakers_yard` 2 s and `bloom_dandelion_clock` 45 s. Of the fourth
+levels: `wreck_list_to_port` 1 s, `nebula_syncopation` 4 s, `solar_eclipse` 3
+to 7 s, `grid_stack_overflow` 9 to 13 s, `bloom_fairy_ring` 37 to 46 s and
+`dark_lagrange_point` 65 to 87 s. `solar_parallax`, as long as a fourth level,
 takes 25 s for its left way and 15 s for its right.
 
 **Caveats**: routes that need deep movement tech (bounce chains, coyote-delay
@@ -428,8 +433,8 @@ physics.
 
 `--all S` lists every part of `S` seconds or more, and `--limit S` sets the
 length that fails. Expected: no level over the limit of 13 s, exit code 0, in
-about four seconds. The longest part is 12.9 s, on the right way of Parallax;
-the other levels stay within about 11 s.
+about five seconds. The longest part is 12.9 s, on the right way of Parallax;
+the other levels stay within about 12 s.
 
 It finds a line a player could hold, not every trick: a part that only a jump
 from the top of a landing bounce joins up is not found.
@@ -537,35 +542,47 @@ Pass: `PACK OK`, exit code 0.
 
 ## The authored levels
 
-Nineteen levels, listed in the menu easiest first: a short one, a medium one
-and a long one in each world, and in Solar Burn also Parallax, the only one
-whose road forks in a wide Y. All are drawn by hand and none has a
-seed, so nothing regenerates them — edit the text files directly and never
-overwrite them with generator output.
+Thirty-one levels, listed in the menu easiest first. Each world has a short
+one, an easy to medium one, a medium one, a medium to hard one and a long one,
+and Solar Burn also has Parallax, the only one whose road forks in a wide Y.
+All are drawn by hand and none has a seed, so nothing regenerates them — edit
+the text files directly and never overwrite them with generator output.
 
 | File | Track | Rows | What it asks of the player |
 |---|---|---|---|
 | `Levels/nebula_prelude.txt` | Nebula Run 1, Prelude | 225 | one hop at a time on wide pads that lie to one side and the other: how far a jump carries, a step up, a step aside, then three hops in a row |
-| `Levels/nebula_interlude.txt` | Nebula Run 2, Interlude | 435 | pads that step aside, climb and drop, so no two hops in a row are the same |
-| `Levels/nebula_cadence.txt` | Nebula Run 3, Cadence | 885 | rhythm and direction: held Space jumps on every landing, so the pads set the beat, and the arrow held at takeoff picks the next pad as the pads change sides, climb, sweep across three lanes and run in two broken lines |
+| `Levels/nebula_refrain.txt` | Nebula Run 2, Refrain | 464 | one figure of three hops, on, up and down, that comes back seven times with one thing in it changed |
+| `Levels/nebula_interlude.txt` | Nebula Run 3, Interlude | 435 | pads that step aside, climb and drop, so no two hops in a row are the same |
+| `Levels/nebula_syncopation.txt` | Nebula Run 4, Syncopation | 689 | a beat that swings: a quick hop up and a long hop down, which then change places and change sides |
+| `Levels/nebula_cadence.txt` | Nebula Run 5, Cadence | 885 | rhythm and direction: held Space jumps on every landing, so the pads set the beat, and the arrow held at takeoff picks the next pad as the pads change sides, climb, sweep across three lanes and run in two broken lines |
 | `Levels/solar_aphelion.txt` | Solar Burn 1, Aphelion | 258 | long, high jumps between bends: an early jump for a wall six tiles tall, and a jump from the top that flies a long way |
-| `Levels/solar_transit.txt` | Solar Burn 2, Transit | 489 | the height of the next top sets how far a jump goes: a high top comes sooner, a low one later. Between two jumps a slalom past posts |
-| `Levels/solar_parallax.txt` | Solar Burn 3, Parallax | 652 | a choice: the road splits into two ways, up to 92 m from edge to edge, that meet again before the finish. The left way is harder and about 1.8 s faster |
-| `Levels/solar_perihelion.txt` | Solar Burn 4, Perihelion | 860 | a slalom of 60 rows without a jump, then height as timing: walls up to eight tiles tall want an early jump, towers stand to one side and the other, and every drop ends in a bounce to jump from |
+| `Levels/solar_skip_entry.txt` | Solar Burn 2, Skip Entry | 491 | a hard landing that bounces the ship on by itself, so one jump carries it over two gaps |
+| `Levels/solar_transit.txt` | Solar Burn 3, Transit | 489 | the height of the next top sets how far a jump goes: a high top comes sooner, a low one later. Between two jumps a slalom past posts |
+| `Levels/solar_eclipse.txt` | Solar Burn 4, Eclipse | 611 | walls that hide the road behind them: fly over each one and land in its shadow |
+| `Levels/solar_parallax.txt` | Solar Burn 5, Parallax | 652 | a choice: the road splits into two ways, up to 92 m from edge to edge, that meet again before the finish. The left way is harder and about 1.8 s faster |
+| `Levels/solar_perihelion.txt` | Solar Burn 6, Perihelion | 860 | a slalom of 60 rows without a jump, then height as timing: walls up to eight tiles tall want an early jump, towers stand to one side and the other, and every drop ends in a bounce to jump from |
 | `Levels/dark_accretion.txt` | Dark Matter 1, Accretion | 246 | a bore as a doorway one tile wide: line up early, drive through, and it aims the next jump |
-| `Levels/dark_photon_ring.txt` | Dark Matter 2, Photon Ring | 500 | a road that weaves between posts, bores that set the line and pods that break a glide in two: aim, float, touch down, float again |
-| `Levels/dark_event_horizon.txt` | Dark Matter 3, Event Horizon | 975 | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
+| `Levels/dark_slingshot.txt` | Dark Matter 2, Slingshot | 454 | climbs step by step and a leap off the top: the higher the start, the further the fall carries |
+| `Levels/dark_photon_ring.txt` | Dark Matter 3, Photon Ring | 500 | a road that weaves between posts, bores that set the line and pods that break a glide in two: aim, float, touch down, float again |
+| `Levels/dark_lagrange_point.txt` | Dark Matter 4, Lagrange Point | 667 | two roads, one at each edge, and neither goes all the way: every other glide crosses over |
+| `Levels/dark_event_horizon.txt` | Dark Matter 5, Event Horizon | 975 | precision: a bore lets through only a ship that is lined up and settled, and a glide of 14 to 22 rows onto a small pod follows it |
 | `Levels/grid_bootstrap.txt` | The Grid 1, Bootstrap | 262 | a lane that bends from one side to the other: stay on it, hop its holes, and try one hop across to the next lane |
-| `Levels/grid_bitstream.txt` | The Grid 2, Bitstream | 496 | lanes that end and start again on the other side: hold the turn at takeoff and time each jump |
-| `Levels/grid_overclock.txt` | The Grid 3, Overclock | 858 | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at, and one bend to steer along instead of a jump |
+| `Levels/grid_crosstalk.txt` | The Grid 2, Crosstalk | 473 | two lanes side by side: hop across before yours ends, while the stretch they share gets shorter |
+| `Levels/grid_bitstream.txt` | The Grid 3, Bitstream | 496 | lanes that end and start again on the other side: hold the turn at takeoff and time each jump |
+| `Levels/grid_stack_overflow.txt` | The Grid 4, Stack Overflow | 681 | lanes that climb as they swap sides, then one long drop back across |
+| `Levels/grid_overclock.txt` | The Grid 5, Overclock | 858 | speed chosen by the gap: one-tile rails whose spacing, side and height set the speed to fly at, and one bend to steer along instead of a jump |
 | `Levels/wreck_flotsam.txt` | The Graveyard 1, Flotsam | 225 | loose hull plates at different heights and two ribs across the deck: hop up, hop down, hop over |
-| `Levels/wreck_salvage.txt` | The Graveyard 2, Salvage | 477 | ribs to hop, plates to climb and beams that swap sides: read each one on landing and jump again before the speed goes |
-| `Levels/wreck_breakers_yard.txt` | The Graveyard 3, Breaker's Yard | 858 | short, sharp hops under heavy gravity that keep the speed up: over ribs across the deck and holes in it, up onto hull plates and off them, from beam to beam and across plates at three heights; every section but the last can be flown at full throttle |
+| `Levels/wreck_anchor_chain.txt` | The Graveyard 2, Anchor Chain | 457 | links that lie long and thin, then short and wide: the thin ones want aim, the wide ones timing |
+| `Levels/wreck_salvage.txt` | The Graveyard 3, Salvage | 477 | ribs to hop, plates to climb and beams that swap sides: read each one on landing and jump again before the speed goes |
+| `Levels/wreck_list_to_port.txt` | The Graveyard 4, List to Port | 653 | plates that lie askew: the side the ship leaves from decides how far it has to fly |
+| `Levels/wreck_breakers_yard.txt` | The Graveyard 5, Breaker's Yard | 858 | short, sharp hops under heavy gravity that keep the speed up: over ribs across the deck and holes in it, up onto hull plates and off them, from beam to beam and across plates at three heights; every section but the last can be flown at full throttle |
 | `Levels/bloom_bud.txt` | The Bloom 1, Bud | 250 | a jump that floats for two seconds: jump early, watch the shadow, and land on a long meadow |
-| `Levels/bloom_blossom.txt` | The Bloom 2, Blossom | 500 | pods at different heights and sides: a pod above comes sooner, a pod below later, and the throttle in the air trims the glide |
-| `Levels/bloom_dandelion_clock.txt` | The Bloom 3, Dandelion Clock | 899 | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
+| `Levels/bloom_tendril.txt` | The Bloom 2, Tendril | 445 | vines that curl toward the next leaf: stay in the turn at takeoff and the glide carries on the same way |
+| `Levels/bloom_blossom.txt` | The Bloom 3, Blossom | 500 | pods at different heights and sides: a pod above comes sooner, a pod below later, and the throttle in the air trims the glide |
+| `Levels/bloom_fairy_ring.txt` | The Bloom 4, Fairy Ring | 682 | two ways on from every high cap: roll off and drop to the cap below, or leap over it to the next |
+| `Levels/bloom_dandelion_clock.txt` | The Bloom 5, Dandelion Clock | 899 | two-second glides onto pods four to six rows long, where the throttle in the air picks the landing spot |
 
-All nineteen are mostly jumping, with jumps that differ from one to the next,
+All thirty-one are mostly jumping, with jumps that differ from one to the next,
 places to breathe, and nothing that makes the player slow down for long. None
 can be flown straight ahead for long either: the road bends, swings from side
 to side or narrows, and a few parts are a slalom without a jump. Step 5a holds
@@ -576,10 +593,26 @@ wide landings. Held at full throttle it takes 5 to 13 jumps, none of which
 needs a turn held in the air, and its shortest landing is 8 rows. Every
 section still has a run when each platform is three rows shorter at both ends.
 
+An easy to medium level, the second in its world, has six sections. It starts
+about as easy as the first level and ends about as hard as the third. One or
+two sections have no jumps, and every section still has a run with two or
+three rows cut from both ends of each platform.
+
 A medium level has five to seven sections. One of them has no jumps, a place
 to breathe, and one is a fork whose two ways both lead on. Its shortest
 landings are 6 to 8 rows, and every section still has a run with two or three
 rows cut from both ends of each platform.
+
+A medium to hard level, the fourth in its world, has seven to nine sections.
+It starts about as hard as the third level and goes toward the last. One
+section is a fork whose two ways both lead on, and two have no jumps. Every
+section still has a run with one to three rows cut from both ends of each
+platform, and no section is tighter than the last.
+
+Levels of these two kinds can be flown at full throttle from start to finish.
+One way is much harder like that: on the right of Fairy Ring's fork, full
+throttle leaves about 0.05 s to press one of the jumps. Easing off there makes
+it an ordinary jump.
 
 A long level builds one idea over six to nine sections, has one fork whose two
 ways both lead on, and has its shortest landings, four to six rows, in its
@@ -600,18 +633,23 @@ For a level of more than 400 rows the tape replay says less. At 15 ticks per
 input its 50 compared entries span 12.5 s instead of 2.5 s, far enough for the
 open-loop drift step 8 describes. It passes on all six short levels, on
 `nebula_interlude`, `solar_transit`, `bloom_blossom`, `nebula_cadence`,
-`grid_overclock`, `wreck_breakers_yard`, `bloom_dandelion_clock` and both ways
-of `solar_parallax`, and fails on `dark_photon_ring`, `grid_bitstream`,
-`wreck_salvage`, `dark_event_horizon` and `solar_perihelion`, where the
-solver's run leans on moves the game does not repeat without correction, such
-as riding the outermost centimetres of a plate's side or stopping to hop at
-the road's edge. Those five failures come from the solver's run, not from the
-level; `dark_photon_ring` and `wreck_salvage` pass with a tape found at
-`--k 3`, and `grid_bitstream` with one found at `--k 5`. When the levels were added, and again when Cadence, Overclock and
-Breaker's Yard were changed, each was flown from the menu to the finish in the
-real game by a scripted pilot that corrects speed and line toward a planned
-run. That pilot is not part of this repository, so after editing a level, play
-it.
+`grid_overclock`, `wreck_breakers_yard`, `bloom_dandelion_clock`,
+`grid_crosstalk`, `grid_stack_overflow`, `nebula_refrain`, `solar_skip_entry`,
+`solar_eclipse`, `wreck_list_to_port`, `bloom_tendril`, `bloom_fairy_ring` and
+both ways of `solar_parallax`, and fails on `dark_photon_ring`,
+`grid_bitstream`, `wreck_salvage`, `dark_event_horizon`, `solar_perihelion`,
+`nebula_syncopation`, `dark_slingshot`, `dark_lagrange_point` and
+`wreck_anchor_chain`, where the solver's run leans on moves the game does not
+repeat without correction, such as riding the outermost centimetres of a
+plate's side or stopping to hop at the road's edge. Those nine failures come
+from the solver's run, not from the level; `dark_photon_ring`,
+`wreck_salvage`, `nebula_syncopation`, `dark_lagrange_point` and
+`wreck_anchor_chain` pass with a tape found at `--k 3`, `grid_bitstream` with
+one found at `--k 5` and `dark_slingshot` with one found at `--k 12`. When
+the levels were added, and again when Cadence, Overclock and Breaker's Yard
+were changed, each was flown from the menu to the finish in the real game by a
+scripted pilot that corrects speed and line toward a planned run. That pilot is
+not part of this repository, so after editing a level, play it.
 
 ### Adding a level
 
@@ -674,7 +712,7 @@ numbers, so a new world takes the next free number and no number moves.
    colour, prefix, theme, kind `tracks` and its tracks. To offer it to custom
    tracks as well, add it to the Theme row of `CUSTOM_OPTIONS` and
    `CUSTOM_DISPLAY`.
-4. Levels: three, each by the checklist above.
+4. Levels: five, each by the checklist above.
 5. Tests: its name in `WORLDS` of `tests/test_jump_window.gd` and, at its place
    in the menu, in `WORLDS` of `tests/test_level_catalog.gd`, a case of its own
    in `tests/smoke_warmup.gd`, which loads one level of each theme, and, if it

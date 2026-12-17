@@ -16,7 +16,7 @@
 #   size.
 # Dark Matter
 # - A fleet stands beside the road every 400 m from 200 m in, on alternate
-#   sides, the first on the right: 1, 2 and 4 fleets on the three levels.
+#   sides, the first on the right: 1, 2, 2, 3 and 4 fleets on the five levels.
 # - A fleet is a dreadnought about 105 m long and 85 m wide, four cruisers
 #   and two collectors, 74 to 96 m from the road's middle and 2 to 20 m above
 #   the road.
@@ -45,8 +45,9 @@ extends SceneTree
 const NEBULA_PREFIX := "nebula_"
 const SOLAR_PREFIX := "solar_"
 # level, fleets
-const DARK_LEVELS := [["dark_accretion", 1], ["dark_photon_ring", 2], ["dark_event_horizon", 4]]
-const BLOOM_LEVELS := ["bloom_bud", "bloom_blossom", "bloom_dandelion_clock"]
+const DARK_LEVELS := [["dark_accretion", 1], ["dark_slingshot", 2], ["dark_photon_ring", 2], ["dark_lagrange_point", 3],
+		["dark_event_horizon", 4]]
+const BLOOM_LEVELS := ["bloom_bud", "bloom_tendril", "bloom_blossom", "bloom_fairy_ring", "bloom_dandelion_clock"]
 const GIANTS := ["daisy", "poppy", "lily", "bells", "dandelion", "parasol", "bonnet", "trio"]
 const ISLANDS := ["island0", "island1", "island2"]
 
