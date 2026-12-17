@@ -1065,9 +1065,14 @@ func _check_phone_state(menu, ratio: float, problems: Array[String]):
 	var wanted := 2 if menu._sub_labels.size() > 5 and not up else 1
 	if columns.size() != wanted:
 		problems.append("%d rows stand in %d columns" % [menu._sub_labels.size(), columns.size()])
+	# From the ask to hide the short text and the finished count on the phone
+	# version, which were confusing: only the endless best heads the right side
 	var sub: Label = menu._sub
-	if not sub.is_visible_in_tree() or sub.position.y >= first or absf(sub.position.x - menu._sub_labels[0].position.x) > 1.0:
-		problems.append("the description does not head the right side")
+	var best: bool = own_track and root.get_node("GameState").endless_best_dist > 0.0
+	if sub.is_visible_in_tree() != best or (best and not sub.text.begins_with("endless best")):
+		problems.append("over the levels stands '%s'" % (sub.text if sub.is_visible_in_tree() else ""))
+	elif best and (sub.position.y >= first or absf(sub.position.x - menu._sub_labels[0].position.x) > 1.0):
+		problems.append("the endless best does not head the right side")
 
 # Every text on screen with the box its ink takes
 func _texts(menu) -> Array:
