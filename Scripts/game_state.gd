@@ -54,6 +54,17 @@ const OLD_KEYS := {
 	"4_3": "gen_tightrope", "4_4": "gen_gauntlet",
 }
 
+# A level's medal times are its quickest run (main_menu.gd's GROUPS) x the pace
+# x a step, rounded up to 0.1 s. The pace is how much slower than that run the
+# owner plays: the middle of three best times of Dec 15, 2026, to be set again
+# from more play. The steps are Trackmania's from a map maker's own run.
+const MEDAL_PACE := 1.22
+const MEDAL_STEPS := [1.06, 1.2, 1.5]  # gold, silver, bronze
+const MEDAL_NAMES := ["GOLD", "SILVER", "BRONZE"]
+const MEDAL_COLORS := [Color("e2b33c"), Color("b9c3cd"), Color("c27a3e")]
+# The quickest run of the level record_key names
+var record_quickest := 0.0
+
 var save_path := "user://completed.cfg"
 var _completed: Dictionary = {}
 var _best_times: Dictionary = {}
@@ -90,6 +101,23 @@ func format_time(t: float) -> String:
 	var secs := int(t) % 60
 	var ms := int(fmod(t, 1.0) * 100)
 	return "%d:%02d.%02d" % [mins, secs, ms]
+
+# Gold, silver and bronze in seconds
+static func medal_times(quickest: float) -> Array:
+	# the hair taken off keeps a product that lands on a tenth from rounding past it
+	return MEDAL_STEPS.map(func(step): return ceilf(quickest * MEDAL_PACE * step * 10.0 - 0.000001) / 10.0)
+
+# 0 gold, 1 silver, 2 bronze, -1 none. The time counts as format_time shows it,
+# cut to hundredths, so a time that reads as the target earns the medal.
+static func medal_for(time: float, quickest: float) -> int:
+	if time <= 0.0 or quickest <= 0.0:
+		return -1
+	var shown := int(time) * 100 + int(fmod(time, 1.0) * 100)
+	var times := medal_times(quickest)
+	for i in times.size():
+		if shown <= roundi(times[i] * 100.0):
+			return i
+	return -1
 
 func encode_share_code(params: Dictionary) -> String:
 	# Format: GAAS:length:max_height:tunnel_weight:narrow_weight:gap_weight:tunnel_lane_weight:sharpness:theme:seed

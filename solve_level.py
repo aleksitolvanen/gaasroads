@@ -24,6 +24,12 @@ A level of more than 400 rows is searched with a decision every 15 ticks
 the goal. A tape found at 15 ticks is also a run at 3, since each of its
 inputs is five 3-tick inputs in a row.
 
+--quickest looks for the fastest run instead of any run. A ship cannot win
+back time it has lost against full throttle, since it cannot pass the top
+speed, so every state more than L seconds behind is dropped: after one plain
+run, L is bisected until no run is found or the steps run out. The result is
+the fastest run found, not a proof that none is faster.
+
 A level whose road forks marks the tiles only one way uses (see TESTING.md). It
 is solved once for each way, with the other way's tiles left out: one run
 through the whole level would prove only the way it happened to take.
@@ -32,8 +38,10 @@ Usage:
   python solve_level.py                    # all Levels/*.txt
   python solve_level.py Levels/nebula_prelude.txt --budget 120
   python solve_level.py file.txt --theme 2 --tape tape.txt --normal
+  python solve_level.py Levels/grid_bootstrap.txt --quickest
 """
 import argparse
+import bisect
 import glob
 import heapq
 import math
@@ -75,6 +83,13 @@ LONG_K, LONG_BUDGET = 15, 300.0
 # without progress before giving up: at 15 ticks Syncopation finds no way
 SLIDE_LONG_K, SLIDE_LONG_STALL = 9, 5_000_000
 DEFAULT_STALL = 400_000
+# --quickest: wall-clock seconds for the first, plain run and for each limited
+# one (a long level or a shorter one), limited runs at most, and how close in
+# seconds the limit is bisected
+PLAIN_BUDGET = 400.0
+QUICK_LONG_BUDGET, QUICK_BUDGET = 120.0, 45.0
+QUICK_STEPS = 4
+QUICK_RESOLUTION = 0.1
 
 # thr, lat, jump
 INPUTS = [(t, l, j) for t in (1, 0, -1) for l in (0, -1, 1) for j in (False, True)]
@@ -150,7 +165,12 @@ def find_portal_swaps(tops, tun):
     return swaps
 
 
-def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=True, stall_limit=400_000, classical=True, trace_path=None, portal_swaps=None, slide=0.0):
+def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=True, stall_limit=400_000, classical=True, trace_path=None, portal_swaps=None, slide=0.0, max_lag=None):
+    """Verdict, distance reached, states searched and the winning tape.
+
+    With max_lag, states more than that many seconds behind full throttle are
+    dropped, and a completable run returns its time on the game's clock at the
+    finish line in place of the distance."""
     # share of the way to the steered sideways speed the ship gets each tick
     grip = 1.0 - math.exp(-DT / slide) if slide > 0.0 else 1.0
     rows = len(tops)
@@ -348,6 +368,18 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn, vx), False, True
         return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn, vx), False, False
 
+    # where full throttle would have the ship after each tick
+    reach, speed = [0.0], 12.0
+    while reach[-1] < goal_u + 5.0:
+        speed = min(MAX_SPEED, speed + ACCEL * DT)
+        reach.append(reach[-1] + speed * DT)
+
+    def full_throttle_time(u):
+        n = bisect.bisect_left(reach, u)
+        if n == 0:
+            return 0.0
+        return (n - 1 + (u - reach[n - 1]) / (reach[n] - reach[n - 1])) * DT
+
     start = (0.0, 9.0, 1.0, 0.0, 12.0, True, 1.0, False, 0.0, False, 0.0)
     sb = bucket(start)
     visited = {sb}
@@ -386,12 +418,22 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
                 continue
             cur = s
             dead = done = False
+            spent = ticks
             for _ in range(k):
                 cur, dead, done = tick(cur, thr, lat, jmp)
+                spent += 1
                 if dead or done:
                     break
             if dead:
                 continue
+            if max_lag is not None:
+                if done:
+                    # the finish line is 5 m past the last row
+                    finish = spent * DT + (goal_u + 5.0 - cur[0]) / max(cur[4], 1e-6)
+                    if finish - full_throttle_time(goal_u + 5.0) > max_lag:
+                        continue
+                elif spent * DT - full_throttle_time(cur[0]) > max_lag:
+                    continue
             nkey = bucket(cur)
             if not done and nkey in visited:
                 continue
@@ -426,11 +468,58 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
                         if ts is None:
                             break
                     Path(trace_path).write_text("\n".join(lines) + "\n")
-                return "COMPLETABLE", cur[0], states, tape
+                return "COMPLETABLE", cur[0] if max_lag is None else finish, states, tape
             heapq.heappush(heap, (-cur[0], ticks + k, nkey, cur))
             fifo.append((nkey, cur, ticks + k))
 
     return "NOT COMPLETABLE", best_u, states, None
+
+
+def full_throttle(tops):
+    """Seconds to the finish line at full throttle all the way: 1.5 s from 12
+    to 30 m/s, then top speed to 5 m past the last row. No run is faster."""
+    rows = len(tops) - 24
+    return 1.5 + (2.0 * rows + 19.5) / MAX_SPEED
+
+
+def quickest(f, theme, way, args):
+    """The fastest run found of a level, or one way of it, in seconds, or None."""
+    tops, tun = load_level(f, way)
+    long_level = len(tops) - 24 > LONG_LEVEL_ROWS
+    slide = GROUP_SLIDE[theme]
+    k = args.k if args.k is not None else (
+        (SLIDE_LONG_K if slide else LONG_K) if long_level else DEFAULT_K)
+    stall = args.stall if args.stall is not None else (
+        SLIDE_LONG_STALL if long_level and slide else DEFAULT_STALL)
+    budget = args.budget if args.budget is not None else (QUICK_LONG_BUDGET if long_level else QUICK_BUDGET)
+    swaps = find_portal_swaps(tops, tun) if theme == 7 else None
+
+    def search(max_lag, seconds):
+        return solve(tops, tun, GROUP_GRAVITY[theme], GROUP_JUMP[theme], seconds, k,
+                     strict=not args.exploits, stall_limit=stall, classical=not args.normal,
+                     portal_swaps=swaps, slide=slide, max_lag=max_lag)
+
+    name = Path(f).name + (f" {way} way" if way else "")
+    floor = full_throttle(tops)
+    t0 = time.monotonic()
+    # the plain search, as its limit drops nothing
+    verdict, best, _, _ = search(math.inf, args.budget if args.budget is not None else PLAIN_BUDGET)
+    if verdict != "COMPLETABLE":
+        print(f"{name:<30} theme={theme} {verdict}: no run to shorten")
+        return None
+    none_below = 0.0  # lost seconds within which no run was found
+    for _ in range(QUICK_STEPS):
+        if best - floor - none_below <= QUICK_RESOLUTION:
+            break
+        limit = (none_below + best - floor) / 2.0
+        verdict, found, _, _ = search(limit, budget)
+        if verdict == "COMPLETABLE":
+            best = min(best, found)
+        else:
+            none_below = limit
+    print(f"{name:<30} theme={theme} quickest {best:.2f}s  full throttle {floor:.2f}s  "
+          f"searched {time.monotonic() - t0:.0f}s")
+    return best
 
 
 def report(f, theme, way, args):
@@ -489,9 +578,13 @@ def main():
                     help="simulate normal mode (free air steering) instead of classical")
     ap.add_argument("--stall", type=int, default=None,
                     help="expansions without progress before giving up (default 400000; 5000000 for a long slippery level)")
+    ap.add_argument("--quickest", action="store_true",
+                    help="find the fastest run: the medal times are worked out from it; a forked level takes its faster way")
     ap.add_argument("--way", choices=("left", "right"), default=None,
                     help="solve only this way of a level whose road forks (default: each way, one after the other)")
     args = ap.parse_args()
+    if args.quickest and (args.tape or args.dump_trace):
+        ap.error("--quickest writes no tape")
 
     # expand wildcards ourselves - Windows shells pass them through literally
     files = []
@@ -517,7 +610,14 @@ def main():
             print(f"{Path(f).name:<26} has two ways: --tape and --dump-trace need --way", file=sys.stderr)
             any_fail = True
             continue
-        for way in [args.way] if args.way else ways or [None]:
+        each = [args.way] if args.way else ways or [None]
+        if args.quickest:
+            times = [quickest(f, theme, way, args) for way in each]
+            any_fail |= None in times
+            if len(each) > 1 and None not in times:
+                print(f"{Path(f).name:<30} quickest {min(times):.2f}s, the {each[times.index(min(times))]} way")
+            continue
+        for way in each:
             any_fail |= not report(f, theme, way, args)
     sys.exit(1 if any_fail else 0)
 

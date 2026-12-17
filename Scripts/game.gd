@@ -90,6 +90,8 @@ var _build_next := 0
 var _level_ready := false
 var _build_start_msec := 0
 var _ready_label: Label
+var _targets: HBoxContainer  # the medal times under GET READY
+var _finish_medal: VBoxContainer  # what this run won, shown during the warp
 var _height_materials: Dictionary = {}
 var _tunnel_wall_mat: StandardMaterial3D
 var _spawned_track: Array = []
@@ -323,6 +325,30 @@ func _create_hud():
 	_ready_label.visible = false
 	canvas.add_child(_ready_label)
 
+	_targets = HBoxContainer.new()
+	_targets.anchor_right = 1
+	_targets.anchor_top = 0.35
+	_targets.anchor_bottom = 0.35
+	_targets.offset_top = 70
+	_targets.alignment = BoxContainer.ALIGNMENT_CENTER
+	_targets.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_targets.visible = false
+	canvas.add_child(_targets)
+	if _records() and GameState.record_quickest > 0.0:
+		var times := GameState.medal_times(GameState.record_quickest)
+		for i in times.size():
+			var target := HBoxContainer.new()
+			var disc := MedalDisc.new()
+			disc.color = GameState.MEDAL_COLORS[i]
+			disc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			target.add_child(disc)
+			var time := Label.new()
+			var tenths := roundi(times[i] * 10.0)
+			time.text = "%d:%02d.%d" % [tenths / 600, tenths % 600 / 10, tenths % 10]
+			time.add_theme_color_override("font_color", Color(0.84, 0.84, 0.89))
+			target.add_child(time)
+			_targets.add_child(target)
+
 	_warm_bar = ProgressBar.new()
 	_warm_bar.max_value = 1.0
 	_warm_bar.step = 0.0
@@ -364,6 +390,11 @@ func _layout_hud():
 	var d: float = TouchControls.dots() if touch else 1.0
 	var m: Vector4 = TouchControls.margins() if touch else Vector4.ZERO
 	_meters.min_text = float(TouchControls.text_px(0.0)) if touch else 0.0
+	var px := maxi(16, TouchControls.text_px(14.0)) if touch else 16
+	_targets.add_theme_constant_override("separation", px)
+	for target in _targets.get_children():
+		target.get_child(0).custom_minimum_size = Vector2.ONE * roundf(px * 0.65)
+		target.get_child(1).add_theme_font_size_override("font_size", px)
 	var view := get_viewport().get_visible_rect().size
 	var upright := _upright()
 	var phone := touch and view.x > view.y and view.y < TouchControls.PHONE_HEIGHT * d
@@ -1093,6 +1124,7 @@ func _start_track(content: String):
 	_ship.frozen = true
 	if _ready_label:
 		_ready_label.visible = true
+		_targets.visible = true
 
 	var level_lines := content.split("\n")
 	var widest := STANDARD_COLS
@@ -1219,6 +1251,7 @@ func _process_build_queue():
 				_ship.frozen = false
 				if _ready_label:
 					_ready_label.visible = false
+					_targets.visible = false
 				print("[PERF] level ready after %dms" % waited)
 		return
 	var level_node := $Level
@@ -1717,6 +1750,41 @@ func _start_finish():
 	_ship.start_warp()
 	_create_warp_streaks()
 	_fx.gate_hit()
+	_show_finish_medal()
+
+# Whether this run is saved under a level's name
+func _records() -> bool:
+	return not GameState.is_endless and not GameState.autopilot and GameState.record_key != ""
+
+func _show_finish_medal():
+	var medal := GameState.medal_for(GameState.elapsed_time, GameState.record_quickest) if _records() else -1
+	if medal < 0:
+		return
+	var px := TouchControls.text_px(14.0) if GameState.touch_active else 16
+	_finish_medal = VBoxContainer.new()
+	_finish_medal.anchor_right = 1
+	# High, clear of the ship as it warps, and under the GO ON button on touch
+	var top := get_viewport().get_visible_rect().size.y * 0.2
+	if GameState.touch_active:
+		top = maxf(top, TouchControls.margins().y + 60.0 * TouchControls.dots())
+	_finish_medal.offset_top = top
+	_finish_medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var disc := MedalDisc.new()
+	disc.color = GameState.MEDAL_COLORS[medal]
+	disc.custom_minimum_size = Vector2.ONE * px * 2.5
+	disc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_finish_medal.add_child(disc)
+	for line in [[GameState.MEDAL_NAMES[medal], px * 2, GameState.MEDAL_COLORS[medal]],
+			[GameState.format_time(GameState.elapsed_time), px, Color.WHITE]]:
+		var label := Label.new()
+		label.text = line[0]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", line[1])
+		label.add_theme_color_override("font_color", line[2])
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 6)
+		_finish_medal.add_child(label)
+	_hud_canvas.add_child(_finish_medal)
 
 func _create_warp_streaks():
 	PerfMonitor.mark("warp_streaks")
@@ -1748,7 +1816,7 @@ func _create_warp_streaks():
 		tween.tween_property(streak, "scale:z", stretch, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func _on_ship_warped():
-	if not GameState.is_endless and not GameState.autopilot and GameState.record_key != "":
+	if _records():
 		GameState.mark_completed(GameState.record_key)
 	get_tree().change_scene_to_file("res://Scenes/MainMenu.tscn")
 

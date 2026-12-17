@@ -41,6 +41,10 @@ https://tolvanen.dev/gaasroads/
   ship while it slides. Every track with the Nebula Run look slides, your own
   from PROCEDURAL included
 - Track completion tracking
+- Gold, silver and bronze medals on every authored level: the menu shows the one
+  your best time earns, GET READY the three times to beat, and the finish what
+  you won. The times are worked out from the quickest run a search finds on the
+  level
 - A finish gate at the end of every track, then a warp takeoff
 - Shader-drawn worlds: cloudy star skies, depth haze, a banded nebula ring, a
   sun with a moving surface and corona, embers, fireflies, a fireball crash

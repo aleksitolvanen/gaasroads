@@ -43,6 +43,11 @@
 # no text overlaps, leaves the window or is under 12 points, and there is no Back
 # button and nothing to scroll.
 #
+# Medals, from the approved medal plan: a row shows a disc in the medal's colour
+# before its best time, none slower than bronze or without a time, and the layout
+# rules hold with a disc on every row. GET READY shows the level's three targets,
+# and a finish that earns a medal shows it with the time.
+#
 # Upright phone, from the ask "lets make it playable in both direction without
 # turning phone physically": at phone pages from 360 x 560 to 412 x 785, with and
 # without the Sideways button, the title stands on top, all rows of a world in
@@ -144,6 +149,7 @@ func _run():
 	await _check_settings(menu, settings)
 	if current_scene != menu:
 		return
+	await _check_medals(menu)
 	await _check_hints(menu)
 	await _check_length_keys(menu)
 	await _check_motion(menu)
@@ -174,6 +180,7 @@ func _run():
 	await _check_return_by_keys(Vector2i(844, 390) * 3, 3.0, false)
 	await _check_return_by_keys(Vector2i(390, 844) * 3, 3.0, false)
 	await _check_return_by_touch()
+	await _check_medals_in_level()
 	await _check_paste_and_load()
 	await _check_endless()
 
@@ -345,6 +352,49 @@ func _check_shown(menu, i: int, on: bool, after: String):
 
 func _row_names(menu) -> Array:
 	return menu._sub_labels.map(func(label): return label.text.trim_prefix("> "))
+
+# The Grid's first five rows: a gold, a silver, a bronze, too slow, and no time
+func _check_medals(menu):
+	var gs = root.get_node("GameState")
+	var kept: Dictionary = gs._best_times.duplicate()
+	var grid := _world(menu, "grid")
+	var tracks: Array = menu.groups[grid]["tracks"]
+	for i in 4:
+		var times: Array = gs.medal_times(tracks[i]["quickest"])
+		gs._best_times["grid_" + tracks[i]["id"]] = times[i] if i < 3 else times[2] + 1.0
+	gs._best_times.erase("grid_" + tracks[4]["id"])
+	menu._open_group(grid)
+	await process_frame
+	var shown: Array = menu._discs.map(func(disc): return disc.color if disc.visible else null)
+	_check(shown == [Color("e2b33c"), Color("b9c3cd"), Color("c27a3e"), null, null],
+			"the discs beside The Grid's times are %s" % [shown])
+	menu._close_sub()
+	gs._best_times = kept
+
+# Bootstrap, whose targets are 0:25.4, 0:28.8 and 0:36.0, finished in 25 s
+func _check_medals_in_level():
+	var menu = current_scene
+	menu._open_group(_world(menu, "grid"))
+	menu._track = 0
+	menu._start_game()
+	while not current_scene is Node3D:
+		await process_frame
+	var game = current_scene
+	var targets: Array = game._targets.get_children().map(func(target): return target.get_child(1).text)
+	_check(game._targets.visible and targets == ["0:25.4", "0:28.8", "0:36.0"],
+			"under GET READY stand %s" % [targets])
+	while not game._level_ready:
+		await process_frame
+	_check(not game._targets.visible, "the targets leave with GET READY")
+	root.get_node("GameState").elapsed_time = 25.0
+	game._ship.global_position.z = game._level_end_z - 5.5
+	while not game._finishing:
+		await process_frame
+	var won: Array = [] if game._finish_medal == null else game._finish_medal.find_children("*", "Label", false, false) \
+			.map(func(label): return label.text)
+	_check(won.size() == 2 and won[0] == "GOLD" and won[1].begins_with("0:25."), "the finish shows %s" % [won])
+	await _menu_opens(1.0)
+	await _press(KEY_ESCAPE)
 
 # No line under the list of worlds; each opened page says its own keys
 func _check_hints(menu):
@@ -901,6 +951,10 @@ func _check_layout(menu):
 			while info["tracks"].size() < 12:
 				var n: int = info["tracks"].size()
 				info["tracks"].append({"id": "spare_%d" % n, "name": spare[n % spare.size()]})
+			# The longest time the save holds earns gold, so every row is at its
+			# widest: a disc and ten minutes and more
+			for i in info["tracks"].size():
+				info["tracks"][i] = info["tracks"][i].merged({"quickest": 754.32}, true)
 	var gs = root.get_node("GameState")
 	_fill_save(gs, menu.groups)
 	# The longest status line the game writes, with the longest ship name
@@ -1077,6 +1131,11 @@ func _check_phone_state(menu, ratio: float, problems: Array[String]):
 # Every text on screen with the box its ink takes
 func _texts(menu) -> Array:
 	var out := []
+	# A medal's disc takes room like a text of its row's size
+	for i in menu._discs.size():
+		if menu._discs[i].is_visible_in_tree():
+			out.append({"text": "medal %d" % i, "px": menu._values[i].get_theme_font_size("font_size"),
+					"kind": "row", "box": menu._discs[i].get_global_rect()})
 	var labels: Array = menu.find_children("*", "Label", true, false)
 	var status: Label = root.get_node("StatusOverlay")._label
 	labels.append(status)
