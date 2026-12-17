@@ -14,6 +14,9 @@ enum State { NORMAL, WARPING, EXPLODING }
 @export var jump_velocity := 8.0
 @export var gravity := 20.0
 @export var bounce_factor := 0.45
+# Seconds the sideways speed takes to catch up with the steering on a slippery
+# road (the time constant of an exponential approach); 0 grips at once
+@export var slide := 0.0
 
 var current_speed := 0.0
 var frozen := true
@@ -22,6 +25,8 @@ var _was_on_floor := true
 var _last_floor_y := 0.0
 var _jump_airborne := false
 var _locked_lateral := 0.0
+var _drift := 0.0  # sideways speed on a slippery road
+var _frost: FrostTrail
 var _can_jump := true
 var _press_age := JUMP_BUFFER_TICKS + 1  # ticks since a press that has not jumped yet
 var _stale_hold := false  # Space held since before the run started does not jump
@@ -100,6 +105,8 @@ func _ready():
 	_visual = Node3D.new()
 	add_child(_visual)
 	_build_warp_trail_mesh()
+	_frost = FrostTrail.new()
+	add_child(_frost)
 	_build_ship_mesh()
 	_land_player = AudioStreamPlayer.new()
 	add_child(_land_player)
@@ -223,9 +230,14 @@ func _physics_process(delta):
 		var effective_lateral := dir * lateral_speed * (0.25 + 0.35 * speed_t)
 		if _jump_airborne:
 			vel.x = _locked_lateral
+			_drift = _locked_lateral
+		elif slide > 0.0:
+			_drift += (effective_lateral - _drift) * (1.0 - exp(-delta / slide))
+			vel.x = _drift
 		else:
 			vel.x = effective_lateral
-		lateral_input = effective_lateral
+		# On a slippery road a jump keeps the speed the ship really has
+		lateral_input = vel.x if slide > 0.0 else effective_lateral
 	else:
 		lateral_input = dir * lateral_speed
 		vel.x = lateral_input
@@ -296,6 +308,11 @@ func _physics_process(delta):
 	velocity = vel
 	var pre_slide_vel := vel
 	move_and_slide()
+	if slide > 0.0:
+		if not _jump_airborne:
+			_drift = velocity.x  # a wall stops the slide
+		var steered := dir * lateral_speed * (0.25 + 0.35 * speed_t)
+		_frost.mark(global_position, is_on_floor() and absf(velocity.x - steered) > FrostTrail.MIN_SLIP, absf(velocity.x - steered))
 	if _banks:
 		_bank(vel.x / lateral_speed, delta)
 
@@ -357,6 +374,8 @@ func _build_warp_trail_mesh():
 # ribbons, which only get a surface above 45% throttle
 func late_materials() -> Array:
 	var late: Array = [_warp_trail_mesh.material]
+	if slide > 0.0:
+		late.append(_frost.material)
 	if _lights:
 		late.append(_lights.ribbon_material_in_use())
 	return late
@@ -366,6 +385,7 @@ func start_warp():
 		return
 	_state = State.WARPING
 	PerfMonitor.mark("warp")
+	_frost.clear()
 
 	_warp_trail = MeshInstance3D.new()
 	_warp_trail.mesh = _warp_trail_mesh
@@ -393,6 +413,7 @@ func start_explosion():
 		return
 	_state = State.EXPLODING
 	PerfMonitor.mark("explosion")
+	_frost.clear()
 	crashed.emit()
 	velocity = Vector3.ZERO
 	if _exhaust:
@@ -475,6 +496,8 @@ func reset_ship():
 	_was_on_floor = true
 	_jump_airborne = false
 	_locked_lateral = 0.0
+	_drift = 0.0
+	_frost.clear()
 	_can_jump = true
 	_press_age = JUMP_BUFFER_TICKS + 1
 	_bouncing = false

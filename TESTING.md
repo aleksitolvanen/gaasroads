@@ -303,6 +303,17 @@ If a `.gd` test never ends, look at its output for a script error: the script
 stops before it can quit. A fresh checkout first needs
 `godot --headless --path . --import`.
 
+### 3d. Slippery tiles — `tests/test_slide.gd`
+
+Flies the real ship over a flat floor at full speed. In Nebula Run it must drift
+1.35 tiles after the steering key is let go, a jump must keep the sideways speed
+the ship really has and a wall must stop the slide. In every other world the
+ship must stop sideways on the next tick.
+
+    godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s tests/test_slide.gd
+
+Pass: `SLIDE OK`, exit code 0.
+
 ### 4. Save/session state — `tests/test_save_state.gd`
 
 Save-file round-trip (completions, best-time ordering, custom settings,
@@ -371,7 +382,8 @@ scales with throttle (25-60% of 15 u/s), locks at takeoff for the whole
 jump, and the coyote window is `y < floor+0.4, -2.5 < vy < 0`. In both modes
 a jump is also allowed through the whole landing bounce, down to 0.05 below the
 landing height (the game's tap buffer and held Space only choose when to press,
-so the solver, which presses on any tick, needs neither). Use
+so the solver, which presses on any tick, needs neither). Nebula Run's slide is
+simulated too (`GROUP_SLIDE`, the same table as `level_generator.gd`). Use
 `--normal` for the free-steering mode, which is kept in the code
 (`GameState.classical_mode = false`) with no key or setting for it. Classical abilities are a
 strict subset of normal, so classical-`COMPLETABLE` implies normal too.
@@ -386,8 +398,8 @@ Flags:
 |---|---|
 | `--theme N` | 0 Cosmic, 1 Nebula, 2 Solar, 3 Dark, 4 Grid, 5 Graveyard, 6 Bloom, 7 Wormhole (default: from filename prefix) |
 | `--budget S` | wall-clock seconds per level (default 60; 300 for a level of more than 400 rows) |
-| `--k N` | ticks each input is held; 3 = 20 Hz decisions (lower = superhuman precision). Default 3; 15 for a level of more than 400 rows |
-| `--stall N` | expansions without frontier progress before giving up (default 400k) |
+| `--k N` | ticks each input is held; 3 = 20 Hz decisions (lower = superhuman precision). Default 3; for a level of more than 400 rows 15, or 9 in Nebula Run |
+| `--stall N` | expansions without frontier progress before giving up (default 400k; 5M for a Nebula Run level of more than 400 rows) |
 | `--exploits` | allow the banked air-jump (pre-fix shipped physics; the game now expires it with the coyote window) |
 | `--normal` | simulate normal mode (free air steering) instead of classical |
 | `--tape F` | write the winning input tape (`W/S` + `A/D` + `J` per line) |
@@ -414,15 +426,18 @@ half. At 50 ms decisions and 60 s the search runs out of its limits before the
 goal on `grid_bitstream` of the medium levels and on `solar_perihelion`,
 `dark_event_horizon` and `bloom_dandelion_clock` of the long ones. A tape found
 at 15 ticks per input is also a run at 3 ticks, since each of its inputs is
-five 3-tick inputs in a row. Search times of the second levels:
-`nebula_refrain`, `solar_skip_entry`, `grid_crosstalk` and `wreck_anchor_chain`
-up to 4 s, `dark_slingshot` 20 to 25 s and `bloom_tendril` 25 to 35 s. Of the
-medium levels: `nebula_interlude`, `grid_bitstream` and `wreck_salvage` 1 to 5
-s, `dark_photon_ring` 50 s, `solar_transit` 65 s, and `bloom_blossom` 40 s for
-its left way and 25 s for its right. Of the long ones: `nebula_cadence` about 5
-s, `solar_perihelion` 13 s, `dark_event_horizon` 90 s, `grid_overclock` 7 s,
-`wreck_breakers_yard` 2 s and `bloom_dandelion_clock` 45 s. Of the fourth
-levels: `wreck_list_to_port` 1 s, `nebula_syncopation` 4 s, `solar_eclipse` 3
+five 3-tick inputs in a row. Nebula Run's ice needs finer decisions: its long
+levels are searched every 9 ticks, since at 15 the search finds no way through
+Syncopation. Search times there: `nebula_refrain` and `nebula_interlude` about
+40 s, `nebula_cadence` and `nebula_syncopation` about 150 s. Search times of the
+other second levels: `solar_skip_entry`, `grid_crosstalk` and
+`wreck_anchor_chain` up to 4 s, `dark_slingshot` 20 to 25 s and `bloom_tendril`
+25 to 35 s. Of the medium levels: `grid_bitstream` and `wreck_salvage` 1 to 5 s,
+`dark_photon_ring` 50 s, `solar_transit` 65 s, and `bloom_blossom` 40 s for its
+left way and 25 s for its right. Of the long ones: `solar_perihelion` 13 s,
+`dark_event_horizon` 90 s, `grid_overclock` 7 s, `wreck_breakers_yard` 2 s and
+`bloom_dandelion_clock` 45 s. Of the fourth
+levels: `wreck_list_to_port` 1 s, `solar_eclipse` 3
 to 7 s, `grid_stack_overflow` 9 to 13 s, `bloom_fairy_ring` 37 to 46 s and
 `dark_lagrange_point` 65 to 87 s. `solar_parallax`, as long as a fourth level,
 takes 25 s for its left way and 15 s for its right.
@@ -652,22 +667,24 @@ and the tape replay (step 8).
 For a level of more than 400 rows the tape replay says less. At 15 ticks per
 input its 50 compared entries span 12.5 s instead of 2.5 s, far enough for the
 open-loop drift step 8 describes. It passes on all six short levels, on
-`nebula_interlude`, `solar_transit`, `nebula_cadence`, `grid_overclock`,
+`solar_transit`, `nebula_cadence` (at its 9 ticks), `grid_overclock`,
 `wreck_breakers_yard`, `bloom_dandelion_clock`, `grid_crosstalk`,
-`grid_stack_overflow`, `nebula_refrain`, `solar_skip_entry`, `solar_eclipse`,
+`grid_stack_overflow`, `solar_skip_entry`, `solar_eclipse`,
 `wreck_list_to_port`, `bloom_tendril`, `bloom_fairy_ring` and both ways of
 `solar_parallax` and `bloom_blossom`, and fails on `dark_photon_ring`,
 `grid_bitstream`, `wreck_salvage`, `dark_event_horizon`, `solar_perihelion`,
-`nebula_syncopation`, `dark_slingshot`, `dark_lagrange_point` and
+`dark_slingshot`, `dark_lagrange_point` and
 `wreck_anchor_chain`, where the solver's run leans on moves the game does not
 repeat without correction, such as riding the outermost centimetres of a
-plate's side or stopping to hop at the road's edge. Those nine failures come
+plate's side or stopping to hop at the road's edge. Those eight failures come
 from the solver's run, not from the level; `dark_photon_ring`,
-`wreck_salvage`, `nebula_syncopation`, `dark_lagrange_point` and
+`wreck_salvage`, `dark_lagrange_point` and
 `wreck_anchor_chain` pass with a tape found at `--k 3`, `grid_bitstream` with
-one found at `--k 5` and `dark_slingshot` with one found at `--k 12`. When
-the levels were added, and again when Cadence, Overclock, Breaker's Yard and
-Blossom were changed, each was flown to the finish in the real game by a
+one found at `--k 5` and `dark_slingshot` with one found at `--k 12`. It has
+not been run on Refrain, Interlude or Syncopation since Nebula Run's tiles
+became slippery. When the levels were added, and again when Cadence, Overclock,
+Breaker's Yard and Blossom were changed, each was flown to the finish in the
+real game by a
 scripted pilot that corrects speed and line toward a planned run. That pilot is
 not part of this repository, so after editing a level, play it.
 
@@ -725,7 +742,8 @@ numbers, so a new world takes the next free number and no number moves.
 1. Physics: its gravity and jump strength at its theme number in
    `GROUP_GRAVITY` and `GROUP_JUMP_VELOCITY` (`Scripts/level_generator.gd`),
    the same two values in `GROUP_GRAVITY` and `GROUP_JUMP` of
-   `solve_level.py`, and its prefix in `THEMES` of `solve_level.py` and
+   `solve_level.py`, how slippery its tiles are (0 for none) in `GROUP_SLIDE`
+   of both files, and its prefix in `THEMES` of `solve_level.py` and
    `tests/test_tape_replay.gd`.
 2. Look: its sky, scenery, lights and tile colour where `Scripts/game.gd`
    reads `GameState.selected_group`, and its sky and glow in `WORLDS` of

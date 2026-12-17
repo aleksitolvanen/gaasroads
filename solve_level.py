@@ -15,9 +15,12 @@ both modes the whole landing bounce, down to 0.05 below the landing height,
 also allows a jump. Pass
 --normal for the free-steering mode, kept in the code but not playable.
 
+Nebula Run's tiles are slippery (GROUP_SLIDE): the sideways speed eases toward
+the steering, and a jump locks the speed the ship really has.
+
 A level of more than 400 rows is searched with a decision every 15 ticks
-(250 ms) and a 300 s budget unless --k or --budget says otherwise: at the
-usual 3 ticks the search of a level that long runs out of its limits before
+(250 ms; 9 ticks where the road slides) and a 300 s budget unless --k or
+--budget says otherwise: at the usual 3 ticks the search of a level that long runs out of its limits before
 the goal. A tape found at 15 ticks is also a run at 3, since each of its
 inputs is five 3-tick inputs in a row.
 
@@ -55,6 +58,9 @@ TUNNEL_CEIL = 1.1
 
 GROUP_GRAVITY = [20.0, 20.0, 12.0, 8.0, 16.0, 24.0, 7.0, 14.0]
 GROUP_JUMP = [8.0, 8.0, 10.0, 7.8, 8.5, 9.5, 7.0, 9.0]
+# ship.gd's slide: seconds the sideways speed takes to catch up with the
+# steering (Nebula Run's ice)
+GROUP_SLIDE = [0.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 THEMES = {"cosmic": 0, "nebula": 1, "solar": 2, "dark": 3, "grid": 4, "wreck": 5, "bloom": 6, "wormhole": 7}
 
 # A level is at least this many columns wide
@@ -65,6 +71,10 @@ STANDARD_COLS = 10
 LONG_LEVEL_ROWS = 400
 DEFAULT_K, DEFAULT_BUDGET = 3, 60.0
 LONG_K, LONG_BUDGET = 15, 300.0
+# A long level on a slippery road needs finer decisions, and much longer
+# without progress before giving up: at 15 ticks Syncopation finds no way
+SLIDE_LONG_K, SLIDE_LONG_STALL = 9, 5_000_000
+DEFAULT_STALL = 400_000
 
 # thr, lat, jump
 INPUTS = [(t, l, j) for t in (1, 0, -1) for l in (0, -1, 1) for j in (False, True)]
@@ -140,7 +150,9 @@ def find_portal_swaps(tops, tun):
     return swaps
 
 
-def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=True, stall_limit=400_000, classical=True, trace_path=None, portal_swaps=None):
+def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=True, stall_limit=400_000, classical=True, trace_path=None, portal_swaps=None, slide=0.0):
+    # share of the way to the steered sideways speed the ship gets each tick
+    grip = 1.0 - math.exp(-DT / slide) if slide > 0.0 else 1.0
     rows = len(tops)
     goal_u = (rows - 1) * 2.0
     ncols = len(tops[0])
@@ -166,7 +178,7 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
         return max(0, r0), min(rows - 1, r1)
 
     def bucket(s):
-        u, x, y, vy, spd, cj, lfy, ja, lv, bn = s
+        u, x, y, vy, spd, cj, lfy, ja, lv, bn, vx = s
         ub = int(u * 2)
         xb = int(x * 2)
         sb = int(spd)
@@ -178,23 +190,25 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             for r in range(r0, r1 + 1) for c in range(c0, c1 + 1)
         )
         if grounded:
-            return (1, ub, xb, sb)
+            return (1, ub, xb, sb, int(vx + 10.5) if slide else 0)
         latb = int((lv + 16.0) * 2) if ja else -1
-        return (0, ub, xb, int((y + 11.0) * 2.5), int((vy + 31.0) / 1.5), sb, cj, int(lfy * 2), latb, bn)
+        return (0, ub, xb, int((y + 11.0) * 2.5), int((vy + 31.0) / 1.5), sb, cj, int(lfy * 2), latb, bn,
+                int(vx + 10.5) if slide and not ja else 0)
 
     def tick(s, thr, lat, jmp):
         # returns (state, dead, done)
-        u, x, y, vy, spd, cj, lfy, ja, lv, bn = s
+        u, x, y, vy, spd, cj, lfy, ja, lv, bn, vx = s
         spd = min(MAX_SPEED, max(0.0, spd + thr * ACCEL * DT))
         # lateral velocity resolves before floor/jump logic, like the game:
         # classical scales steering with throttle and rides the locked value
         # while jump-airborne
         if classical:
             eff = lat * LAT_SPEED * (0.25 + 0.35 * spd / MAX_SPEED)
-            latv = lv if ja else eff
+            latv = lv if ja else vx + (eff - vx) * grip if slide else eff
         else:
             eff = lat * LAT_SPEED
             latv = eff
+        vx = latv
         bottom = y - HALF_H
 
         # support under current position; the full SNAP window mirrors the
@@ -249,7 +263,7 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
                 # ground takeoffs already moved with eff this frame; a
                 # coyote re-jump keeps riding the old lock until next tick
                 ja = True
-                lv = eff
+                lv = vx if slide else eff
 
         nx = x + latv * DT
         ny = y + vy * DT
@@ -262,6 +276,7 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
             for c in range(nc0, nc1 + 1):
                 if (c < c0 or c > c1) and tops[r][c] > bottom + WALL_EPS:
                     nx = x  # blocked sideways
+                    vx = 0.0
                     nc0, nc1 = c0, c1
                     break
 
@@ -330,10 +345,10 @@ def solve(tops, tun, grav, jump_v, budget_s, k=3, max_states=4_000_000, strict=T
         if vy < 0.0 and ny - HALF_H < 0.5 - SNAP:
             return None, True, False
         if nu >= goal_u:
-            return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn), False, True
-        return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn), False, False
+            return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn, vx), False, True
+        return (nu, nx, ny, vy, spd, cj, lfy, ja, lv, bn, vx), False, False
 
-    start = (0.0, 9.0, 1.0, 0.0, 12.0, True, 1.0, False, 0.0, False)
+    start = (0.0, 9.0, 1.0, 0.0, 12.0, True, 1.0, False, 0.0, False, 0.0)
     sb = bucket(start)
     visited = {sb}
     expanded = set()
@@ -422,15 +437,18 @@ def report(f, theme, way, args):
     """Solve a level, or one way of it, and print the verdict. True if completable."""
     tops, tun = load_level(f, way)
     long_level = len(tops) - 24 > LONG_LEVEL_ROWS
-    k = args.k if args.k is not None else (LONG_K if long_level else DEFAULT_K)
+    long_k = SLIDE_LONG_K if GROUP_SLIDE[theme] else LONG_K
+    k = args.k if args.k is not None else (long_k if long_level else DEFAULT_K)
+    stall = args.stall if args.stall is not None else (
+        SLIDE_LONG_STALL if long_level and GROUP_SLIDE[theme] else DEFAULT_STALL)
     budget = args.budget if args.budget is not None else (LONG_BUDGET if long_level else DEFAULT_BUDGET)
     t0 = time.monotonic()
     swaps = find_portal_swaps(tops, tun) if theme == 7 else None
     verdict, u, states, tape = solve(
         tops, tun, GROUP_GRAVITY[theme], GROUP_JUMP[theme], budget,
-        k, strict=not args.exploits, stall_limit=args.stall,
+        k, strict=not args.exploits, stall_limit=stall,
         classical=not args.normal, trace_path=args.dump_trace,
-        portal_swaps=swaps
+        portal_swaps=swaps, slide=GROUP_SLIDE[theme]
     )
     dt = time.monotonic() - t0
     row = u / 2.0 - 24  # file-relative row reached
@@ -461,7 +479,7 @@ def main():
     ap.add_argument("--budget", type=float, default=None,
                     help="wall-clock seconds per level (default 60; 300 for a level of more than 400 rows)")
     ap.add_argument("--k", type=int, default=None,
-                    help="ticks each input is held (default 3; 15 for a level of more than 400 rows)")
+                    help="ticks each input is held (default 3; for a level of more than 400 rows 15, or 9 if it slides)")
     ap.add_argument("--tape", default=None)
     ap.add_argument("--dump-trace", default=None,
                     help="write the winning tape's per-entry trajectory (debug aid for tape replay)")
@@ -469,7 +487,8 @@ def main():
                     help="allow banked air-jumps (pre-fix shipped physics)")
     ap.add_argument("--normal", action="store_true",
                     help="simulate normal mode (free air steering) instead of classical")
-    ap.add_argument("--stall", type=int, default=400_000)
+    ap.add_argument("--stall", type=int, default=None,
+                    help="expansions without progress before giving up (default 400000; 5000000 for a long slippery level)")
     ap.add_argument("--way", choices=("left", "right"), default=None,
                     help="solve only this way of a level whose road forks (default: each way, one after the other)")
     args = ap.parse_args()

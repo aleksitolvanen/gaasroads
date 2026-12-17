@@ -121,6 +121,7 @@ func _ready():
 	var grp := clampi(GameState.selected_group, 0, LevelGenerator.GROUP_GRAVITY.size() - 1)
 	_ship.gravity = LevelGenerator.GROUP_GRAVITY[grp]
 	_ship.jump_velocity = LevelGenerator.GROUP_JUMP_VELOCITY[grp]
+	_ship.slide = LevelGenerator.GROUP_SLIDE[grp]
 	_camera = $Camera3D
 	# Run after the ship's physics tick so the camera follows its fresh position
 	process_physics_priority = 1
